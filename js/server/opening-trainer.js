@@ -28,8 +28,9 @@
 // The opening list: a short list of common first openings, or the opening tree's named positions (core/opening-tree.js)
 // matching a search, each with the shortest line reaching it.
 
-import { boardFromFen, copy, fen, isGameOver, parseUci, push, san, uci as uciOf } from '../core/chess.js';
+import { boardFromFen, copy, fen, isCapture, isGameOver, parseUci, push, san, uci as uciOf } from '../core/chess.js';
 import { BLUNDER, INACCURACY, MISTAKE } from '../core/config.js';
+import { material } from '../core/facts.js';
 import { fenKey } from '../core/fen.js';
 import { START_KEY, bookMoves, nameOf } from '../core/opening-tree.js';
 import { povWinPct } from '../core/pov.js';
@@ -47,7 +48,8 @@ export const REPLY_MAX = 5;
 export const POPULAR_OK = 5;               // the strong players' move is used unless it gives away more win % than this
 export const ALSO_OK = 2;                  // a move within this much win % of the one to play counts as right too
 export const PUNISH = MISTAKE;             // an opponent's move giving away this much is one to punish
-export const MAX_PLIES = 60;
+export const MAX_PLIES = 60;                // a drill (and Keep playing) stops here
+export const PUNISH_PLIES = 3;             // how much of the engine's line a wrong move's punishment plays
 const ENGINE_NOTE = 'No games at this level from here: the engine replies.';
 
 /** Openings to start with: [name, UCI line, the side learning it]. Chosen from what players around chess.com 900
@@ -102,6 +104,45 @@ export const TREE_OPENINGS = [...POPULAR, ...GAMBITS, ...DROPPED_GAMBITS];
 
 export function labelFor(loss) {
   return loss >= BLUNDER ? 'blunder' : loss >= MISTAKE ? 'mistake' : loss >= INACCURACY ? 'inaccuracy' : 'good';
+}
+
+const ROLES = ['queen', 'rook', 'bishop', 'knight', 'pawn'];
+const COUNT_WORDS = ['', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+/** ['knight', 'pawn', 'pawn'] → "a knight and two pawns" */
+function pieces(roles) {
+  const parts = ROLES.filter(r => roles.includes(r)).map(r => {
+    const n = roles.filter(x => x === r).length;
+    return n === 1 ? `a ${r}` : `${COUNT_WORDS[n] ?? n} ${r}s`;
+  });
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+}
+/** The pieces of `colour` on `a` that `b` has fewer of. */
+function gone(a, b, colour) {
+  const out = [];
+  for (const r of ROLES) for (let n = a.board.pieces(colour, r).size() - b.board.pieces(colour, r).size(); n > 0; n--) out.push(r);
+  return out;
+}
+
+/** What a wrong move costs, in plain words: mate when the engine's line mates, else the material it drops once the
+ * punishment is played ("drops a knight for a pawn"; only when that's clear: the line's next move isn't a capture
+ * taking some back), else the win % it gives away. before: the board before the move; after: after it; res: the
+ * search of `after` (their move); shown: the punishment's plies ({uci}). */
+export function costText(before, after, res, shown, loss) {
+  if (res.mate_in != null && res.mate_in > 0) return `allows mate in ${res.mate_in}`;
+  const me = before.turn, them = me === 'white' ? 'black' : 'white';
+  const bal = b => material(b, me) - material(b, them);
+  const b = copy(after);
+  for (const p of shown) push(b, parseUci(b, p.uci));
+  const next = (res.pv ?? [])[shown.length];
+  let nextTakes = false;
+  if (next) {
+    try {
+      nextTakes = isCapture(b, parseUci(b, next));
+    } catch { /* a pv that stops making sense: no move after */ }
+  }
+  const lost = gone(before, b, me), won = gone(before, b, them);
+  if (bal(before) - bal(b) >= 100 && !nextTakes && lost.length) return `drops ${pieces(lost)}${won.length ? ` for ${pieces(won)}` : ''}`;
+  return `gives away ${Math.round(loss)}% of your winning chances`;
 }
 
 const startBoard = () => boardFromFen(START_KEY + ' 0 1');
@@ -167,10 +208,11 @@ export function openings(query = '', limit = 40) {
 export class Trainer {
   /** lichess: a LichessExplorer (or anything with moves(fen, ratings)); engine: an explore.js Explorer; trees: an
    * OpeningTrees (the built-in data, read before Lichess is asked) or null. */
-  constructor(lichess, engine, trees = null) {
+  constructor(lichess, engine, trees = null, { parallel = true } = {}) {
     this.lichess = lichess;
     this.engine = engine;
     this.trees = trees;
+    this.parallel = parallel;          // the replies' searches at once (the work ahead's trainer goes one at a time)
   }
 
   /** The moves players make in a position, in the explorer's shape: from the opening's built-in tree when it covers
@@ -259,8 +301,11 @@ export class Trainer {
     const mine = board.turn === side;
     const out = { fen: fen(board), ply, sans, turn: board.turn, mine, on_line: onLine && ply < line.length,
                   band: bandLabel(band), end: null };
-    if (isGameOver(board)) return { ...out, end: 'The game is over.' };
-    if (ply >= line.length + extra) return { ...out, end: "End of the line: you're into the middlegame." };
+    // end_kind: why it ended. 'extra' (the stretch after the line is played) can go on with a bigger `extra`
+    // (the page's Keep playing), up to MAX_PLIES, 'cap'
+    if (isGameOver(board)) return { ...out, end: 'The game is over.', end_kind: 'over' };
+    if (ply >= MAX_PLIES) return { ...out, end: `The trainer stops at move ${MAX_PLIES / 2}: play it on in the analysis if you like.`, end_kind: 'cap' };
+    if (ply >= line.length + extra) return { ...out, end: "End of the line: you're into the middlegame.", end_kind: 'extra' };
 
     let lastLoss = null;
     if (ply && mine) {
@@ -290,7 +335,7 @@ export class Trainer {
       return { ...out, replies: [{ ...r, source: 'engine' }], note };
     }
     if (stats.total < MIN_GAMES && !out.forced) {
-      return { ...out, end: `Players rated ${bandLabel(band)} rarely reach this position (${stats.total} ${stats.total === 1 ? 'game' : 'games'}): the line ends here.` };
+      return { ...out, end: `Players rated ${bandLabel(band)} rarely reach this position (${stats.total} ${stats.total === 1 ? 'game' : 'games'}): the line ends here.`, end_kind: 'data' };
     }
     out.replies = await this.replies(board, stats, lineMove);
     return out;
@@ -334,20 +379,73 @@ export class Trainer {
     return out;
   }
 
+  /** A move tried on your turn that isn't the one to play (Test mode), judged:
+   *    loss, label      the win % it gives away against the engine's best, and its label (labelFor)
+   *    ok               off the line and within ALSO_OK of the best: as good, it counts as right
+   *    line_move_ok     on the line, not the line's move but a fine one (under INACCURACY): try again, nothing lost
+   *    punish           an inaccuracy or worse: how the engine punishes it, the first PUNISH_PLIES of its line after
+   *                     the move ([{uci, san}], their move first), with `cost`, what it costs in plain words
+   * The position's search (cached from the turn's own request) has the move among its lines most of the time; the
+   * position after the move is searched otherwise, and for a punishment (cached too). */
+  async judge({ line, side, history, move }) {
+    if (side !== 'white' && side !== 'black') throw new BadRequest('side: white or black');
+    replay(line);
+    const { board } = replay(history);
+    if (board.turn !== side) throw new BadRequest("it isn't your move");
+    if (typeof move !== 'string') throw new BadRequest('move: a UCI move');
+    let m;
+    try {
+      m = parseUci(board, move);
+    } catch {
+      throw new BadRequest(`illegal move ${move}`);
+    }
+    if (m.null) throw new BadRequest('no null moves');
+    const u = uciOf(m), ply = history.length;
+    const onLine = history.every((x, i) => x === line[i]) && ply < line.length;
+    const loss = await this.loss(board, u), label = labelFor(loss);
+    const out = { uci: u, san: san(board, m), loss: pyRound(loss, 1), label, ok: !onLine && loss <= ALSO_OK,
+                  line_move_ok: onLine && u !== line[ply] && loss < INACCURACY, punish: null, cost: null };
+    if (label === 'good') return out;
+    const after = copy(board);
+    push(after, m);
+    if (isGameOver(after)) return out;
+    const [res] = await this.engine.evaluate(after);
+    const pv = [], b = copy(after);
+    for (const x of res.pv ?? []) {
+      if (pv.length >= PUNISH_PLIES) break;
+      let mv;
+      try {
+        mv = parseUci(b, x);
+      } catch {
+        break;
+      }
+      pv.push({ uci: uciOf(mv), san: san(b, mv) });
+      push(b, mv);
+    }
+    // end on their move, so the punishment has the last word
+    if (pv.length % 2 === 0) pv.pop();
+    out.punish = pv.map(({ uci, san }) => ({ uci, san }));
+    out.cost = costText(board, after, res, pv, loss);
+    return out;
+  }
+
   /** The band's replies worth drilling, with the line's move (`lineMove`, on the line) always among them. */
   async replies(board, stats, lineMove) {
-    const picked = [];
+    const kept = [];
     let cover = 0;
     for (const m of stats.moves) {
       const u = uciOf(parseUci(board, m.uci));
-      const keep = u === lineMove || (m.share >= REPLY_SHARE && picked.length < REPLY_MAX && cover < REPLY_COVER);
+      const keep = u === lineMove || (m.share >= REPLY_SHARE && kept.length < REPLY_MAX && cover < REPLY_COVER);
       if (!keep) continue;
       cover += m.share;
-      picked.push(await this.reply(board, u, m.san, m.games, m.share));
+      kept.push([u, m.san, m.games, m.share]);
     }
-    if (lineMove && !picked.some(p => p.uci === lineMove)) {
-      picked.push(await this.reply(board, lineMove, san(board, parseUci(board, lineMove)), 0, 0));
-    }
+    if (lineMove && !kept.some(k => k[0] === lineMove)) kept.push([lineMove, san(board, parseUci(board, lineMove)), 0, 0]);
+    // the position's own search first (every reply's loss needs it), then the replies' searches side by side: a
+    // pool of several engines (the desktop's) runs them at once, a single one (a phone's) in turn as before
+    await this.engine.evaluate(board);
+    const picked = this.parallel ? await Promise.all(kept.map(k => this.reply(board, ...k)))
+      : await kept.reduce(async (acc, k) => [...await acc, await this.reply(board, ...k)], Promise.resolve([]));
     for (const p of picked) if (p.uci === lineMove) p.line = true;
     return picked;
   }

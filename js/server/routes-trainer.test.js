@@ -438,3 +438,80 @@ test('the list says which openings have built-in data, and offers the gambits th
     assert.deepEqual([r.body.openings.every(o => o.tree === false), r.body.gambits], [true, []], 'a build without data');
   }, lichess);
 });
+
+// --- Test mode's judge, Keep playing, the work ahead ---
+
+/** key → {cp (side to move), pv}: every other position level, its first legal move best. MultiPV lines: `ranks`
+ * (key → [[uci, cp]]), none elsewhere. */
+function lineEngine(pos = {}, ranks = {}) {
+  const asked = [];
+  return {
+    asked,
+    async evaluate(board) {
+      const key = fenKey(fen(board)), p = pos[key] ?? {};
+      asked.push(key);
+      const best = p.pv?.[0] ?? uciOf(legalMoves(board)[0]);
+      return [{ nodes: 1, eval_cp: p.cp ?? 0, mate_in: p.mate ?? null, best_move: best, pv: p.pv ?? [best] },
+              (ranks[key] ?? []).map(([move, cp], i) => ({ rank: i + 1, move, eval_cp: cp, mate_in: null, pv: [move] }))];
+    },
+  };
+}
+
+test('judge: a fine move off the line\'s, a punished blunder, an equally good move off the line', async () => {
+  const two = ITALIAN.slice(0, 2), four = ITALIAN.slice(0, 4);
+  // Nxe5?? Nxe5: a knight for a pawn, the engine's line goes on d4 Nc6 (no capture after it)
+  const eng = lineEngine({ [keyAfter([...four, 'f3e5'])]: { cp: 250, pv: ['c6e5', 'd2d4', 'e5c6', 'f1d3'] } });
+  const t = new Trainer(fakeLichess({}), eng);
+  let j = await t.judge({ line: ITALIAN, side: 'white', history: two, move: 'b1c3' });
+  assert.deepEqual([j.label, j.line_move_ok, j.ok, j.punish], ['good', true, false, null]);
+  j = await t.judge({ line: ITALIAN, side: 'white', history: four, move: 'f3e5' });
+  assert.deepEqual([j.san, j.label, j.line_move_ok, j.ok], ['Nxe5', 'blunder', false, false]);
+  assert.deepEqual(j.punish.map(p => p.san), ['Nxe5', 'd4', 'Nc6']);
+  assert.equal(j.cost, 'drops a knight for a pawn');
+  // another line, still nothing taken back after it
+  const eng2 = lineEngine({ [keyAfter([...four, 'f3e5'])]: { cp: 250, pv: ['c6e5', 'd2d4', 'e5c6', 'd4d5'] } });
+  assert.match((await new Trainer(fakeLichess({}), eng2).judge({ line: ITALIAN, side: 'white', history: four, move: 'f3e5' })).cost, /^drops a knight for a pawn$/);
+  // the line's next move takes back: no material claim, the win % instead
+  const eng3 = lineEngine({ [keyAfter([...four, 'f3e5'])]: { cp: 250, pv: ['c6e5', 'd2d4', 'e5f3', 'd1f3'] } });
+  assert.match((await new Trainer(fakeLichess({}), eng3).judge({ line: ITALIAN, side: 'white', history: four, move: 'f3e5' })).cost, /^gives away \d+% of your winning chances$/);
+  // mate
+  const eng4 = lineEngine({ [keyAfter([...four, 'f3e5'])]: { mate: 3, pv: ['c6e5', 'd2d4', 'e5c6'] } });
+  assert.equal((await new Trainer(fakeLichess({}), eng4).judge({ line: ITALIAN, side: 'white', history: four, move: 'f3e5' })).cost, 'allows mate in 3');
+  // off the line, a move the search's lines put within ALSO_OK: right; read off the lines, no search of its own
+  const off = [...ITALIAN, 'f8c5'], eng5 = lineEngine({}, { [keyAfter(off)]: [['c2c3', 30], ['d2d3', 25]] });
+  j = await new Trainer(fakeLichess({}), eng5).judge({ line: ITALIAN, side: 'white', history: off, move: 'd2d3' });
+  assert.deepEqual([j.ok, j.line_move_ok, j.label], [true, false, 'good']);
+  assert.deepEqual(eng5.asked, [keyAfter(off)]);
+  // bad input
+  await assert.rejects(t.judge({ line: ITALIAN, side: 'black', history: two, move: 'b1c3' }), /isn't your move/);
+  await assert.rejects(t.judge({ line: ITALIAN, side: 'white', history: two, move: 'e2e5' }), /illegal move/);
+});
+
+test('Keep playing: extra goes up to the cap, which ends the drill for good', async () => {
+  const shuffle = Array.from({ length: 15 }, () => ['g1f3', 'g8f6', 'f3g1', 'f6g8']).flat();
+  const t = new Trainer(fakeLichess({}), fakeEngine());
+  let p = await t.position({ line: ITALIAN, side: 'white', band: 1000, history: shuffle.slice(0, 20), extra: 10 });
+  assert.equal(p.end_kind, 'extra');
+  p = await t.position({ line: ITALIAN, side: 'white', band: 1000, history: shuffle, extra: 60 });
+  assert.deepEqual([p.end_kind, /move 30/.test(p.end)], ['cap', true]);
+  await withRouter(async ask => {
+    // the route lets extra go past 30 now
+    const r = await ask('POST', '/api/trainer/position', { line: ITALIAN, side: 'white', band: 1000, history: shuffle.slice(0, 40), extra: 40 });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.end_kind, undefined);
+  }, fakeLichess({}));
+});
+
+test('the judge and prefetch routes', async () => {
+  const four = ITALIAN.slice(0, 4);
+  await withRouter(async ask => {
+    let r = await ask('POST', '/api/trainer/judge', { line: ITALIAN, side: 'white', band: 1000, history: four, move: 'b1c3' });
+    assert.deepEqual([r.status, r.body.line_move_ok], [200, true]);
+    r = await ask('POST', '/api/trainer/judge', { line: ITALIAN, side: 'white', band: 1000, history: four, move: 'b1b3' });
+    assert.equal(r.status, 400);
+    r = await ask('POST', '/api/trainer/prefetch', { line: ITALIAN, side: 'white', band: 1000, history: four, stay_in_book: false });
+    assert.deepEqual([r.status, r.body], [200, { ok: true }]);
+    r = await ask('POST', '/api/trainer/prefetch', { line: ITALIAN, side: 'white', band: 1000, history: ['e2e5'] });
+    assert.equal(r.status, 400);
+  }, fakeLichess({}));
+});

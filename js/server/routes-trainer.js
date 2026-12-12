@@ -8,7 +8,10 @@
 //   GET  /api/trainer/token           {set: bool}: whether a Lichess API token is saved (the explorer needs one)
 //   POST /api/trainer/token           {token}: checked with Lichess, then saved (TOKEN_FILE); {token: ''} forgets it
 //   POST /api/trainer/position        {line, side, band, history, stay_in_book?, extra?}: the trainer's view of the
-//                                     position after `history` (Trainer.position)
+//                                     position after `history` (Trainer.position); extra up to MAX_PLIES (Keep playing)
+//   POST /api/trainer/judge           {line, side, history, move}: a wrong move tried on your turn, judged (Trainer.judge)
+//   POST /api/trainer/prefetch        position's body at your turn: works out what likely comes next while you think
+//                                     (trainer-ahead.js); answers at once {ok: true}, the work goes on behind
 //
 // 400 for bad input ({error}); 401 {error, need_token: true} without a token Lichess takes (an opening with no
 // built-in data); 502 when Lichess can't answer, or an opening's data files can't be read and there is no token.
@@ -18,9 +21,10 @@ import { fenKey } from '../core/fen.js';
 import { NoEvalError, robustMultipv } from './explore.js';
 import { BadRequest, badInput, json, jsonBody } from './http.js';
 import { ExplorerError, LichessExplorer, NoToken } from './lichess-explorer.js';
-import { GAMBITS, Trainer, openings, replay } from './opening-trainer.js';
+import { GAMBITS, MAX_PLIES, Trainer, openings, replay } from './opening-trainer.js';
 import { OpeningTrees } from './opening-trees.js';
 import { TreeMissing, ensureTree } from './openings.js';
+import { Ahead } from './trainer-ahead.js';
 
 /** The Lichess token's own file in the data folder. Not settings.json: the page mirrors every setting into the
  * browser's localStorage (and sends back keys only localStorage has), so a token there would sit in the page and a
@@ -45,18 +49,28 @@ export const work = {};
 export const TRAINER_NODES = 200_000;
 
 /** The engine as the trainer asks it: the explorer's cached evals first (a review's, deeper), else a search of its own
- * at TRAINER_NODES, kept for the session. */
+ * at TRAINER_NODES, kept for the session. A position already being searched (the work ahead's, or a reply's twice)
+ * waits for that search instead of starting another. */
 export function trainerEngine(explorer, nodes = TRAINER_NODES) {
-  const cache = new Map();
+  const cache = new Map(), pending = new Map();
   return {
     async evaluate(board) {
       const key = fenKey(fen(board));
       const hit = explorer.lookup(key) ?? cache.get(key);
       if (hit) return hit;
-      const res = await robustMultipv(board, explorer.pool, nodes);
-      if (res[0].eval_cp == null && res[0].mate_in == null) throw new NoEvalError('the engine crashes on this position, no evaluation');
-      cache.set(key, res);
-      return res;
+      if (pending.has(key)) return pending.get(key);
+      const p = (async () => {
+        const res = await robustMultipv(board, explorer.pool, nodes);
+        if (res[0].eval_cp == null && res[0].mate_in == null) throw new NoEvalError('the engine crashes on this position, no evaluation');
+        cache.set(key, res);
+        return res;
+      })();
+      pending.set(key, p);
+      try {
+        return await p;
+      } finally {
+        pending.delete(key);
+      }
     },
   };
 }
@@ -70,7 +84,12 @@ function trainerOf(router) {
       fetch: (...a) => env.fetch(...a), userAgent: env.userAgent ?? null,
       token: () => readToken(env.files),
     });
-    trainers.set(router, new Trainer(lichess, env.trainerEngine ?? trainerEngine(router.explorer), env.openingTrees ?? null));
+    const engine = env.trainerEngine ?? trainerEngine(router.explorer), trees = env.openingTrees ?? null;
+    const trainer = new Trainer(lichess, engine, trees);
+    // the work ahead: its own Trainer over the same engine (so the same cache), one search at a time
+    trainer.ahead = new Ahead({ concurrent: (router.explorer?.pool?.size ?? 1) > 1 });
+    trainer.behind = new Trainer(lichess, trainer.ahead.gate(engine), trees, { parallel: false });
+    trainers.set(router, trainer);
   }
   return trainers.get(router);
 }
@@ -120,14 +139,21 @@ export async function handle(router, method, url, body) {
     await env.files.writeText(TOKEN_FILE, token);
     return json({ ok: true });
   }
-  if (method === 'POST' && what === 'position') {
+  if (method === 'POST' && (what === 'position' || what === 'judge' || what === 'prefetch')) {
     const b = jsonBody(body);
     const line = list(b.line ?? []), history = list(b.history ?? []);
-    const band = Number(b.band ?? 1000), extra = Math.max(2, Math.min(30, Number(b.extra ?? 10) || 10));
+    const band = Number(b.band ?? 1000), extra = Math.max(2, Math.min(MAX_PLIES, Number(b.extra ?? 10) || 10));
     try {
       if (!line || !history) throw new BadRequest('line, history: lists of UCI moves');
-      return json(await trainerOf(router).position({ line, side: b.side ?? 'white', band, history,
-        stayInBook: b.stay_in_book !== false, extra }));
+      const t = trainerOf(router), req = { line, side: b.side ?? 'white', band, history, stayInBook: b.stay_in_book !== false, extra };
+      if (what === 'prefetch') {
+        replay(line);
+        replay(history);
+        t.ahead.run(t.behind, req).catch(e => router.log?.error?.(`trainer prefetch: ${e?.stack ?? e}`));
+        return json({ ok: true });
+      }
+      if (what === 'judge') return json(await t.ahead.fore(history, () => t.judge({ ...req, move: b.move })));
+      return json(await t.ahead.fore(history, () => t.position(req)));
     } catch (e) {
       if (e instanceof NoToken) return json({ error: e.message, need_token: true }, 401);
       if (e instanceof ExplorerError) return json({ error: e.message }, 502);
