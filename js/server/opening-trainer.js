@@ -17,7 +17,10 @@
 //     always among them (`line: true`); `forced` names it when the opponent is kept on the line (the page's Learn
 //     mode), and in Test mode the opponent may leave it, as players at that level do.
 //
-// A drill ends `extra` plies after the opening's line, or where the band has too few games (but see below).
+// A drill ends `extra` plies after the opening's line (the page's Keep playing asks again with a bigger one, up to
+// MAX_PLIES), or where the band has too few games (but see below).
+//
+// judge(): a wrong move tried on your turn (Test mode): what it gives away, and how the engine punishes it.
 //
 // An opening with built-in data, drilled without a Lichess token, always plays on to that point (or the game's end):
 //   your turn: when the move chosen leads to a position the band's file doesn't have (with enough games), the first

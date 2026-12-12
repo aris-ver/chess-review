@@ -3048,6 +3048,7 @@ function otStop() {
 }
 function otRestart() {
   const g = state.game; if (!g || !g.otrain) return;
+  ot.early = null;
   g.moves = []; state.ply = 0; ot.replies = null; ot.flash = ''; ot.extra = OT_EXTRA; ot.lineDone = false; ot.moveAt = 0;
   renderMoveList(); update(false); play('start');
   otAdvance();
@@ -3084,6 +3085,14 @@ function otAhead(hist) {
   otPost('prefetch', otBody(hist)).catch(() => {});
 }
 const otSleep = ms => new Promise(res => setTimeout(res, ms));
+// the position after hist from the server: {r: {ok}, d}. Their reply's answer is asked for as soon as the reply is
+// picked (ot.early), so it's under way while the reply is played at a natural pace
+function otFetchPos(hist) {
+  const k = hist.join(' ');
+  if (ot.early && ot.early.k === k) { const p = ot.early.p; ot.early = null; return p; }
+  return otPost('position', otBody(hist)).then(async r => ({ r, d: await r.json() }))
+    .catch(() => ({ r: { ok: false }, d: { error: "The app's server isn't answering." } }));
+}
 
 async function otAdvance() {
   const gen = ++ot.gen, g = state.game, hist = otHistory();
@@ -3091,11 +3100,7 @@ async function otAdvance() {
   // the first answer of a drill on built-in data reads its files (the first time on the web, a download)
   const dkey = `${ot.opening.uci.join('')}|${ot.side}|${ot.band}`, loading = otTree(ot.opening) && !ot.loaded.has(dkey);
   const slow = setTimeout(() => { if (gen === ot.gen) otSay('', loading ? 'Loading the opening data…' : 'Looking up what players at your level play here…', 'One moment'); }, 400);
-  let r, d;
-  try {
-    r = await otPost('position', otBody(hist));
-    d = await r.json();
-  } catch (e) { r = { ok: false }; d = { error: "The app's server isn't answering." }; }
+  const { r, d } = await otFetchPos(hist);
   clearTimeout(slow);
   if (gen !== ot.gen || !otLive()) return;
   if (r.ok) ot.loaded.add(dkey);
@@ -3153,6 +3158,8 @@ async function otAdvance() {
   ot.replies = { list: replies, chosen: pick.uci, games: d.games, after: g.moves.length ? g.moves[g.moves.length - 1].san : null,
                  engine: replies.some(x => x.source === 'engine') };
   renderArrows(); renderOtBox();
+  const next = hist.concat(pick.uci);
+  ot.early = { k: next.join(' '), p: otFetchPos(next) };
   // a natural pace: their reply about OT_REPLY_MS after your move, however quick the answer came (the replies'
   // arrows show for OT_ARROWS_MS at least)
   const since = ot.moveAt ? performance.now() - ot.moveAt : 0;

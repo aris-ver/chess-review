@@ -8,7 +8,7 @@
 // for each equally good move (`also`). It goes one search at a time, and on a pool of one engine (a phone's) it waits
 // while one of the drill's own requests runs, so it never holds up the real thing by more than one search. A newer
 // prefetch replaces it, and so does a request for a position outside what it's working out (you played something
-// else): it stops before its next position.
+// else, or their reply is in and your turn after it is asked for): it stops before its next position.
 
 export const AHEAD_MAX = 8;
 export const AHEAD_REPLIES = 3;
@@ -42,6 +42,9 @@ export class Ahead {
   /** Whether the position after `history` is on the way the current work ahead goes. */
   towards(history) {
     if (!extends_(history, this.base)) return false;
+    // their reply is known once your turn after it is asked for: the rest (your turn after their other replies) is
+    // work for nothing, which on one engine would only hold up what comes next
+    if (history.length >= this.base.length + 2) return false;
     return !this.moves || history.length === this.base.length || this.moves.includes(history[this.base.length]);
   }
 
