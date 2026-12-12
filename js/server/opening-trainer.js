@@ -143,7 +143,12 @@ export function costText(before, after, res, shown, loss) {
       nextTakes = isCapture(b, parseUci(b, next));
     } catch { /* a pv that stops making sense: no move after */ }
   }
+  // like for like taken off both sides: a knight and a pawn for a knight is a pawn
   const lost = gone(before, b, me), won = gone(before, b, them);
+  for (let i = lost.length - 1; i >= 0; i--) {
+    const k = won.indexOf(lost[i]);
+    if (k >= 0) { won.splice(k, 1); lost.splice(i, 1); }
+  }
   if (bal(before) - bal(b) >= 100 && !nextTakes && lost.length) return `drops ${pieces(lost)}${won.length ? ` for ${pieces(won)}` : ''}`;
   return `gives away ${Math.round(loss)}% of your winning chances`;
 }
@@ -385,7 +390,9 @@ export class Trainer {
   /** A move tried on your turn that isn't the one to play (Test mode), judged:
    *    loss, label      the win % it gives away against the engine's best, and its label (labelFor)
    *    ok               off the line and within ALSO_OK of the best: as good, it counts as right
-   *    line_move_ok     on the line, not the line's move but a fine one (under INACCURACY): try again, nothing lost
+   *    line_move_ok     on the line, not the line's move but a fine one (under INACCURACY): try again, nothing lost on
+   *                     the board, but it counts as a miss on purpose (the page's otMiss): what's drilled is the line,
+   *                     so the position comes back for practice
    *    punish           an inaccuracy or worse: how the engine punishes it, the first PUNISH_PLIES of its line after
    *                     the move ([{uci, san}], their move first), with `cost`, what it costs in plain words
    * The position's search (cached from the turn's own request) has the move among its lines most of the time; the

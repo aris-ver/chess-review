@@ -24,7 +24,7 @@ import { ExplorerError, LichessExplorer, NoToken } from './lichess-explorer.js';
 import { GAMBITS, MAX_PLIES, Trainer, openings, replay } from './opening-trainer.js';
 import { OpeningTrees } from './opening-trees.js';
 import { TreeMissing, ensureTree } from './openings.js';
-import { Ahead } from './trainer-ahead.js';
+import { Ahead, noLichess } from './trainer-ahead.js';
 
 /** The Lichess token's own file in the data folder. Not settings.json: the page mirrors every setting into the
  * browser's localStorage (and sends back keys only localStorage has), so a token there would sit in the page and a
@@ -86,9 +86,11 @@ function trainerOf(router) {
     });
     const engine = env.trainerEngine ?? trainerEngine(router.explorer), trees = env.openingTrees ?? null;
     const trainer = new Trainer(lichess, engine, trees);
-    // the work ahead: its own Trainer over the same engine (so the same cache), one search at a time
+    // the work ahead: a Trainer of its own per run over the same engine (so the same cache), one search at a time,
+    // never asking Lichess (only the built-in data)
     trainer.ahead = new Ahead({ concurrent: (router.explorer?.pool?.size ?? 1) > 1 });
-    trainer.behind = new Trainer(lichess, trainer.ahead.gate(engine), trees, { parallel: false });
+    trainer.engine0 = engine;
+    trainer.behind = gated => new Trainer(noLichess(lichess), gated, trees, { parallel: false });
     trainers.set(router, trainer);
   }
   return trainers.get(router);
@@ -149,7 +151,7 @@ export async function handle(router, method, url, body) {
       if (what === 'prefetch') {
         replay(line);
         replay(history);
-        t.ahead.run(t.behind, req).catch(e => router.log?.error?.(`trainer prefetch: ${e?.stack ?? e}`));
+        t.ahead.run(t.engine0, t.behind, req).catch(e => router.log?.error?.(`trainer prefetch: ${e?.stack ?? e}`));
         return json({ ok: true });
       }
       if (what === 'judge') return json(await t.ahead.fore(history, () => t.judge({ ...req, move: b.move })));

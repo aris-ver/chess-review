@@ -8,12 +8,26 @@
 // for each equally good move (`also`). It goes one search at a time, and on a pool of one engine (a phone's) it waits
 // while one of the drill's own requests runs, so it never holds up the real thing by more than one search. A newer
 // prefetch replaces it, and so does a request for a position outside what it's working out (you played something
-// else, or their reply is in and your turn after it is asked for): it stops before its next position.
+// else, or their reply is in and your turn after it is asked for): it stops at its next search (a stale run's
+// searches throw Stale). It never asks the Lichess explorer (noLichess): only the built-in data and the engine, so a
+// token user's drill on an opening without built-in data gets no work ahead, and can't hit Lichess's rate limit.
 
 export const AHEAD_MAX = 8;
 export const AHEAD_REPLIES = 3;
 
 const extends_ = (h, base) => h.length >= base.length && base.every((u, i) => h[i] === u);
+
+/** A replaced or stopped run's search: not made. */
+export class Stale extends Error {}
+/** The work ahead asked for something only the Lichess explorer has: it doesn't go there. */
+export class NoLookahead extends Error {}
+
+/** The explorer as the work ahead sees it: whether a token is saved (that changes what the drill does past the
+ * built-in data), but no requests. */
+export const noLichess = lichess => ({
+  async moves() { throw new NoLookahead('the work ahead never asks Lichess'); },
+  hasToken: () => (typeof lichess.hasToken === 'function' ? lichess.hasToken() : false),
+});
 
 export class Ahead {
   /** concurrent: the engine pool has more than one engine, so the work ahead needn't wait for the drill's own. */
@@ -58,19 +72,27 @@ export class Ahead {
     return this.concurrent || !this.fg ? Promise.resolve() : new Promise(r => this.waiters.push(r));
   }
 
-  /** engine, gated: each search of the work ahead waits for idle(). */
-  gate(engine) {
-    return { evaluate: async board => { await this.idle(); return engine.evaluate(board); } };
+  /** engine, gated: each search of the work ahead waits for idle(), and throws Stale once live() says the run is over. */
+  gate(engine, live = () => true) {
+    return {
+      evaluate: async board => {
+        if (!live()) throw new Stale('the work ahead was replaced');
+        await this.idle();
+        if (!live()) throw new Stale('the work ahead was replaced');
+        return engine.evaluate(board);
+      },
+    };
   }
 
-  /** Works out what follows your turn at `req.history` with `trainer` (a Trainer over gate(engine)); req: position()'s
-   * arguments. Resolves when done or replaced. */
-  async run(trainer, req) {
+  /** Works out what follows your turn at `req.history`; trainerFor(engine): a Trainer over the engine given (this run's
+   * gate over the drill's engine). req: position()'s arguments. Resolves when done or replaced. */
+  async run(engine, trainerFor, req) {
     const gen = ++this.gen;
     this.base = req.history;
     this.moves = null;
     this.done = [];
     const live = () => gen === this.gen;
+    const trainer = trainerFor(this.gate(engine, live));
     const visit = async history => {
       if (!live() || this.done.length >= AHEAD_MAX) return null;
       await this.idle();

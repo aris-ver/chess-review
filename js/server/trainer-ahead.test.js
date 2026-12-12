@@ -7,7 +7,7 @@ import { boardFromFen, fen, legalMoves, parseUci, push, uci as uciOf } from '../
 import { fenKey } from '../core/fen.js';
 import { START_KEY } from '../core/opening-tree.js';
 import { Trainer } from './opening-trainer.js';
-import { AHEAD_MAX, AHEAD_REPLIES, Ahead } from './trainer-ahead.js';
+import { AHEAD_MAX, AHEAD_REPLIES, Ahead, NoLookahead, Stale, noLichess } from './trainer-ahead.js';
 
 const ITALIAN = 'e2e4 e7e5 g1f3 b8c6 f1c4'.split(' ');
 const keyAfter = ucis => {
@@ -39,25 +39,26 @@ const lichess = {
   },
 };
 const req = { line: ITALIAN, side: 'white', band: 1000, history: [], stayInBook: false, extra: 10 };
+const over = lich => gated => new Trainer(lich, gated, null, { parallel: false });
+const tf = over(lichess);
 
 test('works out their turn after the move to play, then your turn after their likeliest replies', async () => {
   const ahead = new Ahead(), eng = engine();
-  await ahead.run(new Trainer(lichess, ahead.gate(eng), null, { parallel: false }), req);
+  await ahead.run(eng, tf, req);
   assert.deepEqual(ahead.done, [['e2e4'], ['e2e4', 'e7e5'], ['e2e4', 'c7c5'], ['e2e4', 'e7e6']]);
   assert.equal(AHEAD_REPLIES, 3);
   assert.ok(ahead.done.length <= AHEAD_MAX);
   // Learn mode keeps them on the line: only the line's reply
   const learn = new Ahead();
-  await learn.run(new Trainer(lichess, learn.gate(engine()), null, { parallel: false }), { ...req, stayInBook: true });
+  await learn.run(engine(), tf, { ...req, stayInBook: true });
   assert.deepEqual(learn.done, [['e2e4'], ['e2e4', 'e7e5']]);
 });
 
 test("on one engine it waits for the drill's own request; a request elsewhere stops it", async () => {
   const ahead = new Ahead(), eng = engine({ slow: true });
-  const trainer = new Trainer(lichess, ahead.gate(eng), null, { parallel: false });
   let release;
   const own = ahead.fore(['e2e4'], () => new Promise(r => { release = r; }));
-  const run = ahead.run(trainer, req);
+  const run = ahead.run(eng, tf, req);
   await new Promise(r => setTimeout(r, 20));
   assert.deepEqual(eng.searched, [], 'nothing searched while the drill\'s own request runs');
   release();
@@ -76,16 +77,40 @@ test('several engines: it runs beside the drill\'s own requests; a newer prefetc
   const ahead = new Ahead({ concurrent: true }), eng = engine();
   let release;
   const own = ahead.fore([], () => new Promise(r => { release = r; }));
-  await ahead.run(new Trainer(lichess, ahead.gate(eng), null, { parallel: false }), req);
+  await ahead.run(eng, tf, req);
   assert.equal(ahead.done.length, 4, 'done without waiting');
   release();
   await own;
   // a second run replaces the first (the first's gen is old)
-  const slow = engine({ slow: true }), t2 = new Trainer(lichess, ahead.gate(slow), null, { parallel: false });
-  const first = ahead.run(t2, req);
-  const second = ahead.run(new Trainer(lichess, ahead.gate(engine()), null, { parallel: false }), req);
+  const slow = engine({ slow: true });
+  const first = ahead.run(slow, tf, req);
+  const second = ahead.run(engine(), tf, req);
   await second;
   while (slow.gates.length) { slow.gates.shift()(); await new Promise(r => setTimeout(r, 5)); }
   await first;
   assert.equal(ahead.done.length, 4);
+});
+
+test('a stopped run makes no more searches: the next one throws Stale', async () => {
+  const ahead = new Ahead({ concurrent: true }), eng = engine({ slow: true });
+  const run = ahead.run(eng, tf, req);
+  // its searches: the start position (your turn), then 1.e4's; stop while the second is under way
+  for (let i = 0; i < 100 && eng.searched.length < 2; i++) { while (eng.gates.length) eng.gates.shift()(); await new Promise(r => setTimeout(r, 5)); }
+  assert.equal(eng.searched.length, 2);
+  ahead.stop();
+  for (let i = 0; i < 20; i++) { while (eng.gates.length) eng.gates.shift()(); await new Promise(r => setTimeout(r, 5)); }
+  await run;
+  assert.equal(eng.searched.length, 2, 'nothing searched after the stop');
+  await assert.rejects(ahead.gate(engine(), () => false).evaluate(boardFromFen(START_KEY + ' 0 1')), Stale);
+});
+
+test('the work ahead never asks Lichess', async () => {
+  const asked = [];
+  const live = { async moves(f) { asked.push(f); return lichess.moves(f); }, hasToken: async () => true };
+  const ahead = new Ahead();
+  await ahead.run(engine(), over(noLichess(live)), req);
+  assert.deepEqual(asked, []);
+  assert.deepEqual(ahead.done, [], 'no built-in data: nothing worked out');
+  await assert.rejects(noLichess(live).moves('x'), NoLookahead);
+  assert.equal(await noLichess(live).hasToken(), true);
 });

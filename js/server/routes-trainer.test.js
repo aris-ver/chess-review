@@ -17,7 +17,7 @@ import { bookTree } from '../desktop/book.js';
 import { nodeSqlite } from './db-node.js';
 import { Store } from './db.js';
 import { LichessExplorer, NoToken, ExplorerError, shape } from './lichess-explorer.js';
-import { GAMBITS, STRONG, Trainer, openings, resetNamed } from './opening-trainer.js';
+import { GAMBITS, STRONG, Trainer, costText, openings, resetNamed } from './opening-trainer.js';
 import { OpeningTrees, TreeMissing } from './opening-trees.js';
 import { memoryFiles } from './profiles-files.js';
 import { Profiles } from './profiles.js';
@@ -514,4 +514,31 @@ test('the judge and prefetch routes', async () => {
     r = await ask('POST', '/api/trainer/prefetch', { line: ITALIAN, side: 'white', band: 1000, history: ['e2e5'] });
     assert.equal(r.status, 400);
   }, fakeLichess({}));
+});
+
+test('prefetch: works out what the built-in data covers, and never asks Lichess (a token user, with or without data)', async () => {
+  const calls = [];
+  const lichess = { async moves(f, r) { calls.push(r.join(',')); return { total: 0, moves: [] }; }, hasToken: async () => true };
+  const settle = () => new Promise(r => setTimeout(r, 50));
+  // no built-in data for this opening: the work ahead stops where Lichess would be asked
+  await withRouter(async ask => {
+    const r = await ask('POST', '/api/trainer/prefetch', { line: ITALIAN, side: 'white', band: 1200, history: [], stay_in_book: false });
+    assert.equal(r.status, 200);
+    await settle();
+    assert.deepEqual(calls, []);
+  }, lichess);
+  // built-in data: their turn after 1.e4 and your turns after their replies come from it, still no Lichess
+  await withRouter(async ask => {
+    await ask('POST', '/api/trainer/prefetch', { line: ITALIAN, side: 'white', band: 1200, history: [], stay_in_book: false });
+    await settle();
+    assert.deepEqual(calls, []);
+  }, lichess, { openingTrees: italianTrees() });
+});
+
+test('the cost: like-for-like trades net out', () => {
+  // the Scotch, 5.a3?: Nxd4 Qxd4 Nxe4, a knight each way and a pawn gone
+  const before = boardFromFen('r1bqkb1r/pppp1ppp/2n2n2/8/3NP3/8/PPP2PPP/RNBQKB1R w KQkq - 0 1'), after = before.clone();
+  push(after, parseUci(after, 'a2a3'));
+  const shown = ['c6d4', 'd1d4', 'f6e4'].map(uci => ({ uci }));
+  assert.equal(costText(before, after, { pv: ['c6d4', 'd1d4', 'f6e4', 'h2h3'] }, shown, 12), 'drops a pawn');
 });
