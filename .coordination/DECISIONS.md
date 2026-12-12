@@ -39,3 +39,13 @@
   tile already carries "Develop your instinct". Coordinator's reading: the one tile becomes "Develop your instinct"
   for both, opening a screen with Endgame drills and the Opening trainer (gambits included). No fifth tile.
 - M2, M3 and the LOW items: fix round F1.
+
+## 2026-12-12 afternoon: trainer round T1 (user)
+
+- Test mode judges the player's move: fine-but-not-the-line -> "try again"; inaccuracy or worse -> the engine
+  punishes it on the board (refutation + 2-4 plies, cost in plain words), then back for another try. The answer only
+  after a second miss or Hint. Mistake labels and punish arrows hidden in Test. Learn unchanged.
+- Speed: moves must feel natural; prefetch the likely next positions while the player thinks; measure before/after.
+- Setup screen fits one phone screen with Start always visible; a clear Stop during a drill (back to setup).
+- Home: undo the merged tile. A "Develop your instinct" section with two tiles, Endgame drills and Opening trainer;
+  the #/train screen goes.
