@@ -256,8 +256,10 @@ the endgame drills).
 - **Work ahead** (`js/server/trainer-ahead.js`, `POST /api/trainer/prefetch`): at each of your turns the page asks the
   server to work out what most likely follows while you think: their turn after the move to play, then your turn
   after their three likeliest replies (the forced one in Learn), then the same for each `also` move, at most 8
-  positions, one search at a time. On one engine it waits while one of the drill's own requests runs; it stops when
-  you play something else or once their reply is known. The page asks for your next turn as soon as it picks their
+  positions, one search at a time. On one engine it waits while one of the drill's own requests runs; it stops (at
+  its next search) when you play something else or once their reply is known. It never asks Lichess: only positions
+  the built-in data covers are worked out, so a token user's opening without data gets none and can't hit the
+  explorer's rate limit. The page asks for your next turn as soon as it picks their
   reply, and plays the reply about 600 ms after your move however soon the answer came.
 - **Test mode, a wrong move** (`POST /api/trainer/judge`, `Trainer.judge`): judged from the turn's own search (the
   move among its MultiPV lines) or a search of the position after it. Off the line and within `ALSO_OK`: right. A fine
@@ -266,7 +268,8 @@ the endgame drills).
   played out, with what it costs ("drops a knight for a pawn" when the material is clear, else the win % given
   away, or the mate), then it all goes back for another try. A second wrong try, or Hint, shows the answer; both
   count as a miss. The replies' labels and the red arrows of their mistakes stay hidden in Test until you've
-  answered (they'd give the punishment away).
+  answered (they'd give the punishment away), and so does the prompt: Test says "Your move" whatever the move to find;
+  that their move was a mistake, and how many play it, comes after your answer.
 - **Keep playing**: a line ending `extra` plies past the opening's line (`end_kind: 'extra'`) can go on by another
   10 at a time, the same game and rules, up to `MAX_PLIES` (60, move 30: `end_kind: 'cap'`, said so).
 - **Page**: the review board in the explorer's layout (`body.openings.otrain`), the setup and the replies table in
