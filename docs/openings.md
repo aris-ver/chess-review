@@ -217,6 +217,12 @@ level make, and learn to punish the ones that are mistakes. `#/openings/train`, 
   `resources/opening-trees` (a checkout: `data/opening-trees/<tag>/`, `paths.js` `bundled().trees`); the web
   worker fetches them on the first drill, checks each against `index.json`'s sha256 and keeps them in Cache Storage
   (`blundr-trees`, `js/web/trees.js`), deleting another tag's at start.
+  An install that was only small-updated (the updater replaces app.asar alone, so `resources/opening-trees` is gone)
+  does the same from the desktop side (`js/desktop/trees.js`): with no `index.json` in the bundled folder it fetches
+  `https://blundr.gr/trees/<tag>/` (`BLUNDR_TREES_URL` overrides the base), index.json once and each file on first
+  use, sha256-checked (a mismatch is refused and not kept), into `DATA/opening-trees/<tag>/`, and reads them from
+  there afterwards; other tags' folders there are deleted after start. Offline with nothing kept it is the same as a
+  build with no data: no `tree` flags and a token wanted, or the 502 for a file.
 - **How the built-in data is made and shipped** (`.coordination/trees-spec.md`, sections 6 to 9): the month's Lichess
   dump is counted and reduced on a workstation (`node scripts/build_opening_trees.js run | reduce | build | report`,
   work folder outside the repo), `build` writes `index.json` and the `.bin` files, and `pack` makes the release asset

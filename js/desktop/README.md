@@ -22,6 +22,8 @@ disk, the page (`chess_review/static`) in one window.
 - `book.js`: the opening book's keys from the lichess TSVs, as `book.load()` makes them (checked equal: 7854 keys).
   build.js ships them as `book_keys.txt` in app.asar; a checkout reads `DATA/book/*.tsv` at start;
   `DATA/book_keys.txt` overrides both.
+- `trees.js`: the opening trainer's built-in data: `resources/opening-trees` when it has an `index.json`, else a copy in
+  `DATA/opening-trees/<tag>/`, else fetched from blundr.gr (a small update leaves no bundled folder). See docs/openings.md.
 - `update.js`: the desktop half of the updater (below).
 - `build.js`: `npm run build:windows` on Windows → `packaging/dist/Blundr-windows.zip` (portable folder `Blundr/`:
   `Blundr.exe`, `resources/app.asar`, `resources/bin/stockfish.exe`, `resources/build.json`) and

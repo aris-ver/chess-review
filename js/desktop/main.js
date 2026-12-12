@@ -26,7 +26,8 @@ import { checkData, restoreClean } from './handover.js';
 import { retireOldExes, unblock } from './launcher.js';
 import { logger, setupLogging } from './log.js';
 import { OpeningTrees } from '../server/opening-trees.js';
-import { STATIC_DIR, bundled, dataDir, stockfishPath } from './paths.js';
+import { STATIC_DIR, TREES_TAG, bundled, dataDir, stockfishPath } from './paths.js';
+import { desktopTrees } from './trees.js';
 import { listen, makeServer, routerApi } from './server.js';
 import { installing, lastInstall, leftAside, makeApply, makeUnpack, readInstalled, releasesFetch, updateFiles } from './update.js';
 
@@ -112,10 +113,10 @@ async function loadOpeningTree() {
   return tree;
 }
 
-const readTree = rel => readFile(join(BUNDLED.trees, rel)).catch(err => {
-  if (err.code === 'ENOENT') return null;
-  throw err;
-});
+// the opening trainer's built-in data: the bundled folder, else the site's (kept in DATA/opening-trees; trees.js).
+// BLUNDR_TREES_URL serves it from elsewhere (a test).
+const trees = desktopTrees({ bundled: BUNDLED.trees, root: join(DATA, 'opening-trees'), tag: TREES_TAG,
+                             base: process.env.BLUNDR_TREES_URL || undefined, log });
 
 /** What this build calls itself: build.json's version in a packaged app (build.js: the release tag, or git
  * describe's), package.json's in a checkout. Part of every game's fingerprint (setCodeFingerprint). */
@@ -168,15 +169,9 @@ function startServer({ updater }) {
     pack: new Pack(() => readJson(BUNDLED.puzzles)), packs: new Packs(() => readJson(BUNDLED.packs)),
     updater,
     openingTree: loadOpeningTree,
-    // the opening trainer's built-in data (index.json and the files it lists), read as a drill needs them; a file that
-    // isn't there is null (the trainer then asks Lichess, or says the data is missing)
-    openingTrees: new OpeningTrees({
-      index: async () => {
-        const bytes = await readTree('index.json');
-        return bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
-      },
-      read: readTree,
-    }),
+    // the opening trainer's built-in data (index.json and the files it lists), read as a drill needs them; no index
+    // is null (the trainer then asks Lichess), a file that can't be had is TreeMissing (it says the data is missing)
+    openingTrees: new OpeningTrees(trees),
     // the endgame drills' tables, read the first time a drill needs one (a file that isn't there: the routes say so)
     drillTables: new DrillTables(tablesFromFiles(path => readFile(path).catch(err => {
       if (err.code === 'ENOENT') return null;
@@ -248,6 +243,7 @@ async function main() {
     log.warn(`restoring clean solves: ${err.message}`);
   }
 
+  trees.clean().then(gone => gone.length && log.info(`opening data of other months deleted: ${gone.join(', ')}`), () => {});
   const updater = makeUpdater(() => win.close());
   const router = startServer({ updater });
   router.catch(err => log.error('the server failed to start', err));
