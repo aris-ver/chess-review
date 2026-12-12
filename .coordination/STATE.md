@@ -64,3 +64,9 @@ The opening trainer is complete. Left on disk: ~/opening-trees-work (22 GB count
 November trees) and ~/opening-trees-final (117 MB). Open LOWs: "Looking up what players..." shows while an engine
 reply loads; Take back blocked until Retry after a failed lookup; a desktop that was offline at first use keeps no
 index until restart.
+
+- 2026-12-12 afternoon: round T1 shipped (main 2a2b1ce, blundr.gr deployed, desktop v1.8.0 published as latest).
+  Test mode judges a wrong move and the engine punishes it on the board (answer after a second miss or Hint; no
+  mistake named before you answer); work ahead while you think (desktop move to reply ~0.6-0.7 s); setup fits one
+  phone screen; Stop; Keep playing to move 30; Home has Endgame drills and Opening trainer under "Develop your
+  instinct". Checked OK by C1. Open: iPhone Safari's one-time home-screen banner covers Start until closed.
