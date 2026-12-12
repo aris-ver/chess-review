@@ -198,6 +198,7 @@ async function withRouter(fn, lichess, extra = {}) {
     await fn(ask, env);
   } finally {
     resetNamed();
+    await store.close();      // Windows can't delete a database file that is still open
     rmSync(dir, { recursive: true, force: true });
   }
 }
