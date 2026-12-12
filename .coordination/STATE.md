@@ -52,6 +52,15 @@ Check get_usage before each agent. No push without the user's go (a push to main
 - 2026-12-12 09:12: the laptop restarted overnight (the wait for the limit reset died with it; nothing else lost:
   commits, trees, tar, count data, token folder all intact). Opus checker (R5-check) started 09:15.
 
-## Next
+- 2026-12-12: shipped. main pushed (ca3f18e squashed trainer, 41f41fe Windows test fix, bfdc4dd desktop download
+  fallback: small-updated installs fetch the trees from blundr.gr/trees/<TAG>/ into DATA/opening-trees, sha-checked);
+  blundr.gr deployed (trees served, year cache). Desktop v1.7.0 published as latest (tag moved twice while unpublished:
+  the Windows test failure, then the fallback). Release opening-trees-2026-11 stays a prerelease. origin's
+  opening-trainer branch deleted; local branches and worktree removed; token folder deleted.
 
-See HANDOFF.md "Next": checker verdict, fix round, upload, squash-merge + push, desktop release.
+## Done
+
+The opening trainer is complete. Left on disk: ~/opening-trees-work (22 GB count data; only needed to rebuild the
+November trees) and ~/opening-trees-final (117 MB). Open LOWs: "Looking up what players..." shows while an engine
+reply loads; Take back blocked until Retry after a failed lookup; a desktop that was offline at first use keeps no
+index until restart.
