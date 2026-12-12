@@ -16,6 +16,7 @@ on:
       - "legacy/**"
       - "scripts/build_web.js"
       - "scripts/build_endgame_tables.js"
+      - "scripts/opening_trees_asset.js"
       - "package.json"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
@@ -49,6 +50,10 @@ jobs:
         with:
           path: data/endgames       # the drill tables: KBBK, KBNK, KQKR and KRKR take 2 to 3 minutes to build (ensureTables)
           key: endgames-${{ hashFiles('js/core/endgame-table.js', 'scripts/build_endgame_tables.js') }}
+      - uses: actions/cache@v4
+        with:
+          path: data/opening-trees    # the opening trainer's trees (scripts/opening_trees_asset.js downloads the release asset, about 100 MiB); a new month changes that file
+          key: opening-trees-${{ hashFiles('scripts/opening_trees_asset.js') }}
       - name: Tests
         run: npm test       # nothing to install: the tests need only Node (Electron is for the desktop build)
       - uses: actions/cache@v4
@@ -58,6 +63,9 @@ jobs:
       - name: Opening book
         run: bash scripts/fetch_book.sh
       - name: Build
+        env:
+          REQUIRE_TREES: 1    # no trees asset is an error here, not a quiet deploy without the opening trainer's data
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/build_web.js --engine-wasm cdn
       - run: npm ci --no-audit --no-fund
         working-directory: worker

@@ -182,6 +182,75 @@ for, and it's the number to watch.
 - Lines aren't stored: they're computed from the games each time the tab opens. Measure; cache in memory per
   profile if it's slow.
 
+## Trainer against your level (built 2026-12-11)
+
+A second trainer, separate from the one above: pick any opening, then drill it against the replies players at your
+level make, and learn to punish the ones that are mistakes. `#/openings/train`, reached from the explorer's
+**Train ▸** (with the explorer's line, side and profile) or directly.
+
+- **Exception to "Offline" above**: it asks the Lichess opening explorer (explorer.lichess.ovh) for each position's
+  moves by rating band, because the book has no popularity and no ratings. Only this page asks it, and only once you
+  start a drill. Lichess needs a personal API token (no scopes); the user pastes one (and can change or forget it),
+  it's kept in `lichess_token.txt` in the data folder, not `settings.json`, which the page mirrors into localStorage,
+  and it's sent only to Lichess. The explorer answers CORS, so the web worker asks it directly; the web
+  build's CSP allows it (`scripts/build_web.js`).
+- **Server**: `js/server/lichess-explorer.js` (the client: token, one request at a time, a minute's pause after a
+  429, answers kept for the session), `js/server/opening-trainer.js` (the logic), `js/server/routes-trainer.js`
+  (`/api/trainer/openings`, `/token`, `/position`), tests in `routes-trainer.test.js`. Stateless: the page sends the
+  line, side, band and moves so far.
+- **Built-in data (no token)**: the popular openings and the gambits (`GAMBITS`, their own group in the list) come
+  with one month of Lichess games counted per opening (`js/server/opening-trees.js` reads the files, format in
+  `js/core/tree-file.js`, built by `js/tools/opening-trees`): per rating band the opponent's replies, and one
+  file of the strong players' moves for the trained side. `Trainer.source()` reads them first. A position the files
+  don't hold (deeper than the opening's `max_ply`, or one no drill reaches through the replies it offers) goes to
+  the live explorer with a token. Without one the drill still runs to the line's end + `extra` (or the game's end):
+  on your turn, when the move chosen leads to a position the band's file doesn't have with `MIN_GAMES` games, the
+  first equally good move (`also`, within `ALSO_OK`) that does is played instead (`covered: true`; the first stays
+  right); on theirs, where the file has no games or too few, the engine plays for them (one reply,
+  `source: 'engine'`, and a `note`; the page heads the replies "the engine replies"), and your move after it is the
+  engine's as below `MIN_GAMES`. With a token none of this applies. Files that can't be read (offline, a failed
+  download) with no token: a 502 "Couldn't load this opening's data". `GET /api/trainer/openings` marks each opening
+  `tree: true|false` (the exact line and side) and returns the gambits the build kept as `gambits`. The page starts
+  a drill on a `tree` opening without a token (the token box says it is optional) and shows "Loading the opening
+  data" while the first position reads its files. A drill that falls back to Lichess mid-line mixes one month's counts
+  with all time: shares stay comparable. The desktop reads `index.json` and the files from
+  `resources/opening-trees` (a checkout: `data/opening-trees/<tag>/`, `paths.js` `bundled().trees`); the web
+  worker fetches them on the first drill, checks each against `index.json`'s sha256 and keeps them in Cache Storage
+  (`blundr-trees`, `js/web/trees.js`), deleting another tag's at start.
+- **How the built-in data is made and shipped** (`.coordination/trees-spec.md`, sections 6 to 9): the month's Lichess
+  dump is counted and reduced on a workstation (`node scripts/build_opening_trees.js run | reduce | build | report`,
+  work folder outside the repo), `build` writes `index.json` and the `.bin` files, and `pack` makes the release asset
+  `opening-trees-<month>.tar` (a plain tar of `opening-trees/index.json` and `opening-trees/*.bin`; the files are
+  gzip already) and prints its sha256. The tar is a GitHub release of its own, tagged `opening-trees-<month>`
+  (`bash scripts/upload_opening_trees.sh <report.md>`, a prerelease and not "latest": the desktop updater reads
+  `/releases/latest`, and the download links point at it). `scripts/opening_trees_asset.js` holds the tag, the
+  sha256 and `ensureTrees()`: both builds call it, it downloads the tar once into `data/opening-trees/<tag>/`, checks
+  the sha256, extracts it with a small JS tar reader and stamps the folder, so a second build fetches nothing. A
+  folder with an `index.json` and no stamp is taken as a local build output (a test before the release exists).
+  Without the asset (not published yet, no network) a build warns and goes on with no trees: the trainer then needs
+  a token as before. CI sets `REQUIRE_TREES=1`, which makes that an error, and caches `data/opening-trees` keyed on
+  `opening_trees_asset.js`. A new month: build, `pack`, new tag and sha256 in `opening_trees_asset.js` (and
+  `TREES_TAG` in `paths.js`; a test checks they agree), upload, push. The web build copies the files to
+  `web-dist/trees/<tag>/` (cached for a year: the tag is in the path); the desktop build puts them flat in
+  `resources/opening-trees`, an extraResource beside app.asar, and leaves `js/tools/` out of the app.
+- **Your moves**: the opening's line while on it; after it, the move 2000+ players make most unless the engine says
+  it gives away over 5 win %, else the engine's; after an opponent's mistake (8+ win %), the engine's refutation.
+  Off the line, any move the search's MultiPV lines put within 2 win % of the best counts as right too (`also`), so
+  an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer.
+- **Their moves**: the band's replies (3%+ of games, up to 5, covering 92%), each with its share and its win % loss;
+  the line's move is always among them. **Learn** keeps the opponent on the line, then walks the band's replies in
+  turn, most common first, so successive lines cover each branch once. **Test** lets the opponent leave the line from
+  move one, as players at that level do (that's where the non-theory moves to punish come from): a reply at random,
+  weighted by share (the line's move at least 10%, mistakes x1.5, replies into a position you missed x3).
+- **Engine**: its own 200k-node budget (`TRAINER_NODES`), reusing any deeper cached eval; on the web Stockfish is
+  single-threaded WASM and an opponent's turn can take six searches.
+- **Page**: the review board in the explorer's layout (`body.openings.otrain`), the setup and the replies table in
+  `#otbox`. Learn mode shows the move as an arrow, Test hides it until a wrong try. A miss is kept in the browser
+  (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a Test-mode
+  answer right first time without a hint ("Recalled") takes it off: following Learn's arrow isn't remembering.
+- **Levels**: Lichess bands with a rough chess.com equivalent; the default comes from a profile's rapid (else blitz)
+  rating, a lichess rating taken as it is.
+
 ## Files
 
 | File | What |

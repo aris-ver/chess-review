@@ -206,7 +206,7 @@ Fetching games from chess.com or lichess, and the account, still need the networ
 
 - **The service worker** is `web/offline.js`, which the build writes to the site's root as `offline.js`, headed by
   `self.OFFLINE = {version, files}`: every file the app needs (the page, account.js, the manifest, icons, themes/, all
-  of `v/<version>/`, book_keys.txt, puzzles.json, packs.json, endgames/, the engines' `.js`), each with its SHA-256,
+  of `v/<version>/`, book_keys.txt, puzzles.json, packs.json, endgames/, the trees' index.json, the engines' `.js`), each with its SHA-256,
   about 625 files and 16 MB. `version` is a hash of the page, that list and the service worker's code; the page carries it too
   (`<meta name="blundr-offline">`). Not in the list: the engines' `.wasm` (web/engines.js already keeps the one it runs
   in `chess-review-engines`; a phone never fetches the 99 MB one), `legacy/`, privacy and terms.
@@ -214,6 +214,13 @@ Fetching games from chess.com or lichess, and the account, still need the networ
   hash (the page: its meta), and fails as a whole if one is missing or wrong, so a deploy caught half-way is never
   kept; the browser tries again at the next launch. A file whose hash an older build's cache already has is copied
   from there (a deploy that changes only code downloads only code).
+- **Opening trees** (`trees/<tag>/`, the opening trainer's built-in data, about 100 MiB in all): only `index.json` is on
+  the list. The `.bin` files are not kept at install: the worker fetches a drill's files the first time it needs them
+  (`js/web/trees.js`), checks them against `index.json`'s sha256 and keeps them in Cache Storage (`blundr-trees`, apart
+  from the build's own cache, so a deploy doesn't delete them), so that drill, and a reload of it with no network,
+  read them from there; a line not drilled yet needs the network. The tag is in the path, so `/trees/*` is cached for a
+  year (`_headers`); a new month deletes the old tag's files at start. A build with no trees asset
+  (`scripts/opening_trees_asset.js`, docs/openings.md) has no `trees` in config.js and no such files.
 - **Answers:** a file of the list from this build's cache; anything else (`/account/*`, chess.com, lichess, unpkg,
   the `.wasm`) goes to the network as without it. The page is network-first with a 3 s limit, but only a page of the
   same build is taken from the network; a newer one is not shown with this build's files: the kept page is, and the

@@ -27,16 +27,22 @@ export function stockfishPath({ packaged, resources = process.resourcesPath, env
 /** The page: chess_review/static (index.html, account.js, themes/), inside app.asar when packaged. */
 export const STATIC_DIR = join(ROOT, 'chess_review', 'static');
 
+/** The opening trainer's built-in data: the release asset of this tag (scripts/build_opening_trees.js's month). */
+export const TREES_TAG = 'opening-trees-2026-11';
+
 /** What app.asar carries beside the code (build.js): the puzzle pack, the packs, the opening book's keys and tree,
  * and the endgame drills' tables (a folder of kqk.bin ...). From a checkout: both from chess_review/puzzle_packs, no
  * book keys or tree (main.js makes them from DATA/book's TSVs instead), the tables from data/endgames
- * (scripts/build_endgame_tables.js). */
-export function bundled({ packaged }) {
+ * (scripts/build_endgame_tables.js). The opening trainer's trees (index.json and the .bin files) are not in the
+ * asar but beside it (resources/opening-trees, an extraResource: about 100 MiB that would only slow the asar down);
+ * from a checkout, data/opening-trees/<TREES_TAG>/. */
+export function bundled({ packaged, resources = process.resourcesPath }) {
   if (packaged) {
     return { puzzles: join(ROOT, 'puzzle_packs', 'puzzles.json'), packs: join(ROOT, 'puzzle_packs', 'packs.json'),
-             book: join(ROOT, 'book_keys.txt'), tree: join(ROOT, 'book_tree.json'), endgames: join(ROOT, 'endgames') };
+             book: join(ROOT, 'book_keys.txt'), tree: join(ROOT, 'book_tree.json'), endgames: join(ROOT, 'endgames'),
+             trees: join(resources, 'opening-trees') };
   }
   return { puzzles: join(ROOT, 'chess_review', 'puzzle_packs', 'puzzles.json'),
            packs: join(ROOT, 'chess_review', 'puzzle_packs', 'packs.json'), book: null, tree: null,
-           endgames: join(ROOT, 'data', 'endgames') };
+           endgames: join(ROOT, 'data', 'endgames'), trees: join(ROOT, 'data', 'opening-trees', TREES_TAG) };
 }

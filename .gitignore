@@ -1,6 +1,7 @@
 .venv/
 data/
 bin/
+bin
 __pycache__/
 .pytest_cache/
 *.csv

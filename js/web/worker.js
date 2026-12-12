@@ -6,11 +6,13 @@
 import '../../web/config.js';
 import { EnginePool, physicalCores, pruneEngines } from '../../web/engines.js';
 import { DrillTables, tablesFromFiles } from '../server/drills.js';
+import { OpeningTrees } from '../server/opening-trees.js';
 import { opfsFiles, memoryFiles } from '../server/profiles-files.js';
 import { answer, consoleLog as log, reclassifyAll, startApp } from './app.js';
 import { webSqlite } from './db.js';
 import { dropOldData, migrateOnce, within } from './legacy.js';
 import { Tabs } from './tabs.js';
+import { dropTrees, webTrees } from './trees.js';
 
 const CR_CONFIG = self.CR_CONFIG;
 // the site's root: config.js says where it is from the code's (scripts/build_web.js serves the code under v/<version>/)
@@ -70,6 +72,10 @@ const drillTables = () => new DrillTables(tablesFromFiles(async path => {
   return new Uint8Array(await r.arrayBuffer());
 }, 'endgames'));
 
+// the opening trainer's built-in data (trees/<tag>/ beside the code, scripts/build_web.js): read when a drill needs a file
+// (js/web/trees.js); a build without it (no CR_CONFIG.trees) leaves the trainer to Lichess
+const treeFiles = CR_CONFIG.trees ? webTrees({ base: site(CR_CONFIG.trees), log }) : null;
+
 /** Elected: open the data, start the server, and answer from then on. Requests wait for it. */
 function lead() {
   const t0 = performance.now();
@@ -101,6 +107,7 @@ function lead() {
       site: { book: () => text('book_keys.txt'), puzzles: () => text('puzzles.json'), packs: () => text('packs.json'),
               tree: () => text('book_tree.json') },
       drillTables: drillTables(),
+      ...(treeFiles ? { openingTrees: new OpeningTrees(treeFiles) } : {}),
       drillEngine: drillPool(engines), drillEngineUnavailable: LITE ? 'needs_computer' : null,
       before: moved && moved.status === 'done' ? async env => {
         progress('app', 0, 1, 'Classifying your games again (once)');
@@ -117,6 +124,10 @@ function lead() {
     log.error('engine failed to load', e);
     tabs.progress({ what: 'engine', done: 0, total: 0, text: engineName, failed: true });
   });
+  // the opening data of another month (another tag), or all of it when this build has none
+  ready.then(() => treeFiles ? treeFiles.clean() : dropTrees())
+    .then(gone => gone?.length && log.info('deleted opening data of earlier builds', gone))
+    .catch(e => log.error('deleting earlier opening data failed', e));
   // What earlier builds left on the device and nothing reads any more: engines of another version (once this one's
   // is in, so nothing is deleted under a download) and, a month after the move, the old app's IndexedDB.
   ready.then(() => engines.load())

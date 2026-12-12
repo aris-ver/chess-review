@@ -1,5 +1,5 @@
 // Builds the Electron app for Windows: packaging/dist/Blundr-windows.zip, a portable folder (Blundr/Blundr.exe,
-// resources/app.asar, resources/bin/stockfish.exe, resources/build.json), no installer, and
+// resources/app.asar, resources/bin/stockfish.exe, resources/opening-trees/, resources/build.json), no installer, and
 // packaging/dist/blundr-app-<runtime>.asar, the same app.asar on its own: the small in-app update (update.js). Run on
 // Windows from the repo root after `npm ci`:
 //
@@ -9,6 +9,12 @@
 // and the opening book (book_keys.txt and book_tree.json, made here from packaging/assets/book, data/book or
 // lichess's TSVs), and the
 // endgame drills' tables (endgames/*.bin, from data/endgames, built there first when they're missing or stale).
+//
+// The opening trainer's trees (index.json and the .bin files, flat) go to resources/opening-trees, beside app.asar and
+// not in it: about 100 MiB that would only slow the asar down. They come from the release asset
+// (scripts/opening_trees_asset.js: downloaded into data/opening-trees/ once, or a local build output there); without it
+// the build warns and the app runs with no trees, REQUIRE_TREES=1 (CI) makes that an error. js/tools/ (the tree
+// builder) is not staged.
 //
 // Stockfish comes from packaging/bin/stockfish.exe; if it isn't there the latest official release is fetched into it ($GH_TOKEN, if set, against the API's rate limit). The app is
 // staged and packaged under %LOCALAPPDATA%\chess-review-build\electron, not in the repo: packaging over the WSL share
@@ -21,6 +27,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { NAMES as TABLE_NAMES, ensureTables, fileName as tableFile } from '../../scripts/build_endgame_tables.js';
+import { ensureTrees } from '../../scripts/opening_trees_asset.js';
 import { bookKeysFromDir, bookTreeFromDir } from './book.js';
 import { ROOT } from './paths.js';
 
@@ -39,7 +46,7 @@ const TAR = process.platform === 'win32' ? join(process.env.SystemRoot || 'C:\\W
 
 function version() {
   if (args.version) return args.version;
-  try { return execFileSync('git', ['-C', ROOT, 'describe', '--tags', '--always'], { encoding: 'utf8' }).trim() || 'dev'; } catch { return 'dev'; }
+  try { return execFileSync('git', ['-C', ROOT, 'describe', '--tags', '--always', '--match', 'v*'], { encoding: 'utf8' }).trim() || 'dev'; } catch { return 'dev'; }
 }
 
 async function fetchStockfish() {
@@ -82,7 +89,7 @@ async function bookDir() {
 async function stage(ver) {
   rmSync(STAGE, { recursive: true, force: true });
   const notTest = src => !/\.test\.js$/.test(src) && !/[\\/]js[\\/](run-tests|parity)\.js$/.test(src);
-  cpSync(join(ROOT, 'js'), join(STAGE, 'js'), { recursive: true, filter: src => notTest(src) && src !== join(ROOT, 'js', 'desktop', 'build.js') });
+  cpSync(join(ROOT, 'js'), join(STAGE, 'js'), { recursive: true, filter: src => notTest(src) && src !== join(ROOT, 'js', 'desktop', 'build.js') && src !== join(ROOT, 'js', 'tools') });
   cpSync(join(ROOT, 'chess_review', 'static'), join(STAGE, 'chess_review', 'static'), { recursive: true });
   cpSync(join(ROOT, 'chess_review', 'puzzle_packs', 'puzzles.json'), join(STAGE, 'puzzle_packs', 'puzzles.json'));
   cpSync(join(ROOT, 'chess_review', 'puzzle_packs', 'packs.json'), join(STAGE, 'puzzle_packs', 'packs.json'));
@@ -114,10 +121,18 @@ async function main() {
   const ver = version();
   const electronVersion = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'electron', 'package.json'), 'utf8')).version;
   await fetchStockfish();
+  const trees = await ensureTrees({ log: s => console.log(s) });
   await stage(ver);
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(join(HOME, 'bin'), { recursive: true });
   cpSync(STOCKFISH, join(HOME, 'bin', 'stockfish.exe'));
+  // resources/opening-trees (paths.js bundled().trees), flat: index.json and the .bin files
+  const treesOut = join(HOME, 'opening-trees');
+  rmSync(treesOut, { recursive: true, force: true });
+  if (trees) {
+    mkdirSync(treesOut, { recursive: true });
+    for (const f of readdirSync(trees).filter(f => f === 'index.json' || f.endsWith('.bin'))) cpSync(join(trees, f), join(treesOut, f));
+  }
 
   const mod = await import('@electron/packager');
   const packager = mod.packager ?? mod.default;
@@ -125,7 +140,7 @@ async function main() {
     dir: STAGE, out: OUT, name: NAME, executableName: NAME, platform: 'win32', arch: 'x64', electronVersion,
     appVersion: numeric(ver), buildVersion: numeric(ver), appCopyright: '', asar: true, overwrite: true, prune: false,
     icon: join(ROOT, 'packaging', 'chess-review.ico'),
-    extraResource: [join(HOME, 'bin')],     // resources/bin/stockfish.exe: an exe can't run from inside the asar
+    extraResource: [join(HOME, 'bin'), ...(trees ? [treesOut] : [])],     // resources/bin/stockfish.exe: an exe can't run from inside the asar; resources/opening-trees
     win32metadata: { ProductName: NAME, FileDescription: NAME, CompanyName: NAME },
   });
   // build.json beside app.asar: what the updater (README.md) compares; `runtime` is the Electron version, the part

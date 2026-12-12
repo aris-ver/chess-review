@@ -33,7 +33,7 @@ and **From a screenshot** (drop, paste or link a picture of a board; the 8×8 gr
 classified against the app's piece silhouettes, in the browser, and the result opens in the editor for a check
 before analysis). A position from the editor opens the **sandbox**: the engine's top 3
 lines and best-move arrows update live as it searches. A profile has three tabs: **Games**, **Puzzles** (its
-personal puzzles, below) and **Openings** (the opening explorer over its games; not for pasted games). Its games: any game
+personal puzzles, below) and **Openings** (the opening explorer over its games; not for pasted games). The explorer's **Train ▸** opens the **opening trainer** (`#/openings/train`, docs/openings.md): learn an opening's line, then drill it against the replies players at your level make on Lichess (built-in openings and gambits need no token; a free Lichess API token, pasted once, is only needed to go past the built-in data or train other openings), and punish the ones that are mistakes. Its games: any game
 not fully analysed has an **Analyse** button right in the list; open a game → **Analyse game**
 (≈1-2 min for a rapid game on the desktop: MultiPV=3, 1M nodes/position, one engine per core). The board, graph,
 move list and key moments fill in while it runs. **⟳ Refresh games** re-fetches the newest games; nothing is

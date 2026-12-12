@@ -1,0 +1,359 @@
+// The opening trainer: learn an opening's line, then drill it against the replies players at your level make, and
+// learn to punish the ones that are mistakes.
+//
+// Stateless: the page sends the opening's line, the side trained, the opponents' rating band and the moves so far, and
+// gets back what happens in the position they reach:
+//
+//   your turn: the move to play (`expected`) and where it comes from (`source`):
+//     book     still on the opening's line
+//     punish   the opponent's last move was a mistake: the engine's refutation
+//     popular  what 2000+ players play most here, the engine not calling it a mistake
+//     engine   the strong players' favourite is a mistake here, or they have too few games: the engine's move
+//   off the line, `also` lists the other moves as good as it (within ALSO_OK win %, from the search's MultiPV lines):
+//   they count as right too, so an equally good move isn't a miss and a move the engine prefers today but not
+//   tomorrow (a deeper cached search, another thread count) doesn't turn yesterday's answer into a miss
+//   their turn: the replies players in the band make here (`replies`), each with its share of the games, the win %
+//     it gives away (`loss`) and a label; the page picks one, weighted by share. On the line, the line's move is
+//     always among them (`line: true`); `forced` names it when the opponent is kept on the line (the page's Learn
+//     mode), and in Test mode the opponent may leave it, as players at that level do.
+//
+// A drill ends `extra` plies after the opening's line, or where the band has too few games (but see below).
+//
+// An opening with built-in data, drilled without a Lichess token, always plays on to that point (or the game's end):
+//   your turn: when the move chosen leads to a position the band's file doesn't have (with enough games), the first
+//     move of `also` that leads into the file is played instead (`covered: true`), the first one staying right too
+//   their turn: where the file has no games, or too few, the engine plays for them: one reply, `source: 'engine'`,
+//     and a `note` saying so
+//
+// The opening list: a short list of common first openings, or the opening tree's named positions (core/opening-tree.js)
+// matching a search, each with the shortest line reaching it.
+
+import { boardFromFen, copy, fen, isGameOver, parseUci, push, san, uci as uciOf } from '../core/chess.js';
+import { BLUNDER, INACCURACY, MISTAKE } from '../core/config.js';
+import { fenKey } from '../core/fen.js';
+import { START_KEY, bookMoves, nameOf } from '../core/opening-tree.js';
+import { povWinPct } from '../core/pov.js';
+import { pyRound } from '../core/py.js';
+import { afterFromLine } from './explore.js';
+import { BadRequest } from './http.js';
+import { BANDS, ExplorerError, NoToken, bandLabel } from './lichess-explorer.js';
+import { TreeMissing } from './opening-trees.js';
+
+export const STRONG = [2000, 2200, 2500];  // whose moves your side copies once the line has run out
+export const MIN_GAMES = 20;               // fewer games than this in a position: its counts are noise, the drill ends
+export const REPLY_SHARE = 0.03;           // replies rarer than this aren't drilled...
+export const REPLY_COVER = 0.92;           // ...nor the tail once the ones kept cover this much of the games
+export const REPLY_MAX = 5;
+export const POPULAR_OK = 5;               // the strong players' move is used unless it gives away more win % than this
+export const ALSO_OK = 2;                  // a move within this much win % of the one to play counts as right too
+export const PUNISH = MISTAKE;             // an opponent's move giving away this much is one to punish
+export const MAX_PLIES = 60;
+const ENGINE_NOTE = 'No games at this level from here: the engine replies.';
+
+/** Openings to start with: [name, UCI line, the side learning it]. Chosen from what players around chess.com 900
+ *  (Lichess 1150-1350, both players) reach most often in blitz, rapid and classical games (Lichess, November 2025):
+ *  White's main 1.e4 e5 systems plus an answer to each common reply other than 1...e5, and for Black short lines,
+ *  so the band's own replies (2.Nf3 against the French and Caro-Kann, the London against 1...d5) stay on the line. */
+export const POPULAR = [
+  ['Italian Game', 'e2e4 e7e5 g1f3 b8c6 f1c4', 'white'],
+  ['Scotch Game', 'e2e4 e7e5 g1f3 b8c6 d2d4', 'white'],
+  ['Ruy Lopez', 'e2e4 e7e5 g1f3 b8c6 f1b5', 'white'],
+  ['Scandinavian Defense: 3.Nc3', 'e2e4 d7d5 e4d5 d8d5 b1c3', 'white'],
+  ['Sicilian Defense: 2.Nf3', 'e2e4 c7c5 g1f3', 'white'],
+  ['French Defense: Advance Variation', 'e2e4 e7e6 d2d4 d7d5 e4e5', 'white'],
+  ['Caro-Kann Defense: Advance Variation', 'e2e4 c7c6 d2d4 d7d5 e4e5', 'white'],
+  ['London System', 'd2d4 d7d5 c1f4', 'white'],
+  ["Queen's Gambit", 'd2d4 d7d5 c2c4', 'white'],
+  ['Italian Game: Two Knights Defense', 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6', 'black'],
+  ['Scandinavian Defense', 'e2e4 d7d5', 'black'],
+  ['Sicilian Defense', 'e2e4 c7c5', 'black'],
+  ['French Defense', 'e2e4 e7e6', 'black'],
+  ['Caro-Kann Defense', 'e2e4 c7c6', 'black'],
+  ["Queen's Pawn Game: 1...d5", 'd2d4 d7d5', 'black'],
+].map(([name, line, side]) => ({ name, uci: line.split(' '), side }));
+
+/** Gambits for chess.com 700-1000 (Lichess about 1000-1400): lines where defenders at that level often go wrong.
+ *  The November 2026 build kept 8 of 12 candidates (at least 2,000 games at the line's end at Lichess 1000-1399 and
+ *  the gambit side scoring 50%; the Danish always), .coordination/trees-spec.md section 15. Dropped for scoring
+ *  under 50% there: Englund 48.4%, Albin Countergambit 46.1%, Budapest 48.4%, Traxler Counterattack 47.3%. */
+export const GAMBITS = [
+  ['Danish Gambit', 'e2e4 e7e5 d2d4 e5d4 c2c3', 'white'],
+  ['Evans Gambit', 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4', 'white'],
+  ['Scotch Gambit', 'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f1c4', 'white'],
+  ['Two Knights: Knight Attack (Fried Liver)', 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5', 'white'],
+  ['Smith-Morra Gambit', 'e2e4 c7c5 d2d4 c5d4 c2c3', 'white'],
+  ["King's Gambit", 'e2e4 e7e5 f2f4', 'white'],
+  ['Blackmar-Diemer Gambit', 'd2d4 d7d5 e2e4', 'white'],
+  ['Stafford Gambit', 'e2e4 e7e5 g1f3 g8f6 f3e5 b8c6', 'black'],
+].map(([name, line, side]) => ({ name, uci: line.split(' '), side }));
+
+/** The 4 candidates the November 2026 data dropped (scores above). Not offered, but the tree build still counts them
+ *  (its reduce step decides again from the data), after the others so their mask bits stay. */
+export const DROPPED_GAMBITS = [
+  ['Englund Gambit', 'd2d4 e7e5', 'black'],
+  ['Albin Countergambit', 'd2d4 d7d5 c2c4 e7e5', 'black'],
+  ['Budapest Gambit', 'd2d4 g8f6 c2c4 e7e5', 'black'],
+  ['Traxler Counterattack', 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 f8c5', 'black'],
+].map(([name, line, side]) => ({ name, uci: line.split(' '), side }));
+
+/** What the tree build (scripts/build_opening_trees.js) counts: one mask bit each, in this order. The app offers
+ *  POPULAR and GAMBITS; the files that were built tell it which of these have a tree (matched by line and side). */
+export const TREE_OPENINGS = [...POPULAR, ...GAMBITS, ...DROPPED_GAMBITS];
+
+export function labelFor(loss) {
+  return loss >= BLUNDER ? 'blunder' : loss >= MISTAKE ? 'mistake' : loss >= INACCURACY ? 'inaccuracy' : 'good';
+}
+
+const startBoard = () => boardFromFen(START_KEY + ' 0 1');
+
+/** The board after UCI moves from the start, with each move's SAN; BadRequest for an illegal one. */
+export function replay(ucis) {
+  if (ucis.length > MAX_PLIES) throw new BadRequest(`at most ${MAX_PLIES} moves`);
+  const board = startBoard(), sans = [];
+  for (const u of ucis) {
+    let m;
+    try {
+      m = parseUci(board, u);
+    } catch {
+      throw new BadRequest(`illegal move ${u}`);
+    }
+    if (m.null) throw new BadRequest('no null moves');
+    sans.push(san(board, m));
+    push(board, m);
+  }
+  return { board, sans };
+}
+
+let named = null;     // [{eco, name, uci}] every named book position with its shortest line, built once per tree
+
+/** Every named opening in the loaded tree, breadth first from the start (so each name gets its shortest line). */
+export function namedOpenings() {
+  if (named) return named;
+  const seen = new Set([START_KEY]), out = [], have = new Set();
+  let level = [{ board: startBoard(), line: [] }];
+  while (level.length) {
+    const next = [];
+    for (const { board, line } of level) {
+      for (const u of bookMoves(fenKey(fen(board)))) {
+        const b = copy(board);
+        push(b, parseUci(b, u));
+        const key = fenKey(fen(b));
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const l = [...line, u], nm = nameOf(key);
+        if (nm && !have.has(nm.name)) { have.add(nm.name); out.push({ eco: nm.eco, name: nm.name, uci: l }); }
+        next.push({ board: b, line: l });
+      }
+    }
+    level = next;
+  }
+  named = out;
+  return out;
+}
+/** For tests: forget the list made from an earlier tree. */
+export const resetNamed = () => { named = null; };
+
+/** The popular list when `query` is empty, else the named openings whose name has every word of it, shortest line
+ * first. Each: {name, eco?, uci, san, side}. */
+export function openings(query = '', limit = 40) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = !words.length ? POPULAR
+    : namedOpenings().filter(o => words.every(w => o.name.toLowerCase().includes(w)))
+      .sort((a, b) => a.uci.length - b.uci.length || (a.name < b.name ? -1 : 1)).slice(0, limit)
+      .map(o => ({ ...o, side: o.uci.length % 2 ? 'white' : 'black' }));
+  return list.map(o => ({ ...o, san: replay(o.uci).sans }));
+}
+
+export class Trainer {
+  /** lichess: a LichessExplorer (or anything with moves(fen, ratings)); engine: an explore.js Explorer; trees: an
+   * OpeningTrees (the built-in data, read before Lichess is asked) or null. */
+  constructor(lichess, engine, trees = null) {
+    this.lichess = lichess;
+    this.engine = engine;
+    this.trees = trees;
+  }
+
+  /** The moves players make in a position, in the explorer's shape: from the opening's built-in tree when it covers
+   * the position, else Lichess's explorer. Without a token, a position the tree doesn't cover comes back as
+   * `beyond: true` with no moves (the tree is as far as the data goes); a tree that can't be read, with no token to
+   * use instead, is an ExplorerError. An opening without a tree: Lichess only (NoToken as before). */
+  async source(line, side, fenStr, ratings) {
+    let tree = null, missing = null;
+    if (this.trees) {
+      try {
+        tree = await this.trees.for(line, side);
+        const s = tree && await tree.moves(fenStr, ratings);
+        if (s) return s;
+      } catch (e) {
+        if (!(e instanceof TreeMissing)) throw e;
+        missing = e;
+      }
+    }
+    try {
+      return await this.lichess.moves(fenStr, ratings);
+    } catch (e) {
+      if (!(e instanceof NoToken)) throw e;
+      if (missing) throw new ExplorerError("Couldn't load this opening's data. Check the connection and Retry.");
+      if (tree) return { total: 0, moves: [], opening: null, beyond: true };
+      throw e;
+    }
+  }
+
+  /** Whether a Lichess token is saved (the live explorer can be asked). An explorer that can't say: no. */
+  async hasToken() {
+    return typeof this.lichess.hasToken === 'function' ? !!(await this.lichess.hasToken()) : false;
+  }
+
+  /** Whether the opening's file for `band` has the position after `u` with at least MIN_GAMES games (a drill without
+   * a token goes on from there with the players' replies). The file can't be read: no. */
+  async covered(tree, board, u, band) {
+    const b = copy(board);
+    push(b, parseUci(b, u));
+    try {
+      const s = await tree.moves(fen(b), [band]);
+      return !!s && s.total >= MIN_GAMES;
+    } catch (e) {
+      if (e instanceof TreeMissing) return false;
+      throw e;
+    }
+  }
+
+  /** Win % the side to move gives away playing `u` rather than the engine's move. */
+  async loss(board, u) {
+    const mover = board.turn, opp = mover === 'white' ? 'black' : 'white';
+    const [main, ranks] = await this.engine.evaluate(board);
+    const best = povWinPct(main.eval_cp, main.mate_in, mover, mover);
+    let after = afterFromLine(ranks, u, main.nodes);
+    if (!after) {
+      const b = copy(board);
+      push(b, parseUci(b, u));
+      [after] = await this.engine.evaluate(b);
+    }
+    return Math.max(0, best - povWinPct(after.eval_cp, after.mate_in, opp, mover));
+  }
+
+  /** The moves the search's MultiPV lines put within `tol` win % of its best, in its order (UCI). */
+  async goodMoves(board, tol = ALSO_OK) {
+    const mover = board.turn, opp = mover === 'white' ? 'black' : 'white';
+    const [main, ranks] = await this.engine.evaluate(board);
+    const best = povWinPct(main.eval_cp, main.mate_in, mover, mover), out = [];
+    for (const r of ranks) {
+      const after = afterFromLine(ranks, r.move, main.nodes);
+      if (after && best - povWinPct(after.eval_cp, after.mate_in, opp, mover) <= tol) out.push(uciOf(parseUci(board, r.move)));
+    }
+    return out;
+  }
+
+  async best(board) {
+    const [main] = await this.engine.evaluate(board);
+    return main.best_move ?? null;
+  }
+
+  /** The trainer's view of the position after `history`; see the top of the file. */
+  async position({ line, side, band, history, stayInBook = true, extra = 10 }) {
+    if (!BANDS.includes(band)) throw new BadRequest(`band: one of ${BANDS.join(', ')}`);
+    if (side !== 'white' && side !== 'black') throw new BadRequest('side: white or black');
+    replay(line);
+    const { board, sans } = replay(history);
+    const ply = history.length, onLine = history.every((u, i) => u === line[i]);
+    const mine = board.turn === side;
+    const out = { fen: fen(board), ply, sans, turn: board.turn, mine, on_line: onLine && ply < line.length,
+                  band: bandLabel(band), end: null };
+    if (isGameOver(board)) return { ...out, end: 'The game is over.' };
+    if (ply >= line.length + extra) return { ...out, end: "End of the line: you're into the middlegame." };
+
+    let lastLoss = null;
+    if (ply && mine) {
+      const { board: prev } = replay(history.slice(0, -1));
+      lastLoss = await this.loss(prev, history[ply - 1]);
+      out.last = { uci: history[ply - 1], san: sans[ply - 1], loss: pyRound(lastLoss, 1), label: labelFor(lastLoss),
+                   on_line: onLine };
+    }
+    // the opening's built-in data, when it has some and no token lets the live explorer go past it
+    const tree = this.trees ? await this.trees.for(line, side) : null;
+    const offline = async () => !!tree && !(await this.hasToken());
+    if (mine) {
+      out.expected = await this.myMove(board, line, ply, onLine, lastLoss, { tree, band, offline });
+      return out;
+    }
+    const stats = await this.source(line, side, fen(board), [band]);
+    out.games = stats.total;
+    out.opening = stats.opening?.name ?? null;
+    const lineMove = onLine && ply < line.length ? line[ply] : null;
+    out.forced = stayInBook ? lineMove : null;
+    if (!out.forced && (stats.beyond || (stats.total < MIN_GAMES && await offline()))) {
+      // no games at this level (or too few to go by) and no token to ask further: the engine plays for them
+      const u = await this.best(board);
+      if (!u) throw new Error('no move found here');
+      const r = await this.reply(board, u, san(board, parseUci(board, u)), 0, 1);
+      const note = stats.total ? `Only ${stats.total} ${stats.total === 1 ? 'game' : 'games'} at this level from here: the engine replies.` : ENGINE_NOTE;
+      return { ...out, replies: [{ ...r, source: 'engine' }], note };
+    }
+    if (stats.total < MIN_GAMES && !out.forced) {
+      return { ...out, end: `Players rated ${bandLabel(band)} rarely reach this position (${stats.total} ${stats.total === 1 ? 'game' : 'games'}): the line ends here.` };
+    }
+    out.replies = await this.replies(board, stats, lineMove);
+    return out;
+  }
+
+  /** data: {tree, band, offline} for the built-in data's checks (position()); left out, none are made. */
+  async myMove(board, line, ply, onLine, lastLoss, data = null) {
+    let u = null, source = 'engine', strong = null;
+    if (onLine && ply < line.length) [u, source] = [line[ply], 'book'];
+    else if (lastLoss !== null && lastLoss >= PUNISH) [u, source] = [await this.best(board), 'punish'];
+    else {
+      const s = await this.source(line, board.turn, fen(board), STRONG);
+      strong = s.moves.slice(0, 4).map(m => ({ san: m.san, share: pyRound(m.share, 3) }));
+      const top = s.total >= MIN_GAMES ? s.moves[0] : null;
+      if (top) {
+        const cand = uciOf(parseUci(board, top.uci));
+        if (await this.loss(board, cand) <= POPULAR_OK) [u, source] = [cand, 'popular'];
+      }
+      if (!u) u = await this.best(board);
+    }
+    if (!u) throw new Error('no move found here');
+    if (source === 'book') return { uci: u, san: san(board, parseUci(board, u)), source };
+    // the other moves within ALSO_OK of the engine's best
+    let also = (await this.goodMoves(board)).filter(x => x !== u), covered = false;
+    if (data?.tree && !(await this.covered(data.tree, board, u, data.band)) && await data.offline()) {
+      // the move leads where the band's file has no games and no token lets the drill ask further: an equally good
+      // move that stays in the file instead, the one chosen still right
+      for (const x of also) {
+        if (!(await this.covered(data.tree, board, x, data.band))) continue;
+        also = [u, ...also.filter(y => y !== x)];
+        // not the strong players' move any more but one the engine rates as good (a punishing move stays punishing)
+        if (source === 'popular') source = 'engine';
+        [u, covered] = [x, true];
+        break;
+      }
+    }
+    const out = { uci: u, san: san(board, parseUci(board, u)), source };
+    if (covered) out.covered = true;
+    if (strong && strong.length) out.strong = strong;
+    if (also.length) out.also = also.map(x => ({ uci: x, san: san(board, parseUci(board, x)) }));
+    return out;
+  }
+
+  /** The band's replies worth drilling, with the line's move (`lineMove`, on the line) always among them. */
+  async replies(board, stats, lineMove) {
+    const picked = [];
+    let cover = 0;
+    for (const m of stats.moves) {
+      const u = uciOf(parseUci(board, m.uci));
+      const keep = u === lineMove || (m.share >= REPLY_SHARE && picked.length < REPLY_MAX && cover < REPLY_COVER);
+      if (!keep) continue;
+      cover += m.share;
+      picked.push(await this.reply(board, u, m.san, m.games, m.share));
+    }
+    if (lineMove && !picked.some(p => p.uci === lineMove)) {
+      picked.push(await this.reply(board, lineMove, san(board, parseUci(board, lineMove)), 0, 0));
+    }
+    for (const p of picked) if (p.uci === lineMove) p.line = true;
+    return picked;
+  }
+
+  async reply(board, u, s, games, share) {
+    const loss = await this.loss(board, u);
+    return { uci: u, san: s, games, share: pyRound(share, 3), loss: pyRound(loss, 1), label: labelFor(loss), punish: loss >= PUNISH };
+  }
+}

@@ -54,10 +54,15 @@ jobs:
         with:
           path: data/endgames       # the drill tables: KBBK, KBNK, KQKR and KRKR take 2 to 3 minutes to build (ensureTables)
           key: endgames-${{ hashFiles('js/core/endgame-table.js', 'scripts/build_endgame_tables.js') }}
+      - uses: actions/cache@v4
+        with:
+          path: data/opening-trees    # the opening trainer's trees (scripts/opening_trees_asset.js downloads the release asset, about 100 MiB); a new month changes that file
+          key: opening-trees-${{ hashFiles('scripts/opening_trees_asset.js') }}
       - run: npm test
       - name: Build the app
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUIRE_TREES: 1    # no trees asset is an error here, not a release without the opening trainer's data
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         shell: bash
         run: node js/desktop/build.js ${VERSION:+--version "$VERSION"}
@@ -74,7 +79,7 @@ jobs:
         shell: bash
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            prev=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
+            prev=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
             {
               printf '## Download\n\n'
               printf '**[Blundr-windows.zip](https://github.com/%s/releases/download/%s/Blundr-windows.zip)** - this is the app. Unzip it anywhere and run **Blundr.exe**.\n\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"

@@ -17,12 +17,13 @@ import * as drillRoutes from './routes-drills.js';
 import * as openingRoutes from './routes-openings.js';
 import * as puzzleRoutes from './routes-puzzles.js';
 import * as restRoutes from './routes-rest.js';
+import * as trainerRoutes from './routes-trainer.js';
 import { slug as gameSlug } from './site.js';
 
 export const PGN_PROFILE_NAME = 'Pasted games';   // every pasted PGN lands in profile pgn-pasted-games
 
 /** The route modules: handle() answers their paths; work holds the job kinds they add to the Runner. */
-const ROUTES = [puzzleRoutes, drillRoutes, openingRoutes, restRoutes];
+const ROUTES = [puzzleRoutes, drillRoutes, openingRoutes, trainerRoutes, restRoutes];
 
 const PROFILE_PATH = new RegExp(`^/p/(${ID})/(.*)$`);
 

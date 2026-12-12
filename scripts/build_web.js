@@ -24,8 +24,12 @@
 //   puzzles.json          the Lichess puzzle pack, fetched alongside the app; packs.json, the puzzle packs
 //   endgames/             the endgame drills' tables (kqk.bin ...), from data/endgames (scripts/build_endgame_tables.js,
 //                         run here when they're missing or stale), fetched by the worker on a drill's first use
+//   trees/<tag>/          the opening trainer's built-in data (index.json and the .bin tree files, js/server/opening-trees.js),
+//                         from the release asset (scripts/opening_trees_asset.js, downloaded into data/opening-trees/ once);
+//                         fetched by the worker on a drill's first use. No asset and no REQUIRE_TREES=1: a build without,
+//                         config.js has no `trees` and the trainer asks Lichess as before.
 //   _headers              what the Worker sends with the files: the security headers and the CSP on all, caching on
-//                         themes/ and v/
+//                         themes/, v/ and trees/
 //   legacy/               the one-time move from the Python build's data (js/web/legacy.js): app.zip (legacy/chess_review,
 //                         what migrate_sqlite.py needs) and python-chess's wheel, with Pyodide from its CDN. Fetched only
 //                         by a browser that still has the Python build's IndexedDB, and only once.
@@ -45,8 +49,10 @@ import { crc32, deflateRawSync, gunzipSync, gzipSync } from 'node:zlib';
 import { bookKeysFromDir, bookTreeFromDir } from '../js/desktop/book.js';
 import { ROOT } from '../js/desktop/paths.js';
 import { API, LICHESS_USER } from '../js/server/ingest.js';
+import { EXPLORER_URL } from '../js/server/lichess-explorer.js';
 import { fillPieces } from '../js/server/router.js';
 import { NAMES as TABLE_NAMES, ensureTables, fileName as tableFile } from './build_endgame_tables.js';
+import { TAG as TREES_TAG, ensureTrees } from './opening_trees_asset.js';
 
 const { values: args } = parseArgs({ options: {
   serve: { type: 'boolean', default: false }, port: { type: 'string', default: '8200' }, 'engine-wasm': { type: 'string' },
@@ -93,8 +99,9 @@ const SECURITY = {
   'Permissions-Policy': 'accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), '
     + 'hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()',
 };
-// what the server fetches from other sites (js/server/ingest.js): the chess.com and lichess APIs, which send CORS
-const API_ORIGINS = [API, LICHESS_USER].map(u => new URL(u).origin);
+// what the server fetches from other sites: the chess.com and lichess APIs (js/server/ingest.js), which send CORS,
+// ...and the Lichess opening explorer (js/server/lichess-explorer.js: the opening trainer), which does too
+const API_ORIGINS = [API, LICHESS_USER, EXPLORER_URL].map(u => new URL(u).origin);
 const STOCKFISH_VERSION = '19.0.1';   // the same Stockfish as the desktop's bin/: change both together, or reviews stop matching
 const STOCKFISH_NPM = `https://registry.npmjs.org/stockfish/-/stockfish-${STOCKFISH_VERSION}.tgz`;
 // the full engine (95 MB) as visitors download it: unpkg serves npm files of any size, with CORS and a year's cache
@@ -245,7 +252,7 @@ function csp(html, engineWasm) {
 
 /** What the JS server reads besides its code: the opening book's keys and tree, the Lichess puzzle pack and the
  * packs. */
-function dataFiles(out) {
+async function dataFiles(out) {
   const book = join(ROOT, 'data', 'book');
   const keys = bookKeysFromDir(book);
   if (!keys.length) throw new Error(`no opening book in ${book} (scripts/fetch_book.sh)`);
@@ -265,6 +272,18 @@ function dataFiles(out) {
     if (BLOCKED_NAME.test(basename(rel))) throw new Error(`${rel}: ad blockers block a file of that name. Rename it.`);
     copyIfChanged(join(tables, tableFile(name)), join(out, rel));
   }
+  // the opening trainer's trees (trees/<tag>/), the tag in the path: a new month is new URLs. Trees of any other tag
+  // left in out by an earlier build go.
+  rmSync(join(out, 'trees'), { recursive: true, force: true });
+  const trees = await ensureTrees({ log: s => console.log(s) });
+  if (!trees) return null;
+  const names = readdirSync(trees).filter(f => f === 'index.json' || f.endsWith('.bin'));
+  for (const f of names) {
+    if (BLOCKED_NAME.test(f)) throw new Error(`trees/${f}: ad blockers block a file of that name. Rename it.`);
+    copyIfChanged(join(trees, f), join(out, 'trees', TREES_TAG, f));
+  }
+  console.log(`opening trees: ${names.length - 1} files in trees/${TREES_TAG}/`);
+  return `trees/${TREES_TAG}/`;
 }
 
 /** The code as the browser imports it, as { 'js/core/fen.js': bytes, ..., 'web/shim.js': ..., 'web/config.js': ... }:
@@ -379,15 +398,18 @@ function legacy(out) {
 
 /** What the service worker keeps for offline use, as { path from the site's root: SHA-256 of the file in out }: the
  * page's files (account.js, the manifest, icons, themes), the code (v/<ver>/, code's paths), the server's data
- * (the book, the puzzle packs, the endgame tables) and the engines' scripts. Not the engines' .wasm: web/engines.js
+ * (the book, the puzzle packs, the endgame tables, the opening trees' index.json) and the engines' scripts. Not the
+ * opening trees' .bin (about 100 MiB: js/web/trees.js fetches a file when a drill needs it and keeps it in Cache
+ * Storage 'blundr-trees', so only a drill's own files are stored) and not the engines' .wasm: web/engines.js
  * keeps the one it runs itself (Cache Storage chess-review-engines), and a phone never fetches the full one. Not
  * legacy/ (a one-time move, online) or privacy.html and terms.html. The page itself ('') is added by build(). */
-function offlineFiles(out, code, ver) {
+function offlineFiles(out, code, ver, trees) {
   const rels = ['account.js', 'manifest.json', 'favicon.ico', 'book_keys.txt', 'book_tree.json', 'puzzles.json', 'packs.json',
     'web/engine/stockfish-19-lite-single.js', 'web/engine/stockfish-19-single.js',
     ...readdirSync(join(ROOT, 'web', 'icons')).map(f => `icons/${f}`),
     ...files(join(out, 'themes')).map(f => relative(out, f).split(sep).join('/')),
     ...TABLE_NAMES.map(name => `endgames/${tableFile(name)}`),
+    ...(trees ? [`${trees}index.json`] : []),
     ...Object.keys(code).map(rel => `v/${ver}/${rel}`)];
   const sha256 = f => createHash('sha256').update(readFileSync(f)).digest('hex');
   return Object.fromEntries(rels.sort().map(rel => [rel, sha256(join(out, rel))]));
@@ -418,7 +440,7 @@ async function build(engineWasm) {
   rmSync(join(OUT, 'app.zip'), { force: true });
   rmSync(join(OUT, 'web', 'py-worker.js'), { force: true });
   for (const f of readdirSync(join(OUT, 'web')).filter(f => /^chess-.*\.whl$/.test(f))) rmSync(join(OUT, 'web', f));
-  dataFiles(OUT);
+  const trees = await dataFiles(OUT);
   const engines = await engineFiles();
   for (const [name, src] of Object.entries(engines)) {
     const dst = join(OUT, 'web', 'engine', name);
@@ -443,6 +465,7 @@ async function build(engineWasm) {
     engineLiteBytes: statSync(engines['stockfish-19-lite-single.wasm']).size,
     engineLiteSha256: sha256(engines['stockfish-19-lite-single.wasm']),
     engineName: `Stockfish ${STOCKFISH_VERSION.split('.')[0]}`,
+    ...(trees ? { trees } : {}),
     site: '../../',
     ...(args.nodes ? { nodes: Number(args.nodes) } : {}),
   };
@@ -454,7 +477,7 @@ async function build(engineWasm) {
   // The offline version: a hash of every file the service worker keeps, of the page and of the service worker's own
   // code. In the page's head, so the service worker knows a page of its own build from another's; in offline.js, so
   // a deploy that changes any of them is a new service worker with a cache of its own, which installs whole.
-  const list = offlineFiles(OUT, code, ver);
+  const list = offlineFiles(OUT, code, ver, trees);
   const offline = createHash('sha256').update(html).update(readFileSync(join(ROOT, 'web', 'offline.js')))
     .update(Object.entries(list).map(([rel, h]) => `${rel}\0${h}\n`).join('')).digest('hex').slice(0, 12);
   html = html.replace('</title>\n', `</title>\n<meta name="blundr-offline" content="${offline}">\n`);
@@ -471,6 +494,7 @@ async function build(engineWasm) {
   const rule = (path, headers) => `${path}\n${Object.entries(headers).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`;
   writeFileSync(join(OUT, '_headers'), rule('/*', { ...SECURITY, 'Content-Security-Policy': csp(html, engineWasm) })
     + rule('/themes/*', { 'Cache-Control': THEMES_CACHE }) + rule('/endgames/*', { 'Cache-Control': THEMES_CACHE })
+    + (trees ? rule('/trees/*', { 'Cache-Control': CODE_CACHE }) : '')
     + rule('/v/*', { 'Cache-Control': CODE_CACHE }) + rule('/offline.js', { 'Cache-Control': OFFLINE_CACHE }));
   console.log('built', OUT, 'version', ver, 'offline', offline, `(${Object.keys(list).length} files)`);
 }
@@ -478,7 +502,7 @@ async function build(engineWasm) {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
   '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg', '.webp': 'image/webp', '.css': 'text/css', '.txt': 'text/plain', '.zip': 'application/zip',
-  '.whl': 'application/zip', '.woff2': 'font/woff2' };
+  '.whl': 'application/zip', '.woff2': 'font/woff2', '.bin': 'application/octet-stream' };
 
 /** _headers' rules as [[pattern, {header: value}]]: a pattern is a path, `*` standing for anything. */
 function headerRules(text) {
