@@ -186,7 +186,8 @@ for, and it's the number to watch.
 
 A second trainer, separate from the one above: pick any opening, then drill it against the replies players at your
 level make, and learn to punish the ones that are mistakes. `#/openings/train`, reached from the explorer's
-**Train ▸** (with the explorer's line, side and profile) or directly.
+**Train ▸** (with the explorer's line, side and profile) or from its Home tile (under "Develop your instinct", beside
+the endgame drills).
 
 - **Exception to "Offline" above**: it asks the Lichess opening explorer (explorer.lichess.ovh) for each position's
   moves by rating band, because the book has no popularity and no ratings. Only this page asks it, and only once you
@@ -196,7 +197,7 @@ level make, and learn to punish the ones that are mistakes. `#/openings/train`, 
   build's CSP allows it (`scripts/build_web.js`).
 - **Server**: `js/server/lichess-explorer.js` (the client: token, one request at a time, a minute's pause after a
   429, answers kept for the session), `js/server/opening-trainer.js` (the logic), `js/server/routes-trainer.js`
-  (`/api/trainer/openings`, `/token`, `/position`), tests in `routes-trainer.test.js`. Stateless: the page sends the
+  (`/api/trainer/openings`, `/token`, `/position`, `/judge`, `/prefetch`), tests in `routes-trainer.test.js`. Stateless: the page sends the
   line, side, band and moves so far.
 - **Built-in data (no token)**: the popular openings and the gambits (`GAMBITS`, their own group in the list) come
   with one month of Lichess games counted per opening (`js/server/opening-trees.js` reads the files, format in
@@ -249,9 +250,34 @@ level make, and learn to punish the ones that are mistakes. `#/openings/train`, 
   move one, as players at that level do (that's where the non-theory moves to punish come from): a reply at random,
   weighted by share (the line's move at least 10%, mistakes x1.5, replies into a position you missed x3).
 - **Engine**: its own 200k-node budget (`TRAINER_NODES`), reusing any deeper cached eval; on the web Stockfish is
-  single-threaded WASM and an opponent's turn can take six searches.
+  single-threaded WASM (one lite engine on a phone) and an opponent's turn takes two or three searches. A position
+  already being searched is waited for, not searched twice; the replies' searches run side by side on a pool of
+  several engines.
+- **Work ahead** (`js/server/trainer-ahead.js`, `POST /api/trainer/prefetch`): at each of your turns the page asks the
+  server to work out what most likely follows while you think: their turn after the move to play, then your turn
+  after their three likeliest replies (the forced one in Learn), then the same for each `also` move, at most 8
+  positions, one search at a time. On one engine it waits while one of the drill's own requests runs; it stops (at
+  its next search) when you play something else or once their reply is known. It never asks Lichess: only positions
+  the built-in data covers are worked out, so a token user's opening without data gets none and can't hit the
+  explorer's rate limit. The page asks for your next turn as soon as it picks their
+  reply, and plays the reply about 600 ms after your move however soon the answer came.
+- **Test mode, a wrong move** (`POST /api/trainer/judge`, `Trainer.judge`): judged from the turn's own search (the
+  move among its MultiPV lines) or a search of the position after it. Off the line and within `ALSO_OK`: right. A fine
+  move that isn't the line's (under `INACCURACY`): "fine, but this line plays something else", try again. An
+  inaccuracy or worse stays on the board and the engine punishes it: the first 3 plies of its line after the move
+  played out, with what it costs ("drops a knight for a pawn" when the material is clear, else the win % given
+  away, or the mate), then it all goes back for another try. A second wrong try, or Hint, shows the answer; both
+  count as a miss. The replies' labels and the red arrows of their mistakes stay hidden in Test until you've
+  answered (they'd give the punishment away), and so does the prompt: Test says "Your move" whatever the move to find;
+  that their move was a mistake, and how many play it, comes after your answer.
+- **Keep playing**: a line ending `extra` plies past the opening's line (`end_kind: 'extra'`) can go on by another
+  10 at a time, the same game and rules, up to `MAX_PLIES` (60, move 30: `end_kind: 'cap'`, said so).
 - **Page**: the review board in the explorer's layout (`body.openings.otrain`), the setup and the replies table in
-  `#otbox`. Learn mode shows the move as an arrow, Test hides it until a wrong try. A miss is kept in the browser
+  `#otbox`. The setup (`body.otsetup`) is one screen: a sentence, the list (scrolling in its own box), side,
+  level, mode, and Start at the foot; on a phone the board hides until the drill starts. A drill (`body.otrun`) has
+  Stop in the panel's header; Stop, Back and Esc go to the setup with the choices kept, Back again goes Home (or to
+  the explorer). The coach bubble's title says what to do now. Learn mode shows the move as an arrow, Test hides it
+  until it's shown. A miss is kept in the browser
   (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a Test-mode
   answer right first time without a hint ("Recalled") takes it off: following Learn's arrow isn't remembering.
 - **Levels**: Lichess bands with a rough chess.com equivalent; the default comes from a profile's rapid (else blitz)

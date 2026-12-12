@@ -116,14 +116,14 @@ main { padding: 16px 18px; max-width: 1800px; margin: 0 auto; }
 .cards.pztiles .card { min-height: 0; }
 .cards.pztiles .card .who { font-size: 15px; }
 /* the four tiles: one shape each (cover, kicker, title, one status line), so they're the same height whatever they say */
-:is(#home, #trainpage) .pztiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-:is(#home, #trainpage) .pztiles .card { padding: 14px 16px; height: 88px; }
-:is(#home, #trainpage) .pztiles .cover { width: 56px; height: 56px; }
-:is(#home, #trainpage) .pztiles .cover img.m { width: 40px; height: 40px; } :is(#home, #trainpage) .pztiles .cover img.s1 { width: 22px; height: 22px; } :is(#home, #trainpage) .pztiles .cover img.s2 { top: 22px; width: 19px; height: 19px; }
-:is(#home, #trainpage) .pztiles .cover.cal .day { font-size: 24px; margin-bottom: 6px; } :is(#home, #trainpage) .pztiles .cover.cal .mon { font-size: 10px; }
-:is(#home, #trainpage) .pztiles .cbody { gap: 2px; }
-:is(#home, #trainpage) .pztiles .who { font-size: 16px; padding-right: 0; }
-:is(#home, #trainpage) .pztiles .desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#home .pztiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#home .pztiles .card { padding: 14px 16px; height: 88px; }
+#home .pztiles .cover { width: 56px; height: 56px; }
+#home .pztiles .cover img.m { width: 40px; height: 40px; } #home .pztiles .cover img.s1 { width: 22px; height: 22px; } #home .pztiles .cover img.s2 { top: 22px; width: 19px; height: 19px; }
+#home .pztiles .cover.cal .day { font-size: 24px; margin-bottom: 6px; } #home .pztiles .cover.cal .mon { font-size: 10px; }
+#home .pztiles .cbody { gap: 2px; }
+#home .pztiles .who { font-size: 16px; padding-right: 0; }
+#home .pztiles .desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Analyse's screen, ready to use: a box for a PGN or a FEN, and one for a picture of a board, side by side (on a
    phone, one under the other) */
 #anlbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -489,6 +489,36 @@ body.otrain .otbox { display: block; }
 .otstats { display: flex; gap: 14px; font-size: 13px; color: var(--muted); padding-top: 4px; } .otstats b { color: var(--text); }
 .otflash { color: var(--accent); font-weight: 700; }
 .otmsg.warn b { color: var(--c-blunder); } .otmsg.bad b { color: var(--c-mistake); }
+/* the trainer's setup (body.otsetup, no drill running): one screen, nothing to scroll but the opening list in its own
+   box, Start at the foot. The panel keeps only the box; on a phone the board goes too (it shows once the drill starts) */
+body.otsetup .panel .coach, body.otsetup .panel .body, body.otsetup .panel svg.graph, body.otsetup .panel .nav, body.otsetup #b-flip { display: none !important; }
+body.otrain.otsetup .panel > .otbox { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; padding-bottom: 12px; }
+.otset { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; padding-top: 8px; }
+.otintro { margin: 0; font-size: 14px; line-height: 1.4; }
+.otset .otsec { padding: 0; }
+.otset .ottoken { flex: 0 0 auto; }
+.otpick { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 110px; }
+.otpick .otlist { flex: 1; max-height: none; min-height: 0; position: relative; }
+.otname { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.otside { flex-shrink: 0; font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.otside.white { background: #e8e6e1; color: #1b1b1b; border-color: #e8e6e1; } .otside.black { background: #11151b; color: #ddd; }
+.otmodes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.otmodes button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 6px 9px; }
+.otmodes button small { font-size: 11px; color: var(--muted); line-height: 1.25; }
+.otmodes button.on { border-color: var(--accent); background: var(--panel2); }
+.otgo { display: flex; flex-direction: column; gap: 6px; }
+.otgo button.primary { width: 100%; padding: 11px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otgo .opnote { text-align: center; }
+/* a drill running (body.otrun): Stop in the panel's header, by the board */
+.otstop { display: none; }
+body.otrun .otstop { display: inline-flex; align-items: center; font-weight: 600; }
+@media (max-width: 900px) and (orientation: portrait) {
+  body.otsetup .review .boardwrap, body.otsetup .review .evalbar { display: none; }
+  body.otsetup:has(#review:not(.hidden)) main { padding-bottom: 8px; }
+  body.otsetup .review .panel { height: calc(100dvh - 78px - env(safe-area-inset-top)); min-height: 0; }
+  body.hasbar.otsetup .review .panel { height: calc(100dvh - 136px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  body.otsetup .panel .phead { display: none; }
+}
 /* the openings explorer: the review board with the moves table in place of the game's panels */
 .opbox { display: none; padding: 2px 12px 10px; }
 body.openings .opbox { display: block; }
@@ -747,8 +777,8 @@ table.games button.an { padding: 3px 9px; font-size: 12px; font-weight: 600; whi
   .card.profile .ratings { justify-content: flex-start; margin: 1px 0; }
   #pnav a { flex: 1 1 0; justify-content: center; padding: 0 6px; }     /* the three across the screen */
   /* the tiles: one under the other on a phone, a little shorter */
-  :is(#home, #trainpage) .pztiles { grid-template-columns: 1fr; }
-  :is(#home, #trainpage) .pztiles .card { padding: 12px 14px; height: 80px; }
+  #home .pztiles { grid-template-columns: 1fr; }
+  #home .pztiles .card { padding: 12px 14px; height: 80px; }
   /* Analyse on a phone: a screenshot is the usual way in, so its box comes first, its button big; the text box short */
   #anlbody { grid-template-columns: 1fr; }
   .anlpic { order: -1; cursor: default; }
@@ -1163,8 +1193,12 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
       <div class="cards pztiles">
         <div class="card pztile covered" id="card-daily" role="button" tabindex="0" title="One tougher puzzle a day, the same for everyone. Share how you did."><div class="cover" data-cover="daily"></div><div class="cbody"><span class="src">Every day</span><span class="who">Puzzle of the day</span><span class="desc" id="card-daily-desc">The same puzzle for everyone</span></div></div>
         <div class="card pztile covered" id="card-packs" role="button" tabindex="0" title="Themed packs that climb stage by stage, and a library near your level."><div class="cover" data-cover="packs"></div><div class="cbody"><span class="src">Lichess</span><span class="who">Puzzles</span><span class="desc" id="card-packs-desc">Themed packs and a library</span></div></div>
-        <div class="card pztile covered" id="card-drills" role="button" tabindex="0" title="Endgame drills, and the opening trainer: openings and gambits against the replies players at your level make."><div class="cover" data-cover="drills"></div><div class="cbody"><span class="src">Develop your instinct</span><span class="who">Endgames and openings</span><span class="desc">Endgame drills, opening trainer</span></div></div>
         <div class="card pztile covered" id="card-analyse" role="button" tabindex="0" title="Paste a PGN, set up a position, or read one off a screenshot."><div class="cover" data-cover="analyse"></div><div class="cbody"><span class="src">Any game</span><span class="who">Analyse</span><span class="desc">A PGN, a position or a screenshot</span></div></div>
+      </div>
+      <h2>Develop your instinct</h2>
+      <div class="cards pztiles">
+        <div class="card pztile covered" id="card-drills" role="button" tabindex="0" title="Play ten basic endings out against a defender that never gives up, from a new position every time."><div class="cover" data-cover="drills"></div><div class="cbody"><span class="src">Endgames</span><span class="who">Endgame drills</span><span class="desc" id="card-drills-desc">Ten basic endings to play out</span></div></div>
+        <div class="card pztile covered" id="card-otrain" role="button" tabindex="0" title="Learn an opening's line, then play it against the replies players at your level make, and punish their mistakes."><div class="cover" data-cover="otrain"></div><div class="cbody"><span class="src">Openings</span><span class="who">Opening trainer</span><span class="desc">Popular openings and gambits</span></div></div>
       </div>
       <div class="ver hidden" id="ver"></div>
       <div class="homefoot"><a href="https://blundr.gr/privacy.html" target="_blank" rel="noopener">Privacy</a><a href="https://blundr.gr/terms.html" target="_blank" rel="noopener">Terms</a><a href="https://github.com/aris-ver/chess-review/blob/main/chess_review/static/themes/CREDITS.md" target="_blank" rel="noopener">Credits</a><a href="https://github.com/aris-ver/chess-review" target="_blank" rel="noopener">Source code</a></div>
@@ -1189,15 +1223,6 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
           <span class="st" id="anlstatus"></span>
           <input type="file" id="anlfile" accept="image/*" class="hidden">
         </div>
-      </div>
-    </div>
-  </section>
-  <section id="trainpage" class="hidden">
-    <div class="home">
-      <h2>Develop your instinct</h2>
-      <div class="cards pztiles">
-        <div class="card pztile covered" id="card-tr-drills" role="button" tabindex="0" title="Play ten basic endings out against a defender that never gives up, from a new position every time."><div class="cover" data-cover="drills"></div><div class="cbody"><span class="src">Endgames</span><span class="who">Endgame drills</span><span class="desc" id="card-drills-desc">Ten basic endings to play out</span></div></div>
-        <div class="card pztile covered" id="card-tr-openings" role="button" tabindex="0" title="Learn an opening's line, then play it against the replies players at your level make, and punish their mistakes."><div class="cover" data-cover="otrain"></div><div class="cbody"><span class="src">Openings</span><span class="who">Opening trainer</span><span class="desc">Popular openings and gambits</span></div></div>
       </div>
     </div>
   </section>
@@ -1327,7 +1352,7 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
       <div class="panel">
         <div class="phead">
           <span class="ptitle"><svg class="ico"><use href="#ic-best"/></svg> <span id="ptitle-t">Review</span></span>
-          <span class="pright"><a href="#" class="pbtn" id="a-insights2" title="Insights">📊</a><button class="pbtn" id="b-flip" title="Flip (f)">⇅</button></span>
+          <span class="pright"><button class="pbtn otstop" id="b-otstop" title="Stop this drill and go back to choosing an opening (Esc)">■ Stop</button><a href="#" class="pbtn" id="a-insights2" title="Insights">📊</a><button class="pbtn" id="b-flip" title="Flip (f)">⇅</button></span>
         </div>
         <div class="ginfo" id="ginfo"></div>
         <div class="coach"><div class="avatar">♞</div><div class="bubble" id="now"></div></div>
@@ -1849,9 +1874,8 @@ function upTo(h = location.hash || '#/') {
   if ((m = h.match(/^#\/packs\/([a-z0-9-]+)\/\d+\/\d+$/))) return '#/packs/' + m[1];
   if (h.startsWith('#/packs/')) return '#/packs';
   if (h.startsWith('#/drills/')) return '#/drills';
-  if (h === '#/drills') return '#/train';
-  // the opening trainer: to the training screen, or to the explorer a line was sent from
-  if (h.startsWith('#/openings/train')) return /[?&]m=/.test(h) ? last(v => /^#\/p\/[^/]+\/openings/.test(v)) || '#/' : '#/train';
+  // the opening trainer: a drill to its setup (the same screen), the setup to the explorer a line was sent from, else Home
+  if (h.startsWith('#/openings/train')) return otLive() && ot.started ? h : /[?&]m=/.test(h) ? last(v => /^#\/p\/[^/]+\/openings/.test(v)) || '#/' : '#/';
   // a personal puzzle: to its profile's puzzles; the library's: to the shelf it sits on
   if ((m = h.match(/^#\/puzzles\/mine\/([A-Za-z0-9_.-]+)$/))) return `#/p/${m[1]}/puzzles`;
   if (/^#\/puzzles\/[A-Za-z0-9]+$/.test(h) && h !== '#/puzzles/mine' && ownPuzzle()) return `#/p/${pz.p.profile}/puzzles`;
@@ -1868,7 +1892,7 @@ function upLabel(to) {
   let m;
   if (to === '#/packs') return 'Puzzles';
   if (to === '#/drills') return 'Endings';
-  if (to === '#/train') return 'Training';
+  if (to.startsWith('#/openings/train')) return 'Setup';
   if ((m = to.match(/^#\/packs\/([a-z0-9-]+)$/))) return (packCache[m[1]] || {}).name || 'Pack';
   if (/^#\/p\/[^/]+\/puzzles$/.test(to)) return 'Puzzles';     // the profile's tab, as Games and Openings
   if (/^#\/p\/[^/]+$/.test(to)) return 'Games';
@@ -1889,8 +1913,13 @@ function updateBack() {
   $('b-home').classList.toggle('away', !home);
   $('home-t').textContent = home ? 'Blundr' : 'Home';
 }
+// a level up within the same screen (a running drill to its setup): no address of its own
+function backInPlace() {
+  if (otLive() && ot.started) otStop();
+}
 function goBack() {
   const to = upTo() || '#/';
+  if (to === (location.hash || '#/')) { backInPlace(); return; }
   if (visited.length > 1 && visited[visited.length - 2] === to) histBack();   // the screen before was that one: keep the history tidy
   else location.hash = to;
 }
@@ -1954,7 +1983,7 @@ function keepScreen(h) {
     place(Math.max(0, dx), (p - 1) * W * .3, .5 + .5 * p);
   };
   const show = () => {
-    shot = shots.get(upTo());
+    shot = upTo() === (location.hash || '#/') ? null : shots.get(upTo());     // (in place: nothing kept of it)
     still = reducedMotion();
     prev = shot ? shot.el : Object.assign(document.createElement('body'), { id: 'swipeprev', inert: true });
     // a bar fixed to the foot of the screen (a phone's move buttons) would go to main's foot once main moves: kept
@@ -2003,6 +2032,7 @@ function keepScreen(h) {
       clear();
       const done = () => { if (!busy) return; clearTimeout(t); scrollTo(0, y); requestAnimationFrame(drop); };
       const t = setTimeout(drop, 1500);
+      if (upTo() === (location.hash || '#/')) { goBack(); requestAnimationFrame(() => { clearTimeout(t); scrollTo(0, 0); requestAnimationFrame(drop); }); return; }
       addEventListener('hashchange', () => routed.finally(() => requestAnimationFrame(done)), { once: true });
       goBack();
     });
@@ -2063,7 +2093,7 @@ async function route() {
   const om = h.match(/^#\/p\/([A-Za-z0-9_.-]+)\/openings(?:\?(.*))?$/);
   if (!om) document.body.classList.remove('openings');
   const otm = h.match(/^#\/openings\/train(?:\?(.*))?$/);
-  if (!otm) { document.body.classList.remove('otrain'); if (state.game && state.game.otrain) { ot.gen++; state.exploring = false; } }
+  if (!otm) { document.body.classList.remove('otrain', 'otsetup', 'otrun'); if (state.game && state.game.otrain) { ot.gen++; ot.started = false; state.exploring = false; } }
   leaveDrill(h);       // a drill left half played counts as given up
   if (state.game && state.game.puzzle) state.exploring = false;   // a puzzle's pending timer would leave the next board locked
   // leaving a review: remember the move and which way up the board was, so coming back lands there (not the
@@ -2080,7 +2110,7 @@ async function route() {
   const km = h.match(/^#\/packs\/([a-z0-9-]+)(?:\/(\d+)\/(\d+))?$/);
   if (km) return km[2] ? playPack(km[1], +km[2], +km[3]) : showLadder(km[1]);
   if (h === '#/daily') return playDaily();
-  if (h === '#/train') return showTraining();
+  if (h === '#/train') { replaceHash('#/'); return; }     // the screen the two trainings once had: Home has them now
   if (h === '#/drills') return showDrills();
   const dm = h.match(/^#\/drills\/([A-Za-z-]+)$/);
   if (dm) return openDrill(dm[1]);
@@ -2243,7 +2273,7 @@ function renderUpdate() {
 const updateChecked = checkUpdate();      // its banner sits at the top of home: given a moment before that shows (#boot)
 const fmtNodes = n => n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M nodes` : `${Math.round(n / 1e3)}k nodes`;
 const engineName = snap => (snap && snap.engine) || (state.engine && state.engine.name) || 'Engine';
-const SECTIONS = ['home', 'anlpage', 'trainpage', 'list', 'review', 'editor', 'imgpage', 'settings', 'pzpick', 'pzpacks', 'drills'];
+const SECTIONS = ['home', 'anlpage', 'list', 'review', 'editor', 'imgpage', 'settings', 'pzpick', 'pzpacks', 'drills'];
 function showSection(id) {
   SECTIONS.forEach(s => $(s).classList.toggle('hidden', s !== id));
   $('pnav').classList.add('hidden');     // a profile's tabs: its three views show them again (showPnav)
@@ -2273,19 +2303,9 @@ document.querySelectorAll('.drawer').forEach(d => {
 });
 $('card-daily').onclick = () => location.hash = '#/daily';
 $('card-packs').onclick = () => location.hash = '#/packs';
-// Develop your instinct: a screen of its own (#/train) with the two kinds of training, the endgame drills and the
-// opening trainer (its popular openings and gambits); Back from either comes here, then Home
-$('card-drills').onclick = () => location.hash = '#/train';
-$('card-tr-drills').onclick = () => location.hash = '#/drills';
-$('card-tr-openings').onclick = () => location.hash = '#/openings/train';
-function showTraining() {
-  renderCovers($('trainpage'));
-  showSection('trainpage');
-  document.body.classList.remove('sandbox', 'puzzle'); stopSandboxStream();
-  state.game = null; state.profile = null; state.games = null; dropVariation(); stopPolling(); stopPlay();
-  setContext(false); $('crumb').textContent = 'Develop your instinct';
-  renderDrillTile();
-}
+// Develop your instinct: the endgame drills and the opening trainer, a tile each on Home
+$('card-drills').onclick = () => location.hash = '#/drills';
+$('card-otrain').onclick = () => location.hash = '#/openings/train';
 // Analyse a game or position, a screen of its own (#/analyse), ready to use: a box for a PGN or a FEN, and one for a
 // picture of a board. On a wide screen it's the board editor with the two beside the board (showEditor(true)); on a
 // phone, the two boxes, the picture's first, and a button to the editor. One set of boxes, moved to where it shows.
@@ -2330,7 +2350,7 @@ document.addEventListener('paste', e => {
   if (it) { e.preventDefault(); importBoardImage(it.getAsFile(), anlUi()); }
 });
 // the tiles and rows are divs acting as buttons: Enter or Space opens one, as a click would (the strip has its own)
-for (const s of ['home', 'anlpage', 'trainpage']) $(s).addEventListener('keydown', e => {
+for (const s of ['home', 'anlpage']) $(s).addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]:not(#homecont)')) { e.preventDefault(); e.target.click(); }
 });
 // the editor's and the screenshot page's Cancel: one level up (Analyse, or the review a position was set up from)
@@ -2899,9 +2919,15 @@ const OT_BANDS = [[0, 'Under 1000', 'under ~700', 0], [1000, '1000–1199', '~70
                   [1400, '1400–1599', '~1100–1300', 1100], [1600, '1600–1799', '~1300–1550', 1300], [1800, '1800–1999', '~1550–1750', 1550],
                   [2000, '2000–2199', '~1750–2000', 1750], [2200, '2200–2499', '~2000–2350', 2000], [2500, '2500+', '~2350+', 2350]];
 const OT_SOURCE = { book: 'the line', popular: 'what strong players play', engine: "the engine's move", punish: 'punishes their mistake' };
-const OT_STEP_MS = 450;
-const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null, side: 'white', band: 1000, mode: 'learn', extra: 10, bandNote: '', walked: new Map(),
-             started: false, pos: null, busy: false, reveal: false, missed: false, flash: '', replies: null, msg: '', kind: '',
+const OT_STEP_MS = 450;          // their move this long after the answer comes (a drill's first move, Keep playing)
+const OT_REPLY_MS = 600;         // ...or this long after your move, when the answer came sooner (worked out ahead)
+const OT_ARROWS_MS = 250;        // the replies' arrows show at least this long before theirs is played
+const OT_PUNISH_MS = 650;        // a wrong move's punishment: one move this often
+const OT_PUNISH_HOLD_MS = 1600;  // and left on the board this long before it all goes back
+const OT_EXTRA = 10;             // plies played past the line's end; Keep playing adds as many again
+const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null, side: 'white', band: 1000, mode: 'learn', extra: OT_EXTRA, bandNote: '', walked: new Map(),
+             started: false, pos: null, busy: false, reveal: false, missed: false, tries: 0, answered: false, flash: '', replies: null, msg: '', kind: '', head: '',
+             lineDone: false, moveAt: 0, aheadAt: null,
              token: true, gen: 0, stats: { ok: 0, miss: 0, punished: 0, lines: 0 } };
 try { const s = JSON.parse(localStorage.getItem('otSetup') || 'null'); if (s) Object.assign(ot, { band: s.band, mode: s.mode }); } catch (e) {}
 const otLive = () => !!state.game && !!state.game.otrain;
@@ -2938,9 +2964,9 @@ async function showOpeningTrainer(q) {
   showSection('review');
   document.body.classList.remove('sandbox', 'puzzle', 'drill', 'drillrev'); document.body.classList.add('openings', 'otrain');
   setContext(false); $('crumb').textContent = 'Opening trainer'; $('ginfo').textContent = ''; $('ptitle-t').textContent = 'Opening trainer';
-  ot.started = false; ot.pos = null; ot.replies = null;
+  ot.started = false; ot.pos = null; ot.replies = null; ot.tokenEdit = false;
   otPreview();
-  renderMoveList(); update(false); renderOtBox();
+  renderMoveList(); update(false); renderOtBox(); otShowMode();
   try { ot.token = !!(await (await fetch('api/trainer/token')).json()).set; } catch (e) { ot.token = true; }
   if (!ot.list.length) await otLoad('');
   let saved = null; try { saved = localStorage.getItem('otSetup'); } catch (e) {}
@@ -2974,6 +3000,12 @@ async function otLoad(q) {
     ot.gambits = r.ok ? (d.gambits || []) : [];
     if (!r.ok) toast(d.error || "Couldn't search the openings.");
   } catch (e) { ot.list = []; ot.gambits = []; }
+  // the opening drilled last, chosen again (none chosen yet, the list loaded the first time)
+  if (!ot.opening && !q && otLive() && !ot.started) {
+    let last = null; try { last = (JSON.parse(localStorage.getItem('otSetup') || 'null') || {}).opening; } catch (e) {}
+    const o = last && otOpenings().find(x => x.side === last.side && x.uci.join(' ') === last.uci.join(' '));
+    if (o) { ot.opening = o; ot.side = o.side; state.flipped = o.side === 'black'; state.game = otGame(); $('pieces').innerHTML = ''; otPreview(); renderMoveList(); update(false); renderOtBox(); }
+  }
   if (otLive() && !ot.started) renderOtList();
 }
 // before a drill, the board shows the opening chosen
@@ -2989,19 +3021,42 @@ function otPreview() {
 }
 
 function otSetup() {
-  try { localStorage.setItem('otSetup', JSON.stringify({ band: ot.band, mode: ot.mode })); } catch (e) {}
+  try { localStorage.setItem('otSetup', JSON.stringify({ band: ot.band, mode: ot.mode, opening: ot.opening && !ot.opening.name.startsWith('Your line') ? { uci: ot.opening.uci, side: ot.opening.side } : null })); } catch (e) {}
+}
+// the setup screen (no drill running) or the drill: the body's class lays the page out for it, Back knows which
+function otShowMode() {
+  document.body.classList.toggle('otsetup', otLive() && !ot.started);
+  document.body.classList.toggle('otrun', otLive() && ot.started);
+  $('ptitle-t').textContent = otLive() && ot.started && ot.opening ? ot.opening.name : 'Opening trainer';
+  updateBack();
 }
 function otStart() {
   if (!ot.opening) return;
   otSetup();
   ot.started = true; ot.stats = { ok: 0, miss: 0, punished: 0, lines: 0 };
   state.game = otGame(); state.flipped = ot.side === 'black'; $('pieces').innerHTML = '';
+  otShowMode();
+  scrollTo(0, 0);
   otRestart();
+}
+// Stop (and Back from a drill): to the setup screen, the opening, side, level and mode still chosen
+function otStop() {
+  ot.gen++; ot.busy = false; state.exploring = false; ot.started = false; ot.pos = null; ot.replies = null; ot.tokenEdit = false; ot.early = null;
+  otAhead(null);
+  otPreview(); renderMoveList(); update(false); renderOtBox(); otShowMode();
+  scrollTo(0, 0);
 }
 function otRestart() {
   const g = state.game; if (!g || !g.otrain) return;
-  g.moves = []; state.ply = 0; ot.replies = null; ot.flash = '';
+  ot.early = null;
+  g.moves = []; state.ply = 0; ot.replies = null; ot.flash = ''; ot.extra = OT_EXTRA; ot.lineDone = false; ot.moveAt = 0;
   renderMoveList(); update(false); play('start');
+  otAdvance();
+}
+// Keep playing: the same game on past the end of the line, another stretch at a time (the server stops at move 30)
+function otKeepPlaying() {
+  if (ot.busy || !ot.pos || ot.pos.end_kind !== 'extra') return;
+  ot.extra += OT_EXTRA; ot.moveAt = 0;
   otAdvance();
 }
 // back to the last position where it was your move
@@ -3017,27 +3072,43 @@ function otTakeBack() {
   otAdvance();
 }
 const otHistory = () => state.game.moves.map(m => m.uci);
+const otBody = (hist, more = {}) => JSON.stringify({ line: ot.opening.uci, side: ot.side, band: ot.band, history: hist,
+  stay_in_book: ot.mode === 'learn', extra: ot.extra, ...more });
+const otPost = (what, body) => fetch('api/trainer/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+// While you think over your move, the server works out what most likely follows (their turn after the move to play,
+// your turn after their likeliest replies), so the answer comes at once (js/server/trainer-ahead.js). null: stop it.
+function otAhead(hist) {
+  if (hist === null) { ot.aheadAt = null; return; }
+  const k = hist.join(' ');
+  if (ot.aheadAt === k) return;
+  ot.aheadAt = k;
+  otPost('prefetch', otBody(hist)).catch(() => {});
+}
+const otSleep = ms => new Promise(res => setTimeout(res, ms));
+// the position after hist from the server: {r: {ok}, d}. Their reply's answer is asked for as soon as the reply is
+// picked (ot.early), so it's under way while the reply is played at a natural pace
+function otFetchPos(hist) {
+  const k = hist.join(' ');
+  if (ot.early && ot.early.k === k) { const p = ot.early.p; ot.early = null; return p; }
+  return otPost('position', otBody(hist)).then(async r => ({ r, d: await r.json() }))
+    .catch(() => ({ r: { ok: false }, d: { error: "The app's server isn't answering." } }));
+}
 
 async function otAdvance() {
   const gen = ++ot.gen, g = state.game, hist = otHistory();
-  ot.busy = true; ot.reveal = false; ot.missed = false; state.exploring = true;
+  ot.busy = true; ot.reveal = false; ot.missed = false; ot.tries = 0; ot.answered = false; state.exploring = true;
   // the first answer of a drill on built-in data reads its files (the first time on the web, a download)
   const dkey = `${ot.opening.uci.join('')}|${ot.side}|${ot.band}`, loading = otTree(ot.opening) && !ot.loaded.has(dkey);
-  const slow = setTimeout(() => { if (gen === ot.gen) otSay('', loading ? 'Loading the opening data…' : 'Looking up what players at your level play here…'); }, 400);
-  let r, d;
-  try {
-    r = await fetch('api/trainer/position', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ line: ot.opening.uci, side: ot.side, band: ot.band, history: hist, stay_in_book: ot.mode === 'learn', extra: ot.extra }) });
-    d = await r.json();
-  } catch (e) { r = { ok: false }; d = { error: "The app's server isn't answering." }; }
+  const slow = setTimeout(() => { if (gen === ot.gen) otSay('', loading ? 'Loading the opening data…' : 'Looking up what players at your level play here…', 'One moment'); }, 400);
+  const { r, d } = await otFetchPos(hist);
   clearTimeout(slow);
   if (gen !== ot.gen || !otLive()) return;
   if (r.ok) ot.loaded.add(dkey);
   if (!r.ok) {
     state.exploring = false;
-    if (d.need_token) { ot.busy = false; ot.token = false; ot.started = false; renderOtBox(); otSay('bad', 'Add a Lichess token to start.'); return; }
+    if (d.need_token) { ot.busy = false; ot.token = false; ot.started = false; otShowMode(); renderOtBox(); toast('Add a Lichess token to train this opening.', 5000); return; }
     // ot.busy stays set: a board move before Retry would be judged against the position before this one
-    otSay('bad', `${esc(d.error || 'Something went wrong.')} <button class="pbtn" id="ot-retry">Retry</button>`);
+    otSay('bad', `${esc(d.error || 'Something went wrong.')} <button class="pbtn" id="ot-retry">Retry</button>`, 'Something went wrong');
     const b = $('ot-retry'); if (b) b.onclick = () => otAdvance();
     return;
   }
@@ -3045,14 +3116,17 @@ async function otAdvance() {
   // the server's position has the castling rights and en passant square the page's provisional one guessed at
   if (g.moves.length) g.moves[g.moves.length - 1].fen = d.fen;
   if (d.end) {
-    ot.busy = false; state.exploring = false; ot.stats.lines++;
-    otSay('ok', `${otFlash()}Line done. ${esc(d.end)}`);
+    ot.busy = false; state.exploring = false;
+    if (!ot.lineDone) { ot.lineDone = true; ot.stats.lines++; }
+    const more = d.end_kind === 'extra' ? ' Keep playing to see how the game goes on, or start the next line.' : '';
+    otSay('ok', `${otFlash()}${esc(d.end)}${more}`, 'Line done');
     renderOtBox(); renderArrows();
     return;
   }
   if (d.mine) {
     ot.busy = false; state.exploring = false;
     otYourTurn(); renderOtBox(); renderArrows();
+    otAhead(hist);
     return;
   }
   // their move. Learn: on the line, the line's move; after it, each reply players at this level make in turn, the
@@ -3075,15 +3149,21 @@ async function otAdvance() {
     for (let i = 0; i < replies.length; i++) { roll -= w[i]; if (roll <= 0) { pick = replies[i]; break; } }
   }
   if (!pick) {   // no reply to play (nothing known here): end the line, as an end of data does
-    ot.busy = false; state.exploring = false; ot.stats.lines++; ot.replies = null;
-    otSay('ok', `${otFlash()}Line done. Nobody at this level has played on from here.`);
+    ot.busy = false; state.exploring = false; ot.replies = null;
+    if (!ot.lineDone) { ot.lineDone = true; ot.stats.lines++; }
+    otSay('ok', `${otFlash()}Line done. Nobody at this level has played on from here.`, 'Line done');
     renderOtBox(); renderArrows();
     return;
   }
   ot.replies = { list: replies, chosen: pick.uci, games: d.games, after: g.moves.length ? g.moves[g.moves.length - 1].san : null,
                  engine: replies.some(x => x.source === 'engine') };
   renderArrows(); renderOtBox();
-  await new Promise(res => setTimeout(res, OT_STEP_MS));
+  const next = hist.concat(pick.uci);
+  ot.early = { k: next.join(' '), p: otFetchPos(next) };
+  // a natural pace: their reply about OT_REPLY_MS after your move, however quick the answer came (the replies'
+  // arrows show for OT_ARROWS_MS at least)
+  const since = ot.moveAt ? performance.now() - ot.moveAt : 0;
+  await otSleep(Math.max(OT_ARROWS_MS, (ot.moveAt ? OT_REPLY_MS : OT_STEP_MS) - since));
   if (gen !== ot.gen || !otLive()) return;
   otPush(pick.uci, pick.san, false);
   otAdvance();
@@ -3094,101 +3174,190 @@ function otPush(uci, san, mine) {
   g.moves.push(Object.assign(puzzlePly({ san, uci, fen: prov ? prov.fen : at }, g.moves.length, null), { is_mine: mine }));
   renderMoveList(); go(g.moves.length);
 }
+// the board back to n moves (a judged move and its punishment taken off)
+function otCut(n) {
+  const g = state.game;
+  if (g.moves.length <= n) return;
+  g.moves = g.moves.slice(0, n); renderMoveList(); go(n);
+}
 const otFlash = () => { const f = ot.flash; ot.flash = ''; return f ? `<span class="otflash">${f}</span> ` : ''; };
-function otSay(kind, html) { ot.kind = kind; ot.msg = html; if (otLive()) renderNow(); }
+// kind: the message's colour; head: the few words over it, what to do now
+function otSay(kind, html, head) { ot.kind = kind; ot.msg = html; ot.head = head || ''; if (otLive()) renderNow(); }
+// how often players at this level make their last move (none for a move the engine played for them)
+function otLastShare() {
+  const last = ot.pos && ot.pos.last, rep = last && ot.replies ? ot.replies.list.find(x => x.uci === last.uci) : null;
+  return rep && rep.source !== 'engine' && rep.share != null ? ` (${Math.round(rep.share * 100)}% of players at this level play it)` : '';
+}
+// after your answer in Test mode, what their last move was: a mistake is named only now (before, it would give the
+// punishment away)
+function otLastVerdict() {
+  const last = ot.pos && ot.pos.last;
+  if (ot.mode !== 'test' || !last || last.label === 'good') return '';
+  return ` ${esc(last.san)} was ${last.label === 'inaccuracy' ? 'an' : 'a'} ${last.label}${otLastShare()}.`;
+}
 function otYourTurn() {
   const d = ot.pos, e = d.expected, learn = ot.mode === 'learn', last = d.last;
   const lastSan = last ? last.san : null;
-  const rep = last && ot.replies ? ot.replies.list.find(x => x.uci === last.uci) : null, share = rep ? rep.share : null;
+  const rep = last && ot.replies ? ot.replies.list.find(x => x.uci === last.uci) : null;
   // a reply the engine played for them (no games at this level there) says so, not what players do
   const byEngine = !!rep && rep.source === 'engine';
-  const pct = byEngine ? '' : share != null ? ` (${Math.round(share * 100)}% of players at this level play it)` : '';
+  const pct = otLastShare();
   const b = s => `<b>${esc(s)}</b>`;
-  if (e.source === 'punish') {
-    otSay('warn', `${otFlash()}${b(lastSan)} is a ${last.label}${pct}. ${learn ? `Punish it with ${b(e.san)}.` : 'How do you punish it?'}`);
+  if (e.source === 'punish' && learn) {
+    otSay('warn', `${otFlash()}${b(lastSan)} is a ${last.label}${pct}. Punish it with ${b(e.san)}.`, 'Punish their mistake');
   } else if (e.source === 'book') {
-    otSay('', `${otFlash()}${lastSan ? `They played ${b(lastSan)}. ` : ''}${learn ? `The line goes ${b(e.san)}.` : 'Play the line’s move.'}`);
+    otSay('', `${otFlash()}${lastSan ? `They played ${b(lastSan)}. ` : ''}${learn ? `The line goes ${b(e.san)}.` : 'Play the line’s move.'}`, learn ? 'Play the arrow’s move' : 'Your move');
   } else {
-    const off = last && !last.on_line && d.ply <= ot.opening.uci.length ? `${b(lastSan)} leaves the line${pct}. `
-      : lastSan ? `${byEngine ? 'The engine played' : 'They played'} ${b(lastSan)}${byEngine ? ' for them' : ''}${last.label !== 'good' ? `, ${last.label === 'inaccuracy' ? 'an' : 'a'} ${last.label}` : ''}. ` : '';
+    const off = last && !last.on_line && d.ply <= ot.opening.uci.length ? `${b(lastSan)} leaves the line${learn ? pct : ''}. `
+      : lastSan ? `${byEngine ? 'The engine played' : 'They played'} ${b(lastSan)}${byEngine ? ' for them' : ''}${learn && last.label !== 'good' ? `, ${last.label === 'inaccuracy' ? 'an' : 'a'} ${last.label}` : ''}. ` : '';
     const how = e.source === 'popular' ? 'Strong players answer with' : 'The engine answers with';
-    otSay('', `${otFlash()}${off}${learn ? `${how} ${b(e.san)}.` : e.source === 'popular' ? 'What do strong players play here?' : 'Find the best move.'}`);
+    // Test: the same words whoever's move it is to find (strong players', the engine's, or a punishment), so
+    // nothing gives away that their move was a mistake before you've answered
+    otSay('', `${otFlash()}${off}${learn ? `${how} ${b(e.san)}.` : 'Your move.'}`, learn ? 'Play the arrow’s move' : 'Your move');
   }
 }
+// a miss, once per position: counted, and the position remembered so the drill brings it back
+function otMiss() {
+  if (ot.missed) return;
+  const key = otKey(otHistory()), misses = otMisses();
+  ot.missed = true; ot.stats.miss++; misses[key] = (misses[key] || 0) + 1; otSaveMisses(misses);
+}
+// the move to play shown (a second wrong try, or a Hint): a miss
+function otReveal(html) {
+  if (ot.mode === 'test') otMiss();
+  ot.reveal = true; ot.answered = true;
+  if (ot.replies) ot.replies.answered = true;
+  if (html) otSay('bad', html + otLastVerdict(), 'Play the arrow’s move');
+  renderBoard(); renderOtBox(); renderArrows();
+}
+// your move accepted: the move to play, or one as good (onBoard: it's on the board already, the judged move)
+function otAccept(hit, onBoard = false) {
+  const e = ot.pos.expected, key = otKey(otHistory()), misses = otMisses();
+  // recalled: in Test mode, first try, no hint. Only that counts as known, and takes a miss off the position:
+  // following Learn mode's arrow isn't remembering it
+  if (ot.mode === 'test' && !ot.missed && !ot.reveal) {
+    ot.stats.ok++;
+    if (misses[key]) { if (!--misses[key]) delete misses[key]; otSaveMisses(misses); }
+  }
+  if (e.source === 'punish') ot.stats.punished++;
+  ot.flash = (hit === e ? `✓ ${esc(e.san)}${e.source === 'book' ? '' : ' — ' + OT_SOURCE[e.source]}.`
+    : `✓ ${esc(hit.san)}, as good as ${esc(e.san)}.`) + otLastVerdict();
+  ot.answered = true; ot.moveAt = performance.now();
+  if (ot.replies) ot.replies.answered = true;
+  if (!onBoard) otPush(hit.uci, hit.san, true);
+  otAdvance();
+}
 // your move on the board
-function otMove(uci) {
+async function otMove(uci) {
   const g = state.game;
   if (!ot.started || ot.busy || !ot.pos || !ot.pos.mine || ot.pos.end) { renderBoard(); return; }   // the piece goes back
   if (state.ply !== g.moves.length) { go(g.moves.length); return; }   // stepped back: the drill carries on from its end
-  const e = ot.pos.expected, key = otKey(otHistory()), misses = otMisses();
+  const e = ot.pos.expected;
   // the move to play, or one the engine rates as good (off the line); auto-queening: the right squares are the right move
   const same = m => uci === m.uci || uci.slice(0, 4) === m.uci.slice(0, 4);
   const hit = same(e) ? e : (e.also || []).find(same);
-  if (hit) {
-    // recalled: in Test mode, first try, no hint. Only that counts as known, and takes a miss off the position:
-    // following Learn mode's arrow isn't remembering it
-    if (ot.mode === 'test' && !ot.missed && !ot.reveal) {
-      ot.stats.ok++;
-      if (misses[key]) { if (!--misses[key]) delete misses[key]; otSaveMisses(misses); }
-    }
-    if (e.source === 'punish') ot.stats.punished++;
-    ot.flash = hit === e ? `✓ ${esc(e.san)}${e.source === 'book' ? '' : ' — ' + OT_SOURCE[e.source]}.`
-      : `✓ ${esc(hit.san)}, as good as ${esc(e.san)}.`;
-    otPush(hit.uci, hit.san, true);
-    otAdvance();
+  if (hit) { otAccept(hit); return; }
+  const prov = applyMove(currentFen(), uci), san = prov ? prov.san : uci, b = s => `<b>${esc(s)}</b>`;
+  // Learn mode, a second wrong try in Test, or a try after the answer was shown: the move goes back and the answer shows
+  if (ot.mode === 'learn' || ot.reveal || ot.tries >= 1) {
+    otMiss(); play('illegal');
+    const alt = (e.strong || []).find(s => s.san.replace(/[+#]/g, '') === san.replace(/[+#]/g, ''));
+    otReveal(alt ? `${b(san)} is played by strong players too (${Math.round(alt.share * 100)}%), but this line goes ${b(e.san)}.`
+                 : `Not ${b(san)}${ot.tries ? ' either' : ''}: here it's ${b(e.san)} (${OT_SOURCE[e.source]}). Play it to go on.`);
     return;
   }
-  // wrong: counted once per position, and the position remembered so the drill brings it back
-  if (!ot.missed) { ot.missed = true; ot.stats.miss++; misses[key] = (misses[key] || 0) + 1; otSaveMisses(misses); }
-  play('illegal');
-  const prov = applyMove(currentFen(), uci), san = prov ? prov.san : uci;
-  const alt = (e.strong || []).find(s => s.san.replace(/[+#]/g, '') === san.replace(/[+#]/g, ''));
-  ot.reveal = true;
-  otSay('bad', alt ? `<b>${esc(san)}</b> is played by strong players too (${Math.round(alt.share * 100)}%), but this line goes <b>${esc(e.san)}</b>.`
-                   : `Not <b>${esc(san)}</b>: here it's <b>${esc(e.san)}</b> (${OT_SOURCE[e.source]}). Play it to go on.`);
-  renderBoard(); renderOtBox();
+  // Test mode, a first wrong try: the move stays on the board while the engine judges it
+  const gen = ot.gen, hist = otHistory(), n = g.moves.length;
+  ot.busy = true;
+  otPush(uci, san, true);
+  let d = null;
+  try {
+    const r = await otPost('judge', otBody(hist, { move: uci }));
+    d = r.ok ? await r.json() : null;
+  } catch (err) { d = null; }
+  if (gen !== ot.gen || !otLive()) return;
+  if (!d) {      // no judgment to be had: as a wrong move was before, the answer shown
+    ot.busy = false; otCut(n); play('illegal'); ot.tries = 1;
+    otReveal(`Not ${b(san)}: here it's ${b(e.san)} (${OT_SOURCE[e.source]}). Play it to go on.`);
+    return;
+  }
+  if (d.ok) {    // off the line and as good as the move to play: right
+    ot.busy = false;
+    otAccept({ uci: d.uci, san: d.san }, true);
+    return;
+  }
+  ot.busy = false;
+  if (d.label === 'good') {     // a fine move, just not this one: back, nothing played against it, not a try used up
+    otCut(n); otMiss();
+    otSay('warn', d.line_move_ok ? `${b(san)} is fine, but this line plays something else. Try again.`
+      : `${b(san)} is playable, but there's a better move here. Try again.`, 'Try again');
+    renderOtBox();
+    return;
+  }
+  // an inaccuracy or worse: the engine punishes it on the board, then it goes back for another try
+  ot.tries++; otMiss(); ot.busy = true;
+  const cost = `${b(san)} ${esc(d.cost)}`, line = d.punish.map(p => esc(p.san)).join(' ');
+  otSay('bad', line ? `${cost}. The engine's punishment: ${line}` : `${cost}.`, `The engine punishes ${esc(san)}`);
+  renderOtBox();
+  for (const p of d.punish) {
+    await otSleep(OT_PUNISH_MS);
+    if (gen !== ot.gen || !otLive()) return;
+    otPush(p.uci, p.san, false);
+  }
+  await otSleep(OT_PUNISH_HOLD_MS);
+  if (gen !== ot.gen || !otLive()) return;
+  otCut(n); ot.busy = false;
+  otSay('bad', line ? `${cost} (the engine's punishment: ${line}). Try again.` : `${cost}. Try again.`, 'Try again');
+  renderOtBox(); renderArrows();
 }
-// the move to play (learning, a hint, or after a wrong try); while they choose, the replies at their level
+// the move to play (learning, a hint, or after a wrong try); while they choose, the replies at their level. In Test
+// mode the replies aren't coloured by how bad they are: that would give the punishment away
 function otArrows() {
   const p = ot.pos, g = state.game;
-  if (!ot.started || !p || p.end || state.ply !== g.moves.length) return [];
+  if (!ot.started || !p || p.end || ot.busy && p.mine || state.ply !== g.moves.length) return [];
   if (p.mine && p.expected && (ot.mode === 'learn' || ot.reveal)) return [[p.expected.uci, p.expected.source === 'punish' ? 'blue' : 'best', 1]];
-  if (!p.mine && p.replies) return p.replies.map(x => [x.uci, x.punish ? 'punish' : 'threat', Math.max(0.35, Math.min(1, Math.sqrt(x.share) * 1.3))]);
+  if (!p.mine && p.replies) return p.replies.map(x => [x.uci, x.punish && ot.mode === 'learn' ? 'punish' : 'threat', Math.max(0.35, Math.min(1, Math.sqrt(x.share) * 1.3))]);
   return [];
 }
+// the replies' labels (mistake, blunder) show in Learn mode, and in Test once you've answered
+const otLabels = () => ot.mode === 'learn' || (!!ot.replies && !!ot.replies.answered);
 function renderOtNow() {
   const el = $('now');
-  const title = ot.started ? esc(ot.opening.name) : 'Opening trainer';
-  const body = ot.started ? (ot.msg || '…')
-    : ot.opening ? `Play <b>${esc(ot.opening.name)}</b> as ${ot.side} against Lichess ${otBand()[1]} players. ${ot.mode === 'learn' ? 'Arrows show each move to play; your opponents keep to the line, then show you each common reply in turn.' : 'No arrows until you get one wrong, and your opponents may leave the line early, as players at that level do.'}`
-    : 'Pick an opening. You’ll learn its line, then play it against the replies players at your level really make, and learn to punish the ones that are mistakes.';
+  const title = ot.started ? esc(ot.head || ot.opening.name) : 'Opening trainer';
+  const body = ot.started ? (ot.msg || '…') : '';
   el.innerHTML = `<div class="top"><span class="verdict">${title}</span><span class="evbox"></span></div><p class="otmsg ${ot.started ? ot.kind : ''}">${body}</p>`;
 }
 
+const OT_MODES = [['learn', 'Learn', 'Arrows show each move to play'], ['test', 'Test', 'No arrows: a wrong move gets punished']];
 function renderOtBox() {
   const box = $('otbox'); if (!box || !otLive()) return;
   // an opening with built-in data runs without a token; a token lets its drills go past that data and trains any opening
-  const builtIn = otTree(ot.opening), need = !!ot.opening && !builtIn;
-  const tokenBox = (ot.token || ot.started) && !ot.tokenEdit ? '' : `<div class="otsec"><h4>${ot.token ? 'Change the Lichess token' : need ? 'Lichess token needed' : 'Lichess token (optional)'}</h4>
+  const builtIn = otTree(ot.opening), need = !!ot.opening && !builtIn && !ot.token;
+  const tokenBox = !ot.tokenEdit && !(need && !ot.started) ? '' : `<div class="otsec ottoken"><h4>${ot.token ? 'Change the Lichess token' : need ? 'This opening needs a Lichess token' : 'Lichess token (optional)'}</h4>
     <p class="opnote">${need ? '' : 'Openings with built-in data start without one. A token lets a drill go past the built-in data, and train any opening. '}The trainer asks Lichess's opening explorer which moves players at your level make, and Lichess only answers apps that send a token.
     <a href="https://lichess.org/account/oauth/token/create?description=Blundr%20opening%20trainer" target="_blank" rel="noopener">Create a personal token</a>
     (tick no boxes: it needs no permissions) and paste it here. It stays on this device and only goes to Lichess.</p>
-    <form id="ot-tokenform" class="otrow"><input type="password" name="token" placeholder="lip_…" autocomplete="off" spellcheck="false" required><button class="primary" type="submit">Save</button>${ot.token || ot.tokenEdit ? '<button type="button" id="ot-tcancel">Cancel</button>' : ''}</form></div>`;
-  // a drill in progress shows one short line, so the replies stay the first thing under the header; the form opens from it
-  const tokenHint = ot.started && !ot.token && !ot.tokenEdit ? `<div class="opnote otrow">A Lichess token lets drills go further. <a href="#" id="ot-tadd">Add one</a></div>` : '';
-  const tokenLine = ot.token && !ot.tokenEdit ? `<div class="opnote otrow">Lichess token saved on this device. <a href="#" id="ot-tchange">Change</a> · <a href="#" id="ot-tforget">Forget</a></div>` : '';
+    <form id="ot-tokenform" class="otrow"><input type="password" name="token" placeholder="lip_…" autocomplete="off" spellcheck="false" required><button class="primary" type="submit">Save</button>${ot.tokenEdit ? '<button type="button" id="ot-tcancel">Cancel</button>' : ''}</form></div>`;
+  const tokenLine = ot.tokenEdit ? '' : ot.token ? `<span class="opnote">Lichess token saved. <a href="#" id="ot-tchange">Change</a> · <a href="#" id="ot-tforget">Forget</a></span>`
+    : `<span class="opnote"><a href="#" id="ot-tadd">Lichess token</a> (optional)</span>`;
   if (!ot.started) {
     const seg = (id, opts, cur) => `<span class="opseg" id="${id}">${opts.map(([v, t]) => `<button data-v="${v}"${v === cur ? ' class="on"' : ''}>${t}</button>`).join('')}</span>`;
-    box.innerHTML = tokenBox + `<div class="otsec"><h4>Opening</h4>
-      <input type="search" id="ot-q" placeholder="Search every opening, e.g. Fried Liver" value="${esc(ot.query)}" autocomplete="off" spellcheck="false">
+    const o = ot.opening, cap = s => s[0].toUpperCase() + s.slice(1);
+    const html = `<div class="otset">
+      <p class="otintro">Pick an opening and play it against the moves real players at your level make. You'll learn its line and how to punish their mistakes.</p>
+      ${tokenBox}
+      <div class="otsec otpick"><input type="search" id="ot-q" placeholder="Search every opening, e.g. Fried Liver" value="${esc(ot.query)}" autocomplete="off" spellcheck="false">
       <div class="otlist" id="ot-list"></div></div>
-      <div class="otsec otgrid">
+      <div class="otgrid">
         <label>You play</label>${seg('ot-side', [['white', 'White'], ['black', 'Black']], ot.side)}
-        <label>Opponents</label><select id="ot-band">${OT_BANDS.map(([v, l, cc]) => `<option value="${v}"${v === ot.band ? ' selected' : ''}>Lichess ${l} (chess.com ${cc})</option>`).join('')}</select>
-        ${ot.bandNote ? `<span></span><span class="opnote">${esc(ot.bandNote)}</span>` : ''}
-        <label>Mode</label>${seg('ot-mode', [['learn', 'Learn'], ['test', 'Test']], ot.mode)}
+        <label for="ot-band">Opponents</label><select id="ot-band" title="${esc(ot.bandNote || 'Lichess rating, with a rough chess.com equivalent')}">${OT_BANDS.map(([v, l, cc]) => `<option value="${v}"${v === ot.band ? ' selected' : ''}>Lichess ${l} (chess.com ${cc})</option>`).join('')}</select>
+        <label>Mode</label><span class="otmodes" id="ot-mode">${OT_MODES.map(([v, t, d]) => `<button data-v="${v}"${v === ot.mode ? ' class="on"' : ''}><b>${t}</b><small>${d}</small></button>`).join('')}</span>
       </div>
-      <div class="otrow"><button class="primary" id="ot-start"${ot.opening && (ot.token || builtIn) ? '' : ' disabled'}>Start training</button></div>${tokenLine}`;
+      <div class="otgo"><button class="primary" id="ot-start"${o && !need ? '' : ' disabled'}>${o ? `Start: ${esc(o.name)} as ${cap(ot.side)}` : 'Pick an opening'}</button>${tokenLine}</div></div>`;
+    // nothing changed (the screen's own loads finishing): left as it is, so a press on Start (or anything) isn't lost
+    // to a fresh button under the finger
+    if (box._otHtml === html && box.querySelector('.otset')) return otLinks(box);
+    box.innerHTML = html; box._otHtml = html;
     renderOtList();
     let t = null;
     $('ot-q').oninput = () => { clearTimeout(t); t = setTimeout(() => otLoad($('ot-q').value), 250); };
@@ -3200,25 +3369,29 @@ function renderOtBox() {
     $('ot-band').onchange = () => { ot.band = +$('ot-band').value; ot.bandNote = ''; state.game = Object.assign(otGame(), { moves: state.game.moves }); renderPlayers(); renderOtBox(); renderNow(); };
     $('ot-start').onclick = otStart;
   } else {
-    const r = ot.replies;
+    box._otHtml = null;
+    const r = ot.replies, lbl = otLabels();
     // where players at this level have no games (or too few), the engine's reply, said so
     const head = r && r.engine ? `${r.after ? `After ${esc(r.after)}, the` : 'The'} engine replies <span class="opnote">${r.games ? `only ${r.games.toLocaleString()} games at this level` : 'no games at this level'}</span>`
       : r ? `${r.after ? `After ${esc(r.after)}, ` : ''}Lichess ${otBand()[1]} players chose <span class="opnote">${(r.games || 0).toLocaleString()} games</span>` : '';
     const replies = r && r.list.length ? `<div class="otsec"><h4>${head}</h4>
       <table class="opmoves otrep"><tbody>${r.list.map(x => `<tr class="${x.uci === r.chosen ? 'on' : ''}"><td class="mv"><b>${esc(x.san)}</b></td>
         <td class="opr"><span class="otbar"><i style="width:${x.source === 'engine' ? 0 : Math.round(x.share * 100)}%"></i></span></td><td class="n">${x.source === 'engine' ? 'engine' : Math.round(x.share * 100) + '%'}</td>
-        <td class="otlbl ${x.label}">${x.label === 'good' ? '' : x.label}${x.punish ? ' ⚠' : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
-    const s = ot.stats;
-    box.innerHTML = `<div class="otsub">as ${ot.side} · against Lichess ${otBand()[1]} · ${ot.mode === 'learn' ? 'learning' : 'testing'}</div>` + replies +
-      `<div class="otrow">${ot.pos && ot.pos.end ? '<button class="primary" id="ot-next">Next line</button>' : '<button id="ot-hint" title="Show the move (h)">Hint</button>'}
-        <button id="ot-back" title="Take back your last move">Take back</button><button id="ot-restart" title="Start the line again">Restart</button>
-        <button id="ot-change" style="margin-left:auto">Change opening</button></div>
-      <div class="otstats"><span title="Test mode: right first time, without a hint">Recalled <b>${s.ok}</b></span><span>Missed <b>${s.miss}</b></span><span>Punished <b>${s.punished}</b></span><span>Lines <b>${s.lines}</b></span></div>` + tokenHint + tokenBox;
+        <td class="otlbl ${lbl ? x.label : ''}">${!lbl || x.label === 'good' ? '' : x.label}${lbl && x.punish ? ' ⚠' : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
+    const s = ot.stats, p = ot.pos, more = p && p.end && p.end_kind === 'extra';
+    box.innerHTML = `<div class="otsub">as ${ot.side} · against Lichess ${otBand()[1]} · ${ot.mode === 'learn' ? 'learning' : 'testing'}</div>
+      <div class="otrow">${p && p.end ? `${more ? '<button class="primary" id="ot-more" title="Play the same game on">Keep playing</button>' : ''}<button${more ? '' : ' class="primary"'} id="ot-next">Next line</button>` : '<button id="ot-hint" title="Show the move (h)">Hint</button>'}
+        <button id="ot-back" title="Take back your last move">Take back</button><button id="ot-restart" title="Start the line again">Restart</button></div>` + replies +
+      `<div class="otstats"><span title="Test mode: right first time, without a hint">Recalled <b>${s.ok}</b></span><span>Missed <b>${s.miss}</b></span><span>Punished <b>${s.punished}</b></span><span>Lines <b>${s.lines}</b></span></div>` +
+      (ot.token || ot.tokenEdit ? '' : `<div class="opnote otrow">A Lichess token lets drills go further. <a href="#" id="ot-tadd">Add one</a></div>`) + tokenBox;
     const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-    on('ot-next', otRestart); on('ot-restart', otRestart); on('ot-back', otTakeBack);
-    on('ot-hint', () => { ot.reveal = true; renderArrows(); });
-    on('ot-change', () => { ot.gen++; ot.busy = false; state.exploring = false; ot.started = false; ot.pos = null; ot.replies = null; otPreview(); renderMoveList(); update(false); renderOtBox(); });
+    on('ot-next', otRestart); on('ot-more', otKeepPlaying); on('ot-restart', otRestart); on('ot-back', otTakeBack);
+    on('ot-hint', otHint);
   }
+  otLinks(box);
+}
+// the token links and form in the trainer's box
+function otLinks(box) {
   const link = (id, f) => { const a = $(id); if (a) a.onclick = e => { e.preventDefault(); f(); }; };
   link('ot-tadd', () => { ot.tokenEdit = true; renderOtBox(); });
   link('ot-tchange', () => { ot.tokenEdit = true; renderOtBox(); });
@@ -3242,20 +3415,29 @@ function renderOtBox() {
     } finally { btn.disabled = false; }
   };
 }
+function otHint() {
+  if (!ot.started || !ot.pos || !ot.pos.mine || ot.pos.end || ot.busy) return;
+  otReveal(ot.mode === 'test' ? `Here it's <b>${esc(ot.pos.expected.san)}</b> (${OT_SOURCE[ot.pos.expected.source]}).` : '');
+}
 function renderOtList() {
   const el = $('ot-list'); if (!el) return;
-  const sel = ot.opening && ot.opening.uci.join(' ');
-  const item = (o, i) => `<button data-i="${i}"${o.uci.join(' ') === sel ? ' class="on"' : ''}><span>${esc(o.name)}</span><span class="opnote">${esc(o.san.map((s, k) => (k % 2 ? '' : `${k / 2 + 1}. `) + s).join(' '))}${!o.tree && !ot.token ? ' · needs a Lichess token' : ''}</span></button>`;
+  const sel = ot.opening && `${ot.opening.side}|${ot.opening.uci.join(' ')}`;
+  const item = (o, i) => `<button data-i="${i}"${`${o.side}|${o.uci.join(' ')}` === sel ? ' class="on"' : ''}><span class="otname">${esc(o.name)} <span class="otside ${o.side}">${o.side === 'white' ? 'White' : 'Black'}</span></span><span class="opnote">${esc(o.san.map((s, k) => (k % 2 ? '' : `${k / 2 + 1}. `) + s).join(' '))}${!o.tree && !ot.token ? ' · needs a Lichess token' : ''}</span></button>`;
   el.innerHTML = ot.list.length ? ot.list.map(item).join('') + (ot.gambits.length ? `<h5 class="otgrp">Gambits</h5>` + ot.gambits.map((o, i) => item(o, ot.list.length + i)).join('') : '')
     : `<div class="opnote">${ot.query ? 'No opening by that name.' : 'Loading…'}</div>`;
   el.querySelectorAll('button').forEach(b => b.onclick = () => {
     ot.opening = otOpenings()[+b.dataset.i]; ot.side = ot.opening.side; state.flipped = ot.side === 'black';
+    const keep = el.scrollTop;
     state.game = otGame(); $('pieces').innerHTML = ''; otPreview(); renderMoveList(); update(false); renderOtBox();
+    const l = $('ot-list'); if (l) l.scrollTop = keep;
   });
+  // the opening chosen in view in the list's own box (not the page scrolled)
+  const on = el.querySelector('button.on');
+  if (on && (on.offsetTop < el.scrollTop || on.offsetTop + on.offsetHeight > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, on.offsetTop - el.clientHeight / 3);
 }
 document.addEventListener('keydown', e => {
   if (!otLive() || !ot.started || e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'h' && ot.pos && ot.pos.mine) { ot.reveal = true; renderArrows(); }
+  if (e.key === 'h') otHint();
 });
 
 // ---------- puzzles: the review board plays a puzzle the server picks -- a Lichess one, or one from your own games ----------
@@ -6973,12 +7155,14 @@ $('b-first').onclick = () => go(0);
 $('b-prev').onclick = () => go(state.ply - 1);
 $('b-next').onclick = () => go(state.ply + 1);
 $('b-last').onclick = () => go(line().length);
+$('b-otstop').onclick = () => otStop();
 $('b-flip').onclick = () => { state.flipped = !state.flipped; $('pieces').innerHTML = ''; update(false); renderMarks(); };
 $('b-play').onclick = togglePlay;
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && location.hash === '#/settings') { goBack(); return; }
   if (e.key === 'Escape' && pz.over === 'dpause') { drillResume(); return; }
   if (e.key === 'Escape' && pz.over) { showPzOver(null); return; }
+  if (e.key === 'Escape' && otLive() && ot.started && !(e.target.closest && e.target.closest('input, textarea, select'))) { otStop(); return; }
   if (!state.game|| state.exploring || e.target.type === 'range') return;   // the volume slider has the arrows
   if (e.key === 'ArrowLeft') { go(state.ply - 1); e.preventDefault(); }
   else if (e.key === 'ArrowRight') { go(state.ply + 1); e.preventDefault(); }
