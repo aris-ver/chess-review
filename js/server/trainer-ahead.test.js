@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { boardFromFen, fen, legalMoves, parseUci, push, uci as uciOf } from '../core/chess.js';
 import { fenKey } from '../core/fen.js';
 import { START_KEY } from '../core/opening-tree.js';
+import { NoToken } from './lichess-explorer.js';
 import { Trainer } from './opening-trainer.js';
 import { AHEAD_MAX, AHEAD_REPLIES, Ahead, NoLookahead, Stale, noLichess } from './trainer-ahead.js';
 
@@ -113,4 +114,12 @@ test('the work ahead never asks Lichess', async () => {
   assert.deepEqual(ahead.done, [], 'no built-in data: nothing worked out');
   await assert.rejects(noLichess(live).moves('x'), NoLookahead);
   assert.equal(await noLichess(live).hasToken(), true);
+});
+
+test('with no token the work ahead says NoToken, as the explorer does, so past the data the engine replies', async () => {
+  const asked = [];
+  const none = { async moves(f) { asked.push(f); throw new Error('asked'); }, hasToken: () => false };
+  await assert.rejects(noLichess(none).moves('x'), NoToken);
+  await assert.rejects(noLichess({}).moves('x'), NoToken);
+  assert.deepEqual(asked, []);
 });

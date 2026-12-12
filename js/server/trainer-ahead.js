@@ -1,3 +1,5 @@
+import { NoToken } from './lichess-explorer.js';
+
 // The opening trainer's work ahead: while you think over your move, the positions the drill most likely reaches next
 // are worked out (their searches cached), so the answer to your move, and your next turn after their reply, come
 // back at once. The page asks for it at each of your turns (POST /api/trainer/prefetch); routes-trainer.js runs
@@ -23,11 +25,18 @@ export class Stale extends Error {}
 export class NoLookahead extends Error {}
 
 /** The explorer as the work ahead sees it: whether a token is saved (that changes what the drill does past the
- * built-in data), but no requests. */
-export const noLichess = lichess => ({
-  async moves() { throw new NoLookahead('the work ahead never asks Lichess'); },
-  hasToken: () => (typeof lichess.hasToken === 'function' ? lichess.hasToken() : false),
-});
+ * built-in data), but no requests. With no token it says so (NoToken), as the real one does, so past the built-in
+ * data the trainer goes on with the engine's replies and that work ahead is still done. */
+export const noLichess = lichess => {
+  const hasToken = () => (typeof lichess.hasToken === 'function' ? lichess.hasToken() : false);
+  return {
+    async moves() {
+      if (!(await hasToken())) throw new NoToken('no Lichess API token set');
+      throw new NoLookahead('the work ahead never asks Lichess');
+    },
+    hasToken,
+  };
+};
 
 export class Ahead {
   /** concurrent: the engine pool has more than one engine, so the work ahead needn't wait for the drill's own. */
