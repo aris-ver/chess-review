@@ -443,7 +443,7 @@ export class Trainer {
     if (lineMove && !kept.some(k => k[0] === lineMove)) kept.push([lineMove, san(board, parseUci(board, lineMove)), 0, 0]);
     // the position's own search first (every reply's loss needs it), then the replies' searches side by side: a
     // pool of several engines (the desktop's) runs them at once, a single one (a phone's) in turn as before
-    await this.engine.evaluate(board);
+    if (this.parallel) await this.engine.evaluate(board);
     const picked = this.parallel ? await Promise.all(kept.map(k => this.reply(board, ...k)))
       : await kept.reduce(async (acc, k) => [...await acc, await this.reply(board, ...k)], Promise.resolve([]));
     for (const p of picked) if (p.uci === lineMove) p.line = true;
