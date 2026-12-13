@@ -1163,7 +1163,7 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
 .tcredit { color: var(--muted); font-size: 12px; line-height: 1.6; } .tcredit b { color: var(--text); font-weight: 600; }
 .tcredit a { color: var(--muted); text-decoration: underline; }
 .tpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.ttabs { display: flex; gap: 6px; } .ttabs button { flex: 1; }
+.ttabs { display: flex; flex-wrap: wrap; gap: 6px; } .ttabs button { flex: 1; }
 .tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; max-height: 58vh; overflow: auto; padding: 2px; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; background: var(--panel2); border: 2px solid transparent; border-radius: 8px; }
 @media (hover: hover) { .tile:hover { background: #38424f; } } .tile.on { border-color: var(--accent); }
@@ -2952,7 +2952,7 @@ function renderOpBox() {
 // (js/server/opening-trainer.js). The server says what happens in each position; the page picks the opponent's reply,
 // weighted by how often it's played, and counts your tries. ----------
 // Lichess bands (lower bound), with a rough chess.com equivalent: Lichess runs some 200-300 points higher at club level.
-const OT_BANDS = [[0, 'Under 1000', 'under ~700', 0], [1000, '1000–1199', '~700–900', 700], [1200, '1200–1399', '~900–1100', 900],
+const OT_BANDS = [[0, 'under 1000', 'under ~700', 0], [1000, '1000–1199', '~700–900', 700], [1200, '1200–1399', '~900–1100', 900],
                   [1400, '1400–1599', '~1100–1300', 1100], [1600, '1600–1799', '~1300–1550', 1300], [1800, '1800–1999', '~1550–1750', 1550],
                   [2000, '2000–2199', '~1750–2000', 1750], [2200, '2200–2499', '~2000–2350', 2000], [2500, '2500+', '~2350+', 2350]];
 const OT_SOURCE = { book: 'the line', popular: 'what strong players play', engine: "the engine's move", punish: 'punishes their mistake' };
