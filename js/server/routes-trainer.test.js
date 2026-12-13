@@ -17,7 +17,7 @@ import { bookTree } from '../desktop/book.js';
 import { nodeSqlite } from './db-node.js';
 import { Store } from './db.js';
 import { LichessExplorer, NoToken, ExplorerError, shape } from './lichess-explorer.js';
-import { GAMBITS, STRONG, Trainer, costText, openings, resetNamed } from './opening-trainer.js';
+import { GAMBITS, STRONG, TREE_OPENINGS, TREE_VARIANTS, Trainer, costText, openings, replay, resetNamed } from './opening-trainer.js';
 import { OpeningTrees, TreeMissing } from './opening-trees.js';
 import { memoryFiles } from './profiles-files.js';
 import { Profiles } from './profiles.js';
@@ -427,8 +427,10 @@ test('the list says which openings have built-in data, and offers the gambits th
     const italian = r.body.openings.find(o => o.name === 'Italian Game');
     assert.equal(italian.tree, true);
     assert.equal(r.body.openings.find(o => o.name === 'Ruy Lopez').tree, false);
-    assert.deepEqual(r.body.gambits.map(o => [o.name, o.side, o.tree]), [['Danish Gambit', 'white', true]], 'only the gambits in the index');
-    assert.deepEqual(r.body.gambits[0].san, ['e4', 'e5', 'd4', 'exd4', 'c3']);
+    // the Danish's two lines, served by its tree, stand in for it; a gambit the build dropped (Evans) isn't offered
+    assert.deepEqual(r.body.gambits.map(o => [o.name, o.side, o.tree]), [['Danish Gambit: two pawns', 'white', true], ['Danish Gambit: three pawns', 'white', true]], 'only the gambits in the index');
+    assert.deepEqual(r.body.gambits[1].san, ['e4', 'e5', 'd4', 'exd4', 'c3', 'dxc3', 'Bc4', 'cxb2', 'Bxb2']);
+    assert.deepEqual(Object.keys(r.body.gambits[0]).sort(), ['name', 'san', 'side', 'tree', 'uci']);
     r = await ask('GET', '/api/trainer/openings?q=italian');
     assert.deepEqual(r.body.openings.map(o => [o.name, o.tree]), [['Italian Game', true], ['Italian Game: Two Knights Defense, Fried Liver Attack', false]]);
     assert.deepEqual(r.body.gambits, []);
@@ -437,6 +439,76 @@ test('the list says which openings have built-in data, and offers the gambits th
     const r = await ask('GET', '/api/trainer/openings');
     assert.deepEqual([r.body.openings.every(o => o.tree === false), r.body.gambits], [true, []], 'a build without data');
   }, lichess);
+});
+
+// --- the Danish's two lines (TREE_VARIANTS), served by the Danish Gambit's tree ---
+
+const DANISH = GAMBITS.find(g => g.name === 'Danish Gambit').uci;
+const [TWO, THREE] = TREE_VARIANTS.map(v => v.uci);
+const BC4 = THREE.slice(0, 7);
+
+/** The Danish for white at band 1000 (black to move) and strong (white to move), as the build makes it. */
+function danishTrees() {
+  const meta = (file, side) => ({ id: 'w-danish-gambit', file, side_to_move: side, max_ply: 15 });
+  const band = treeFile(meta('1000', 'black'), [
+    [DANISH, [['d4c3', 70], ['d7d5', 30]]],
+    [BC4, [['c3b2', 60], ['d7d6', 20], ['g8f6', 20]]],
+    [THREE, [['g8f6', 50], ['f8b4', 50]]],
+    [TWO, [['b8c6', 70], ['d7d6', 30]]],
+  ]);
+  const strong = treeFile(meta('strong', 'white'), [[[...DANISH, 'd7d5'], [['e4d5', 80], ['d1d4', 20]]], [[...BC4, 'd7d6'], [['b1c3', 60], ['b2c3', 40]]]]);
+  const file = { file: 'x', positions: 1, bytes: 1, sha256: '' };
+  const index = { openings: [{ id: 'w-danish-gambit', name: 'Danish Gambit', side: 'white', uci: DANISH, max_ply: 15,
+    files: { 1000: { ...file, file: 'd.1000.bin' }, strong: { ...file, file: 'd.strong.bin' } } }] };
+  const files = { 'd.1000.bin': band, 'd.strong.bin': strong };
+  return new OpeningTrees({ index: async () => index, read: async rel => files[rel] ?? null });
+}
+
+test('the Danish lines: each replays, extends a built opening of the same side, and takes no mask bit', () => {
+  for (const v of TREE_VARIANTS) {
+    replay(v.uci);
+    const base = TREE_OPENINGS.find(o => o.uci.join(' ') === v.base.join(' '));
+    assert.ok(base && base.side === v.side, v.name);
+    assert.ok(v.uci.length > base.uci.length && base.uci.every((u, i) => v.uci[i] === u), `${v.name} extends ${base.name}`);
+    assert.ok(!TREE_OPENINGS.some(o => o.name === v.name || o.uci.join(' ') === v.uci.join(' ')), `${v.name} is not built`);
+  }
+  // the mask bits follow this order: a change would misread every built file
+  assert.deepEqual(TREE_OPENINGS.map(o => o.name), ['Italian Game', 'Scotch Game', 'Ruy Lopez', 'Scandinavian Defense: 3.Nc3',
+    'Sicilian Defense: 2.Nf3', 'French Defense: Advance Variation', 'Caro-Kann Defense: Advance Variation', 'London System',
+    "Queen's Gambit", 'Italian Game: Two Knights Defense', 'Scandinavian Defense', 'Sicilian Defense', 'French Defense',
+    'Caro-Kann Defense', "Queen's Pawn Game: 1...d5", 'Danish Gambit', 'Evans Gambit', 'Scotch Gambit',
+    'Two Knights: Knight Attack (Fried Liver)', 'Smith-Morra Gambit', "King's Gambit", 'Blackmar-Diemer Gambit',
+    'Stafford Gambit', 'Englund Gambit', 'Albin Countergambit', 'Budapest Gambit', 'Traxler Counterattack']);
+});
+
+test("the Danish lines drill on the Danish's data with no token, Learn and Test", async () => {
+  const lichess = { calls: [], async moves(f, r) { this.calls.push(r.join(',')); throw new NoToken('no Lichess API token set'); } };
+  const at = (ask, line, history, over = {}) => ask('POST', '/api/trainer/position', { line, side: 'white', band: 1000, history, ...over });
+  await withRouter(async ask => {
+    // Learn, three pawns: 4...cxb2 is forced, then 5.Bxb2 is the book move
+    let r = await at(ask, THREE, BC4);
+    assert.deepEqual([r.status, r.body.forced, r.body.on_line], [200, 'c3b2', true]);
+    assert.deepEqual(r.body.replies.map(x => x.san), ['cxb2', 'd6', 'Nf6']);
+    r = await at(ask, THREE, THREE.slice(0, 8));
+    assert.deepEqual([r.body.mine, r.body.expected.uci, r.body.expected.source], [true, 'c1b2', 'book']);
+    // past the line: the replies after 5.Bxb2 from the same file
+    r = await at(ask, THREE, THREE, { stay_in_book: false });
+    assert.deepEqual(r.body.replies.map(x => x.san), ['Nf6', 'Bb4+']);
+    // Test: they may leave the line, and the strong players' move answers 4...d6
+    r = await at(ask, THREE, BC4, { stay_in_book: false });
+    assert.equal(r.body.forced, null);
+    assert.ok(r.body.replies.some(x => x.san === 'd6'));
+    r = await at(ask, THREE, [...BC4, 'd7d6'], { stay_in_book: false });
+    assert.deepEqual([r.body.expected.san, r.body.expected.source], ['Nxc3', 'popular']);
+    r = await at(ask, THREE, [...DANISH, 'd7d5'], { stay_in_book: false });
+    assert.deepEqual([r.body.expected.uci, r.body.expected.source], ['e4d5', 'popular']);
+    // two pawns: 4.Nxc3 on the line, the replies after it
+    r = await at(ask, TWO, DANISH.concat('d4c3'));
+    assert.deepEqual([r.body.expected.uci, r.body.expected.source], ['b1c3', 'book']);
+    r = await at(ask, TWO, TWO, { stay_in_book: false });
+    assert.deepEqual(r.body.replies.map(x => x.san), ['Nc6', 'd6']);
+    assert.deepEqual(lichess.calls, [], 'Lichess never asked');
+  }, lichess, { openingTrees: danishTrees() });
 });
 
 // --- Test mode's judge, Keep playing, the work ahead ---

@@ -8,7 +8,7 @@ import { boardFromFen, fen, parseUci, push } from '../core/chess.js';
 import { fenKey } from '../core/fen.js';
 import { START_KEY } from '../core/opening-tree.js';
 import { encodeMove, encodeTree, hash64 } from '../core/tree-file.js';
-import { STRONG } from './opening-trainer.js';
+import { GAMBITS, STRONG, TREE_VARIANTS } from './opening-trainer.js';
 import { MAX_FILES, OpeningTrees, TreeMissing } from './opening-trees.js';
 
 const fenAfter = ucis => {
@@ -114,4 +114,24 @@ test('a file is read once; at most MAX_FILES stay in memory, the least recently 
   const dedupe = trees();
   await Promise.all([dedupe.load('x.1000.bin'), dedupe.load('x.1000.bin')]);
   assert.equal(dedupe.reads.length, 1);
+});
+
+test("a variant (TREE_VARIANTS) is read from its base opening's files; another line extending the base is not", async () => {
+  const DANISH = GAMBITS.find(g => g.name === 'Danish Gambit');
+  const BC4 = [...DANISH.uci, 'd4c3', 'f1c4'];
+  const danish = file({ id: 'w-danish', file: '1000', side_to_move: 'black', max_ply: 15 }, [[BC4, [['c3b2', 50, 10, 40, 1050], ['d7d6', 10, 2, 8, 1040]]]]);
+  const reads = [];
+  const t = new OpeningTrees({
+    index: async () => ({ openings: [{ id: 'w-danish', name: 'Danish Gambit', side: 'white', uci: DANISH.uci, max_ply: 15, files: { 1000: { file: 'd.1000.bin' } } }] }),
+    read: async rel => { reads.push(rel); return rel === 'd.1000.bin' ? danish : null; },
+  });
+  for (const v of TREE_VARIANTS) {
+    assert.equal(await t.has(v.uci, v.side), true, v.name);
+    assert.equal(await t.has(v.uci, 'black'), false, `${v.name} for the other side`);
+  }
+  const m = await (await t.for(TREE_VARIANTS[1].uci, 'white')).moves(fenAfter(BC4), [1000]);
+  assert.deepEqual(m.moves.map(x => [x.san, x.games]), [['cxb2', 100], ['d6', 20]]);
+  assert.deepEqual(reads, ['d.1000.bin']);
+  assert.equal(await t.has([...DANISH.uci, 'd4c3', 'f1c4'], 'white'), false, 'not a variant: exact lines only');
+  assert.equal(await t.has(DANISH.uci, 'white'), true, 'the base itself still');
 });

@@ -105,6 +105,25 @@ export const DROPPED_GAMBITS = [
  *  POPULAR and GAMBITS; the files that were built tell it which of these have a tree (matched by line and side). */
 export const TREE_OPENINGS = [...POPULAR, ...GAMBITS, ...DROPPED_GAMBITS];
 
+/** Named lines inside an opening with a tree, offered as openings of their own: [name, UCI line, side, the opening
+ *  whose tree serves them]. The tree files are keyed by position, so a line that extends a built opening is read
+ *  from that opening's files with no build of its own (and no mask bit: not part of TREE_OPENINGS). The data runs
+ *  to the base's max_ply, then the engine plays on as past any opening's data. */
+export const TREE_VARIANTS = [
+  ['Danish Gambit: two pawns', 'e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 b1c3', 'white', 'Danish Gambit'],
+  ['Danish Gambit: three pawns', 'e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 f1c4 c3b2 c1b2', 'white', 'Danish Gambit'],
+].map(([name, line, side, base]) => ({ name, uci: line.split(' '), side, base: TREE_OPENINGS.find(o => o.name === base).uci }));
+
+/** The gambits group the page offers: the variants, then the gambits, the plain Danish left to a search (its two
+ *  lines stand in for it). */
+export const OFFERED_GAMBITS = [...TREE_VARIANTS, ...GAMBITS.filter(g => g.name !== 'Danish Gambit')];
+
+/** The line whose tree serves (uci, side): a variant's base line when it is exactly a variant, else uci itself. */
+export function treeLine(uci, side) {
+  const line = uci.join(' ');
+  return TREE_VARIANTS.find(v => v.side === side && v.uci.join(' ') === line)?.base ?? uci;
+}
+
 export function labelFor(loss) {
   return loss >= BLUNDER ? 'blunder' : loss >= MISTAKE ? 'mistake' : loss >= INACCURACY ? 'inaccuracy' : 'good';
 }

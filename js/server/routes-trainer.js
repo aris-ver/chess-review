@@ -21,7 +21,7 @@ import { fenKey } from '../core/fen.js';
 import { NoEvalError, robustMultipv } from './explore.js';
 import { BadRequest, badInput, json, jsonBody } from './http.js';
 import { ExplorerError, LichessExplorer, NoToken } from './lichess-explorer.js';
-import { GAMBITS, MAX_PLIES, Trainer, openings, replay } from './opening-trainer.js';
+import { MAX_PLIES, OFFERED_GAMBITS, Trainer, openings, replay } from './opening-trainer.js';
 import { OpeningTrees } from './opening-trees.js';
 import { TreeMissing, ensureTree } from './openings.js';
 import { Ahead, noLichess } from './trainer-ahead.js';
@@ -119,7 +119,7 @@ export async function handle(router, method, url, body) {
     // the gambits the built-in data has (the build drops some): their own group under the popular list
     const gambits = [];
     if (!q && trees) {
-      for (const g of GAMBITS) if (await trees.has(g.uci, g.side)) gambits.push({ ...g, san: replay(g.uci).sans });
+      for (const { name, uci, side } of OFFERED_GAMBITS) if (await trees.has(uci, side)) gambits.push({ name, uci, side, san: replay(uci).sans });
     }
     return json({ openings: await tagged(openings(q)), gambits: await tagged(gambits) });
   }
