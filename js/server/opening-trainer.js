@@ -53,6 +53,8 @@ export const ALSO_OK = 2;                  // a move within this much win % of t
 export const PUNISH = MISTAKE;             // an opponent's move giving away this much is one to punish
 export const MAX_PLIES = 60;                // a drill (and Keep playing) stops here
 export const PUNISH_PLIES = 3;             // how much of the engine's line a wrong move's punishment plays
+export const DECLINE_SHARE = 0.05;         // a reply off the line this common is a decline Learn teaches...
+export const DECLINE_MAX = 3;              // ...the most common few at each of the opponent's moves on the line
 const ENGINE_NOTE = 'No games at this level from here: the engine replies.';
 
 /** Openings to start with: [name, UCI line, the side learning it]. Chosen from what players around chess.com 900
@@ -105,17 +107,19 @@ export const DROPPED_GAMBITS = [
  *  POPULAR and GAMBITS; the files that were built tell it which of these have a tree (matched by line and side). */
 export const TREE_OPENINGS = [...POPULAR, ...GAMBITS, ...DROPPED_GAMBITS];
 
-/** Named lines inside an opening with a tree, offered as openings of their own: [name, UCI line, side, the opening
- *  whose tree serves them]. The tree files are keyed by position, so a line that extends a built opening is read
- *  from that opening's files with no build of its own (and no mask bit: not part of TREE_OPENINGS). The data runs
- *  to the base's max_ply, then the engine plays on as past any opening's data. */
+/** Lines that extend an opening with a tree, offered in its place: [name, UCI line, side, the built opening whose
+ *  tree serves them]. The tree files are keyed by position, so such a line is read from the built opening's files
+ *  with no build of its own (and no mask bit: not part of TREE_OPENINGS). The data runs to the base's max_ply, then
+ *  the engine plays on as past any opening's data. A variant may share its base's name (the Danish's does): openings
+ *  are told apart by line and side everywhere, never by name; a search still finds the book's plain line.
+ *  The Danish: 4.Bc4 and 5.Bxb2 when Black takes the third pawn (the user's choice, 2026-12-13); Black declining is
+ *  what Learn's "Declines it" and Test drill. */
 export const TREE_VARIANTS = [
-  ['Danish Gambit: two pawns', 'e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 b1c3', 'white', 'Danish Gambit'],
-  ['Danish Gambit: three pawns', 'e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 f1c4 c3b2 c1b2', 'white', 'Danish Gambit'],
+  ['Danish Gambit', 'e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 f1c4 c3b2 c1b2', 'white', 'Danish Gambit'],
 ].map(([name, line, side, base]) => ({ name, uci: line.split(' '), side, base: TREE_OPENINGS.find(o => o.name === base).uci }));
 
-/** The gambits group the page offers: the variants, then the gambits, the plain Danish left to a search (its two
- *  lines stand in for it). */
+/** The gambits group the page offers: the variants, then the gambits, the plain Danish left to a search (its line
+ *  to 5.Bxb2 stands in for it). */
 export const OFFERED_GAMBITS = [...TREE_VARIANTS, ...GAMBITS.filter(g => g.name !== 'Danish Gambit')];
 
 /** The line whose tree serves (uci, side): a variant's base line when it is exactly a variant, else uci itself. */
@@ -459,6 +463,34 @@ export class Trainer {
     if (pv.length % 2 === 0) pv.pop();
     out.punish = pv.map(({ uci, san }) => ({ uci, san }));
     out.cost = costText(board, after, res, pv, loss);
+    return out;
+  }
+
+  /** Learn's "Declines it": the replies players in the band make instead of the line's move, at each of the
+   * opponent's moves on the line (not the first move of the game: that's another opening), most common first, at most
+   * DECLINE_MAX each, DECLINE_SHARE of the games or more, where the position has MIN_GAMES. From the built-in data
+   * (or Lichess with a token); a position with neither is skipped. [{ply, uci, san, share, games}] in line order. */
+  async declines({ line, side, band }) {
+    if (!BANDS.includes(band)) throw new BadRequest(`band: one of ${BANDS.join(', ')}`);
+    if (side !== 'white' && side !== 'black') throw new BadRequest('side: white or black');
+    const { board } = replay([]), out = [];
+    replay(line);
+    for (let ply = 0; ply < line.length; ply++) {
+      if (ply && board.turn !== side) {
+        let stats = null;
+        try {
+          stats = await this.source(line, side, fen(board), [band]);
+        } catch (e) {
+          if (!(e instanceof NoToken)) throw e;
+        }
+        if (stats && stats.total >= MIN_GAMES) {
+          const off = stats.moves.map(m => ({ ...m, uci: uciOf(parseUci(board, m.uci)) }))
+            .filter(m => m.uci !== line[ply] && m.share >= DECLINE_SHARE).slice(0, DECLINE_MAX);
+          for (const m of off) out.push({ ply, uci: m.uci, san: m.san, share: pyRound(m.share, 3), games: m.games });
+        }
+      }
+      push(board, parseUci(board, line[ply]));
+    }
     return out;
   }
 

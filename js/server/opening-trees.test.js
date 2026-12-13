@@ -129,7 +129,7 @@ test("a variant (TREE_VARIANTS) is read from its base opening's files; another l
     assert.equal(await t.has(v.uci, v.side), true, v.name);
     assert.equal(await t.has(v.uci, 'black'), false, `${v.name} for the other side`);
   }
-  const m = await (await t.for(TREE_VARIANTS[1].uci, 'white')).moves(fenAfter(BC4), [1000]);
+  const m = await (await t.for(TREE_VARIANTS[0].uci, 'white')).moves(fenAfter(BC4), [1000]);
   assert.deepEqual(m.moves.map(x => [x.san, x.games]), [['cxb2', 100], ['d6', 20]]);
   assert.deepEqual(reads, ['d.1000.bin']);
   assert.equal(await t.has([...DANISH.uci, 'd4c3', 'f1c4'], 'white'), false, 'not a variant: exact lines only');
