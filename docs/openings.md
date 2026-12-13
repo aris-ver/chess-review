@@ -265,7 +265,7 @@ the endgame drills).
   answer there when it isn't the line's move, however rarely the band plays it (`engine: true`, said as "the
   engine's best answer": the Danish's 4.Bc4 d5).
   Which one: one not covered yet for this opening, side and level (`localStorage.otDeclines`), weighted by the
-  square root of its share so rarer and later ones come up too; any once all are covered. The bubble says "They
+  square root of its share (at least 5%, so the engine's rare answer comes up too) so rarer and later ones come up too; any once all are covered. The bubble says "They
   declined: 4...Nf6 (12% at your level). Here you play Nxc3." with the move's arrow (the trainer's move as past the
   line: the strong players', unless the engine vetoes it; a decline that's a mistake is punished), and the line goes
   on about 4 moves past it (`extra`), the same mistake flow. The panel counts "Declines covered: 3 of 7". The Danish

@@ -16,6 +16,7 @@ import { encodeMove, encodeTree, hash64 } from '../core/tree-file.js';
 import { bookTree } from '../desktop/book.js';
 import { nodeSqlite } from './db-node.js';
 import { Store } from './db.js';
+import { NoEvalError } from './explore.js';
 import { LichessExplorer, NoToken, ExplorerError, shape } from './lichess-explorer.js';
 import { GAMBITS, STRONG, TREE_OPENINGS, TREE_VARIANTS, Trainer, costText, openings, replay, resetNamed } from './opening-trainer.js';
 import { OpeningTrees, TreeMissing } from './opening-trees.js';
@@ -557,6 +558,9 @@ test("past the line, a book move (strong players' choice) is taught and judged r
   // a book move that's a blunder by the engine's count is still judged
   const worse = new Trainer(lichess, fakeEngine({ [keyAfter([...D3, 'f1c4'])]: 900 }, { [k]: 'b1c3' }));
   assert.equal((await worse.judge({ line: DANISH, side: 'white', history: D3, move: 'f1c4' })).ok, false);
+  // on a line that plays 4.Bc4, the book 4.Nxc3 the engine dislikes is no mistake either: fine, but not the line's
+  const onLine = await new Trainer(lichess, fakeEngine({ [keyAfter([...D3, 'b1c3'])]: 150 })).judge({ line: THREE, side: 'white', history: D3, move: 'b1c3' });
+  assert.deepEqual([onLine.ok, onLine.line_move_ok, onLine.label, onLine.book, onLine.punish], [false, true, 'good', true, null]);
 });
 
 test("Learn's declines: the band's replies off the line at each of their moves on it, from the data with no token", async () => {
@@ -576,6 +580,10 @@ test("Learn's declines: the band's replies off the line at each of their moves o
   assert.deepEqual((await t.declines({ line: THREE, side: 'white', band: 1200 })).map(x => [x.ply, x.san, x.engine]), [[7, 'd5', true]],
     'no file for the band, no token: only the engine\'s answer');
   await assert.rejects(t.declines({ line: THREE, side: 'white', band: 1234 }), /band/);
+  // the engine crashing on a position loses that one answer, not the band's declines
+  const crashy = fakeEngine();
+  crashy.evaluate = async () => { throw new NoEvalError('crash'); };
+  assert.deepEqual((await new Trainer(lichess, crashy, danishTrees()).declines({ line: THREE, side: 'white', band: 1000 })).map(x => x.san), ['d5', 'd6', 'Nf6']);
   // no data and no token: not an error, the engine's answers only
   assert.ok((await new Trainer(lichess, fakeEngine()).declines({ line: ITALIAN, side: 'white', band: 1000 })).every(x => x.engine && x.share === 0));
   await withRouter(async ask => {

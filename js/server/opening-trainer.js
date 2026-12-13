@@ -38,7 +38,7 @@ import { fenKey } from '../core/fen.js';
 import { START_KEY, bookMoves, nameOf } from '../core/opening-tree.js';
 import { povWinPct } from '../core/pov.js';
 import { pyRound } from '../core/py.js';
-import { afterFromLine } from './explore.js';
+import { NoEvalError, afterFromLine } from './explore.js';
 import { BadRequest } from './http.js';
 import { BANDS, ExplorerError, NoToken, bandLabel } from './lichess-explorer.js';
 import { TreeMissing } from './opening-trees.js';
@@ -447,10 +447,10 @@ export class Trainer {
     const loss = await this.loss(board, u), label = labelFor(loss);
     const out = { uci: u, san: san(board, m), loss: pyRound(loss, 1), label, ok: !onLine && loss <= ALSO_OK,
                   line_move_ok: onLine && u !== line[ply] && loss < INACCURACY, punish: null, cost: null };
-    // off the line, a book move (strong players choose it BOOK_SHARE of the time or more) is right however the
-    // engine rates it, short of a blunder: what you'll play over the board isn't a mistake to drill out of you
-    if (!onLine && !out.ok && loss < BOOK_MAX && await this.bookShare(line, board, u) >= BOOK_SHARE) {
-      return { ...out, label: 'good', ok: true, book: true };
+    // a book move (strong players choose it BOOK_SHARE of the time or more) is never a mistake however the engine
+    // rates it, short of a blunder: off the line it's right; on it, a fine move that isn't the line's (try again)
+    if (!out.ok && !out.line_move_ok && loss < BOOK_MAX && await this.bookShare(line, board, u) >= BOOK_SHARE) {
+      return onLine ? { ...out, label: 'good', line_move_ok: true, book: true } : { ...out, label: 'good', ok: true, book: true };
     }
     if (label === 'good') return out;
     const after = copy(board);
@@ -498,7 +498,7 @@ export class Trainer {
   async declines({ line, side, band }) {
     if (!BANDS.includes(band)) throw new BadRequest(`band: one of ${BANDS.join(', ')}`);
     if (side !== 'white' && side !== 'black') throw new BadRequest('side: white or black');
-    const { board } = replay([]), out = [];
+    const { board } = replay([]), out = [], asks = [];
     replay(line);
     for (let ply = 0; ply < line.length; ply++) {
       if (ply >= 2 && board.turn !== side) {
@@ -514,16 +514,20 @@ export class Trainer {
           for (const m of off) out.push({ ply, uci: m.uci, san: m.san, share: pyRound(m.share, 3), games: m.games });
         }
         // the engine's best answer when it isn't the line's move, however rarely it's played at this level (4.Bc4
-        // d5 against the Danish): the decline that tests the line hardest is worth knowing
-        const best = await this.best(board);
-        if (best && best !== line[ply] && !out.some(x => x.ply === ply && x.uci === best)) {
+        // d5 against the Danish): the decline that tests the line hardest is worth knowing. Searched together below;
+        // a position the engine crashes on has none
+        const at = copy(board);
+        asks.push(this.best(at).catch(e => { if (e instanceof NoEvalError) return null; throw e; }).then(best => {
+          if (!best || best === line[ply] || out.some(x => x.ply === ply && x.uci === best)) return null;
           const m = seen.find(x => x.uci === best);
-          out.push({ ply, uci: best, san: san(board, parseUci(board, best)), share: m ? pyRound(m.share, 3) : 0, games: m ? m.games : 0, engine: true });
-        }
+          return { ply, uci: best, san: san(at, parseUci(at, best)), share: m ? pyRound(m.share, 3) : 0, games: m ? m.games : 0, engine: true };
+        }));
       }
       push(board, parseUci(board, line[ply]));
     }
-    return out;
+    for (const x of await Promise.all(asks)) if (x) out.push(x);
+    // line order, the band's declines before the engine's at the same move
+    return out.sort((a, b) => a.ply - b.ply || !!a.engine - !!b.engine);
   }
 
   /** The band's replies worth drilling, with the line's move (`lineMove`, on the line) always among them. */
