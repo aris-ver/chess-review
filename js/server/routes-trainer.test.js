@@ -539,20 +539,48 @@ test("a line's own moves are right on the line, in Learn and Test, however the e
   assert.deepEqual(r.replies.map(x => [x.san, x.share, !!x.line]), [['cxb2', 0.6, true], ['d6', 0.2, false], ['Nf6', 0.2, false]]);
 });
 
+test("past the line, a book move (strong players' choice) is taught and judged right however the engine rates it, short of a blunder", async () => {
+  // the plain Danish (to 3.c3), past its line after 3...dxc3: strong players play Bc4 70%, the engine prefers Nxc3
+  const D3 = [...DANISH, 'd4c3'], k = keyAfter(D3), strong = STRONG.join(',');
+  const lichess = fakeLichess({ [`${k}|${strong}`]: [['Bc4', 'f1c4', 700], ['Nxc3', 'b1c3', 270], ['Nf3', 'g1f3', 30]] });
+  // Black (to move) +1.5 after Bc4 and after Nf3: a mistake by the engine's count, under a blunder
+  const eng = fakeEngine({ [keyAfter([...D3, 'f1c4'])]: 150, [keyAfter([...D3, 'g1f3'])]: 150 }, { [k]: 'b1c3' });
+  const t = new Trainer(lichess, eng);
+  const p = await t.position({ line: DANISH, side: 'white', band: 1000, history: D3, stayInBook: false });
+  assert.deepEqual([p.expected.san, p.expected.source], ['Bc4', 'popular']);
+  const j = await t.judge({ line: DANISH, side: 'white', history: D3, move: 'f1c4' });
+  assert.deepEqual([j.ok, j.label, j.book, j.punish], [true, 'good', true, null]);
+  // as bad by the engine but rare among strong players (3%): judged
+  const rare = await t.judge({ line: DANISH, side: 'white', history: D3, move: 'g1f3' });
+  assert.deepEqual([rare.ok, rare.book], [false, undefined]);
+  assert.ok(rare.punish.length);
+  // a book move that's a blunder by the engine's count is still judged
+  const worse = new Trainer(lichess, fakeEngine({ [keyAfter([...D3, 'f1c4'])]: 900 }, { [k]: 'b1c3' }));
+  assert.equal((await worse.judge({ line: DANISH, side: 'white', history: D3, move: 'f1c4' })).ok, false);
+});
+
 test("Learn's declines: the band's replies off the line at each of their moves on it, from the data with no token", async () => {
   const lichess = { calls: [], async moves(f, r) { this.calls.push(r.join(',')); throw new NoToken('no Lichess API token set'); } };
-  const t = new Trainer(lichess, fakeEngine(), danishTrees());
+  // the engine agrees with the line's moves, except after 4.Bc4, where it answers 4...d5 (not in the data)
+  const eng = () => fakeEngine({}, { [keyAfter(THREE.slice(0, 3))]: 'e5d4', [keyAfter(DANISH)]: 'd4c3', [keyAfter(BC4)]: 'd7d5' });
+  const t = new Trainer(lichess, eng(), danishTrees());
   // 3...d5 (30 of 103), 4...d6 and 4...Nf6; not the line's moves, not 3...Nf6 (under 5%), nothing where the data has none,
-  // nothing at their first move (another opening, not a decline)
+  // nothing at their first move (another opening, not a decline); and the engine's 4...d5, however rare
   const d = await t.declines({ line: THREE, side: 'white', band: 1000 });
-  assert.deepEqual(d.map(x => [x.ply, x.uci, x.san, x.share]), [[5, 'd7d5', 'd5', 0.291], [7, 'd7d6', 'd6', 0.2], [7, 'g8f6', 'Nf6', 0.2]]);
-  assert.deepEqual(await t.declines({ line: THREE, side: 'white', band: 1200 }), [], 'no file for the band, no token: none');
+  assert.deepEqual(d.map(x => [x.ply, x.uci, x.san, x.share, !!x.engine]),
+    [[5, 'd7d5', 'd5', 0.291, false], [7, 'd7d6', 'd6', 0.2, false], [7, 'g8f6', 'Nf6', 0.2, false], [7, 'd7d5', 'd5', 0, true]]);
+  // the engine's answer the band plays too: listed once, from the data
+  const once = await new Trainer(lichess, fakeEngine({}, { [keyAfter(THREE.slice(0, 3))]: 'e5d4', [keyAfter(DANISH)]: 'd7d5', [keyAfter(BC4)]: 'c3b2' }), danishTrees())
+    .declines({ line: THREE, side: 'white', band: 1000 });
+  assert.deepEqual(once.map(x => [x.ply, x.san, !!x.engine]), [[5, 'd5', false], [7, 'd6', false], [7, 'Nf6', false]]);
+  assert.deepEqual((await t.declines({ line: THREE, side: 'white', band: 1200 })).map(x => [x.ply, x.san, x.engine]), [[7, 'd5', true]],
+    'no file for the band, no token: only the engine\'s answer');
   await assert.rejects(t.declines({ line: THREE, side: 'white', band: 1234 }), /band/);
-  // no data and no token: none, not an error
-  assert.deepEqual(await new Trainer(lichess, fakeEngine()).declines({ line: ITALIAN, side: 'white', band: 1000 }), []);
+  // no data and no token: not an error, the engine's answers only
+  assert.ok((await new Trainer(lichess, fakeEngine()).declines({ line: ITALIAN, side: 'white', band: 1000 })).every(x => x.engine && x.share === 0));
   await withRouter(async ask => {
     let r = await ask('POST', '/api/trainer/declines', { line: THREE, side: 'white', band: 1000 });
-    assert.deepEqual([r.status, r.body.declines.length], [200, 3]);
+    assert.deepEqual([r.status, r.body.declines.filter(x => !x.engine).length], [200, 3]);
     r = await ask('POST', '/api/trainer/declines', { line: 'x', side: 'white', band: 1000 });
     assert.equal(r.status, 400);
   }, lichess, { openingTrees: danishTrees() });

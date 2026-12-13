@@ -50,6 +50,9 @@ export const REPLY_COVER = 0.92;           // ...nor the tail once the ones kept
 export const REPLY_MAX = 5;
 export const POPULAR_OK = 5;               // the strong players' move is used unless it gives away more win % than this
 export const ALSO_OK = 2;                  // a move within this much win % of the one to play counts as right too
+export const BOOK_SHARE = 0.15;            // a move strong players choose this often is book: never judged a mistake
+                                           // (a gambit's sacrifice is theory however the engine rates it), unless...
+export const BOOK_MAX = BLUNDER;           // ...it gives away this much win % or more
 export const PUNISH = MISTAKE;             // an opponent's move giving away this much is one to punish
 export const MAX_PLIES = 60;                // a drill (and Keep playing) stops here
 export const PUNISH_PLIES = 3;             // how much of the engine's line a wrong move's punishment plays
@@ -382,8 +385,10 @@ export class Trainer {
       strong = s.moves.slice(0, 4).map(m => ({ san: m.san, share: pyRound(m.share, 3) }));
       const top = s.total >= MIN_GAMES ? s.moves[0] : null;
       if (top) {
-        const cand = uciOf(parseUci(board, top.uci));
-        if (await this.loss(board, cand) <= POPULAR_OK) [u, source] = [cand, 'popular'];
+        // their move when the engine nearly agrees, or when it's book (strong players' choice often enough) and no
+        // blunder: the trainer teaches what you'll meet over the board, a gambit's theory included
+        const cand = uciOf(parseUci(board, top.uci)), l = await this.loss(board, cand);
+        if (l <= POPULAR_OK || (top.share >= BOOK_SHARE && l < BOOK_MAX)) [u, source] = [cand, 'popular'];
       }
       if (!u) u = await this.best(board);
     }
@@ -442,6 +447,11 @@ export class Trainer {
     const loss = await this.loss(board, u), label = labelFor(loss);
     const out = { uci: u, san: san(board, m), loss: pyRound(loss, 1), label, ok: !onLine && loss <= ALSO_OK,
                   line_move_ok: onLine && u !== line[ply] && loss < INACCURACY, punish: null, cost: null };
+    // off the line, a book move (strong players choose it BOOK_SHARE of the time or more) is right however the
+    // engine rates it, short of a blunder: what you'll play over the board isn't a mistake to drill out of you
+    if (!onLine && !out.ok && loss < BOOK_MAX && await this.bookShare(line, board, u) >= BOOK_SHARE) {
+      return { ...out, label: 'good', ok: true, book: true };
+    }
     if (label === 'good') return out;
     const after = copy(board);
     push(after, m);
@@ -466,6 +476,20 @@ export class Trainer {
     return out;
   }
 
+  /** How often strong players (STRONG) choose `u` here: 0 when the position has too few games or no data. */
+  async bookShare(line, board, u) {
+    let s;
+    try {
+      s = await this.source(line, board.turn, fen(board), STRONG);
+    } catch (e) {
+      if (e instanceof NoToken || e instanceof ExplorerError) return 0;
+      throw e;
+    }
+    if (!s || s.total < MIN_GAMES) return 0;
+    const m = s.moves.find(x => uciOf(parseUci(board, x.uci)) === u);
+    return m ? m.share : 0;
+  }
+
   /** Learn's "Declines it": the replies players in the band make instead of the line's move, at each of the
    * opponent's moves on the line (not either side's first move: 1...c5 against 1.e4 e5 lines is another opening, not
    * a decline of it), most common first, at most
@@ -484,10 +508,17 @@ export class Trainer {
         } catch (e) {
           if (!(e instanceof NoToken)) throw e;
         }
+        const seen = stats ? stats.moves.map(m => ({ ...m, uci: uciOf(parseUci(board, m.uci)) })) : [];
         if (stats && stats.total >= MIN_GAMES) {
-          const off = stats.moves.map(m => ({ ...m, uci: uciOf(parseUci(board, m.uci)) }))
-            .filter(m => m.uci !== line[ply] && m.share >= DECLINE_SHARE).slice(0, DECLINE_MAX);
+          const off = seen.filter(m => m.uci !== line[ply] && m.share >= DECLINE_SHARE).slice(0, DECLINE_MAX);
           for (const m of off) out.push({ ply, uci: m.uci, san: m.san, share: pyRound(m.share, 3), games: m.games });
+        }
+        // the engine's best answer when it isn't the line's move, however rarely it's played at this level (4.Bc4
+        // d5 against the Danish): the decline that tests the line hardest is worth knowing
+        const best = await this.best(board);
+        if (best && best !== line[ply] && !out.some(x => x.ply === ply && x.uci === best)) {
+          const m = seen.find(x => x.uci === best);
+          out.push({ ply, uci: best, san: san(board, parseUci(board, best)), share: m ? pyRound(m.share, 3) : 0, games: m ? m.games : 0, engine: true });
         }
       }
       push(board, parseUci(board, line[ply]));

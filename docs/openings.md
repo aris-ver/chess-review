@@ -251,14 +251,19 @@ the endgame drills).
   `resources/opening-trees`, an extraResource beside app.asar, and leaves `js/tools/` out of the app.
 - **Your moves**: the opening's line while on it, always right in both modes whatever the engine thinks of it (a
   gambit's sacrifices are the line: `judge()` returns the line's own move `ok` with no search); after it, the move 2000+ players make most unless the engine says
-  it gives away over 5 win %, else the engine's; after an opponent's mistake (8+ win %), the engine's refutation.
+  it gives away over 5 win %, or, when it's book (15%+ of their games, `BOOK_SHARE`), unless it's a blunder (20+ win
+  %), else the engine's; after an opponent's mistake (8+ win %), the engine's refutation.
   Off the line, any move the search's MultiPV lines put within 2 win % of the best counts as right too (`also`), so
-  an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer.
+  an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer;
+  so does a book move (15%+ of the strong players' games, short of a blunder: `judge()` says `book`), whatever the
+  engine thinks of it: past the plain Danish's 3.c3, 4.Bc4 (70% of strong players) is right, not an inaccuracy.
 - **Learn, "Declines it"** (the setup's "Their moves": Follows the line | Declines it, remembered; Learn only, Test
   plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players
   at your level make there instead (`POST /api/trainer/declines`, `Trainer.declines`: at each of their moves on
   the line but neither side's first, the band's replies other than the line's move with 5%+ of the games, the top 3,
-  where the position has `MIN_GAMES`; from the built-in data, or Lichess with a token; none is an empty list).
+  where the position has `MIN_GAMES`; from the built-in data, or Lichess with a token), plus the engine's best
+  answer there when it isn't the line's move, however rarely the band plays it (`engine: true`, said as "the
+  engine's best answer": the Danish's 4.Bc4 d5).
   Which one: one not covered yet for this opening, side and level (`localStorage.otDeclines`), weighted by the
   square root of its share so rarer and later ones come up too; any once all are covered. The bubble says "They
   declined: 4...Nf6 (12% at your level). Here you play Nxc3." with the move's arrow (the trainer's move as past the

@@ -3114,7 +3114,7 @@ function otPickDecline() {
   const all = ot.declines || [], covered = otCovered(), fresh = all.filter(x => !covered.has(otDecId(x)));
   const pool = fresh.length ? fresh : all;
   if (!pool.length) return null;
-  const w = pool.map(x => Math.sqrt(x.share));
+  const w = pool.map(x => Math.sqrt(Math.max(x.share, 0.05)));   // the engine's answer, rare at this level, still comes up
   let roll = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++) { roll -= w[i]; if (roll <= 0) return pool[i]; }
   return pool[pool.length - 1];
@@ -3316,7 +3316,8 @@ function otYourTurn() {
   const dc = ot.declined;
   if (learn && dc && last && d.ply === dc.n + 1 && last.uci === dc.uci) {
     // the decline taught like a line: what they played instead, how often, and the move to answer it
-    const said = `They declined: ${b(otNum(dc.n) + dc.san)} (${Math.round(dc.share * 100)}% at your level).`;
+    const pctTxt = dc.share >= 0.01 ? `${Math.round(dc.share * 100)}% at your level` : 'rare at your level';
+    const said = `They declined: ${b(otNum(dc.n) + dc.san)} (${dc.engine ? `the engine's best answer, ${pctTxt}` : pctTxt}).`;
     const what = e.source === 'punish' ? ` It's ${last.label === 'inaccuracy' ? 'an' : 'a'} ${last.label}: punish it with ${b(e.san)}.` : ` Here you play ${b(e.san)}.`;
     otSay(e.source === 'punish' ? 'warn' : '', `${otFlash()}${said}${what}`, 'They declined');
     return;
@@ -3359,6 +3360,7 @@ function otAccept(hit, onBoard = false) {
   }
   if (e.source === 'punish') ot.stats.punished++;
   ot.flash = (hit === e ? `✓ ${esc(e.san)}${e.source === 'book' ? '' : ` <span class="otsrc">· ${OT_SOURCE[e.source]}</span>`}.`
+    : hit.book ? `✓ ${esc(hit.san)} <span class="otsrc">· book: strong players play it (here the trainer has ${esc(e.san)})</span>.`
     : `✓ ${esc(hit.san)}, as good as ${esc(e.san)}.`) + otLastVerdict();
   ot.answered = true; ot.moveAt = performance.now();
   if (ot.replies) ot.replies.answered = true;
@@ -3394,7 +3396,7 @@ async function otMove(uci) {
   } catch (err) { d = null; }
   if (gen !== ot.gen || !otLive()) return;
   ot.busy = false; ot.judging = false; state.exploring = false;
-  if (d && d.ok) { otAccept({ uci: d.uci, san: d.san }, true); return; }    // off the line and as good: right
+  if (d && d.ok) { otAccept({ uci: d.uci, san: d.san, book: !!d.book }, true); return; }    // off the line and as good: right
   ot.lineMisses.push(san); otMiss(hist);
   if (!d || d.label === 'good') {
     // a fine move, just not this one (or no judgment to be had): straight back, nothing played against it, not a try
