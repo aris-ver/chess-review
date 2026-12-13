@@ -2954,8 +2954,9 @@ const OT_EXTRA = 10;             // plies played past the line's end; Keep playi
 const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null, side: 'white', band: 1000, mode: 'learn', extra: OT_EXTRA, bandNote: '', walked: new Map(),
              started: false, pos: null, busy: false, reveal: false, missed: false, tries: 0, answered: false, flash: '', replies: null, msg: '', kind: '', head: '', btns: [],
              lineDone: false, moveAt: 0, aheadAt: null, wrong: null, premove: null, judging: false, lineMisses: [],
+             opp: 'line', declines: null, decline: null, declined: null,
              token: true, gen: 0, stats: { ok: 0, miss: 0, punished: 0, lines: 0 } };
-try { const s = JSON.parse(localStorage.getItem('otSetup') || 'null'); if (s) Object.assign(ot, { band: s.band, mode: s.mode }); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('otSetup') || 'null'); if (s) Object.assign(ot, { band: s.band, mode: s.mode, opp: s.opp === 'decline' ? 'decline' : 'line' }); } catch (e) {}
 const otLive = () => !!state.game && !!state.game.otrain;
 const otBand = () => OT_BANDS.find(b => b[0] === ot.band) || OT_BANDS[1];
 // whether the opening has built-in data (the server says so in its list): such a drill needs no Lichess token. A line
@@ -3029,8 +3030,9 @@ async function otLoad(q) {
   // the opening drilled last, chosen again (none chosen yet, the list loaded the first time)
   if (!ot.opening && !q && otLive() && !ot.started) {
     let last = null; try { last = (JSON.parse(localStorage.getItem('otSetup') || 'null') || {}).opening; } catch (e) {}
-    // the plain Danish Gambit left the list for its two lines: drilled last, the three-pawn line is chosen
-    const line = last && (last.side === 'white' && last.uci.join(' ') === 'e2e4 e7e5 d2d4 e5d4 c2c3' ? 'e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 f1c4 c3b2 c1b2' : last.uci.join(' '));
+    // the Danish Gambit offered now goes on to 5.Bxb2: the plain one (to 3.c3) or the two-pawn line drilled last is it
+    const was = last && last.uci.join(' '), DANISH = 'e2e4 e7e5 d2d4 e5d4 c2c3';
+    const line = last && (last.side === 'white' && (was === DANISH || was === DANISH + ' d4c3 b1c3') ? DANISH + ' d4c3 f1c4 c3b2 c1b2' : was);
     const o = last && otOpenings().find(x => x.side === last.side && x.uci.join(' ') === line);
     if (o) { ot.opening = o; ot.side = o.side; state.flipped = o.side === 'black'; state.game = otGame(); $('pieces').innerHTML = ''; otPreview(); renderMoveList(); update(false); renderOtBox(); }
   }
@@ -3049,7 +3051,7 @@ function otPreview() {
 }
 
 function otSetup() {
-  try { localStorage.setItem('otSetup', JSON.stringify({ band: ot.band, mode: ot.mode, opening: ot.opening && !ot.opening.name.startsWith('Your line') ? { uci: ot.opening.uci, side: ot.opening.side } : null })); } catch (e) {}
+  try { localStorage.setItem('otSetup', JSON.stringify({ band: ot.band, mode: ot.mode, opp: ot.opp, opening: ot.opening && !ot.opening.name.startsWith('Your line') ? { uci: ot.opening.uci, side: ot.opening.side } : null })); } catch (e) {}
 }
 // the setup screen (no drill running) or the drill: the body's class lays the page out for it, Back knows which
 function otShowMode() {
@@ -3058,14 +3060,47 @@ function otShowMode() {
   $('ptitle-t').textContent = otLive() && ot.started && ot.opening ? ot.opening.name : 'Opening trainer';
   updateBack();
 }
-function otStart() {
+async function otStart() {
   if (!ot.opening) return;
   otSetup();
-  ot.started = true; ot.nagged = false; ot.stats = { ok: 0, miss: 0, punished: 0, lines: 0 };
+  ot.started = true; ot.nagged = false; ot.stats = { ok: 0, miss: 0, punished: 0, lines: 0 }; ot.declines = null;
   state.game = otGame(); state.flipped = ot.side === 'black'; $('pieces').innerHTML = '';
   otShowMode();
   scrollTo(0, 0);
+  if (otDeclining()) {
+    const gen = ot.gen;
+    try {
+      const r = await otPost('declines', JSON.stringify({ line: ot.opening.uci, side: ot.side, band: ot.band }));
+      ot.declines = r.ok ? (await r.json()).declines : [];
+    } catch (e) { ot.declines = []; }
+    if (gen !== ot.gen || !ot.started) return;
+  }
   otRestart();
+}
+// Learn's "Declines it": each line, the opponent leaves the line once, with a reply players at this level make there
+// instead of the line's move (the server's declines). Which: one not covered yet for this opening, side and level
+// (kept in this browser), weighted by how often it's played (the square root, so the rarer and later ones come up
+// too), any once all are covered
+const otDeclining = () => ot.mode === 'learn' && ot.opp === 'decline';
+const otDeclineKey = () => `${ot.opening.uci.join(' ')}|${ot.side}|${ot.band}`;
+const otDecId = x => `${x.ply}:${x.uci}`;
+function otCovered() {
+  try { return new Set((JSON.parse(localStorage.getItem('otDeclines') || '{}')[otDeclineKey()]) || []); } catch (e) { return new Set(); }
+}
+function otCover(x) {
+  try {
+    const all = JSON.parse(localStorage.getItem('otDeclines') || '{}'), k = otDeclineKey(), have = new Set(all[k] || []);
+    have.add(otDecId(x)); all[k] = [...have]; localStorage.setItem('otDeclines', JSON.stringify(all));
+  } catch (e) {}
+}
+function otPickDecline() {
+  const all = ot.declines || [], covered = otCovered(), fresh = all.filter(x => !covered.has(otDecId(x)));
+  const pool = fresh.length ? fresh : all;
+  if (!pool.length) return null;
+  const w = pool.map(x => Math.sqrt(x.share));
+  let roll = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) { roll -= w[i]; if (roll <= 0) return pool[i]; }
+  return pool[pool.length - 1];
 }
 // Stop (and Back from a drill): to the setup screen, the opening, side, level and mode still chosen
 function otStop() {
@@ -3079,6 +3114,9 @@ function otRestart() {
   const g = state.game; if (!g || !g.otrain) return;
   ot.early = null; ot.wrong = null; ot.judging = false; ot.lineMisses = []; otPremoveClear(false);
   g.moves = []; state.ply = 0; ot.replies = null; ot.flash = ''; ot.extra = OT_EXTRA; ot.lineDone = false; ot.moveAt = 0;
+  // the decline this line (Learn, "Declines it"): a few moves after it are played, as Keep playing does
+  ot.decline = otDeclining() ? otPickDecline() : null; ot.declined = null;
+  if (ot.decline) ot.extra = Math.max(2, ot.decline.ply + 8 - ot.opening.uci.length);
   renderMoveList(); update(false); play('start');
   otAdvance();
 }
@@ -3170,7 +3208,11 @@ async function otAdvance() {
   // weighted by how often it's played, the line's move at least now and then, mistakes a little more often and the
   // replies into a position you missed three times as often
   const replies = d.replies || [], misses = otMisses();
-  let pick = d.forced ? replies.find(x => x.uci === d.forced) : null;
+  // Learn, "Declines it": the line's move replaced by this line's decline where it comes
+  const dec = d.forced && ot.decline && otDeclining() && hist.length === ot.decline.ply ? ot.decline : null;
+  let pick = dec ? replies.find(x => x.uci === dec.uci) || { uci: dec.uci, san: dec.san, share: dec.share }
+    : d.forced ? replies.find(x => x.uci === d.forced) : null;
+  if (dec) { otCover(dec); ot.declined = { ...dec, n: hist.length }; }
   if (!pick && ot.mode === 'learn') {
     const k = otKey(hist), seen = ot.walked.get(k) || new Set();
     if (replies.every(x => seen.has(x.uci))) seen.clear();
@@ -3254,6 +3296,14 @@ function otYourTurn() {
   const note = byEngine && ot.replies.note ? ` <span class="otnote">${esc(ot.replies.note)}${nag ? ' <a href="#" id="ot-tadd2">A Lichess token</a> lets drills go further.' : ''}</span>` : '';
   const pct = otLastShare();
   const b = s => `<b>${esc(s)}</b>`;
+  const dc = ot.declined;
+  if (learn && dc && last && d.ply === dc.n + 1 && last.uci === dc.uci) {
+    // the decline taught like a line: what they played instead, how often, and the move to answer it
+    const said = `They declined: ${b(otNum(dc.n) + dc.san)} (${Math.round(dc.share * 100)}% at your level).`;
+    const what = e.source === 'punish' ? ` It's ${last.label === 'inaccuracy' ? 'an' : 'a'} ${last.label}: punish it with ${b(e.san)}.` : ` Here you play ${b(e.san)}.`;
+    otSay(e.source === 'punish' ? 'warn' : '', `${otFlash()}${said}${what}`, 'They declined');
+    return;
+  }
   if (e.source === 'punish' && learn) {
     otSay('warn', `${otFlash()}${b(lastSan)} is a ${last.label}${pct}. Punish it with ${b(e.san)}.${note}`, 'Punish their mistake');
   } else if (e.source === 'book') {
@@ -3535,6 +3585,7 @@ function renderOtBox() {
         <label>You play</label>${seg('ot-side', [['white', 'White'], ['black', 'Black']], ot.side)}
         <label for="ot-band">Opponents</label><select id="ot-band" title="${esc(ot.bandNote || 'Lichess rating, with a rough chess.com equivalent')}">${OT_BANDS.map(([v, l, cc]) => `<option value="${v}"${v === ot.band ? ' selected' : ''}>Lichess ${l} (chess.com ${cc})</option>`).join('')}</select>
         <label>Mode</label><span class="otmodes" id="ot-mode">${OT_MODES.map(([v, t, d]) => `<button data-v="${v}"${v === ot.mode ? ' class="on"' : ''}><b>${t}</b><small>${d}</small></button>`).join('')}</span>
+        ${ot.mode === 'learn' ? `<label>Their moves</label>${seg('ot-opp', [['line', 'Follows the line'], ['decline', 'Declines it']], ot.opp)}` : ''}
       </div>
       <div class="otgo"><button class="primary" id="ot-start"${o && !need ? '' : ' disabled'}>${o ? `Start: ${esc(o.name)} as ${cap(ot.side)}` : 'Pick an opening'}</button>${tokenLine}</div></div>`;
     // nothing changed (the screen's own loads finishing): left as it is, so a press on Start (or anything) isn't lost
@@ -3549,6 +3600,7 @@ function renderOtBox() {
       $('pieces').innerHTML = ''; update(false); renderOtBox();
     });
     box.querySelectorAll('#ot-mode button').forEach(b => b.onclick = () => { ot.mode = b.dataset.v; renderOtBox(); renderNow(); });
+    box.querySelectorAll('#ot-opp button').forEach(b => b.onclick = () => { ot.opp = b.dataset.v; renderOtBox(); });
     $('ot-band').onchange = () => { ot.band = +$('ot-band').value; ot.bandNote = ''; state.game = Object.assign(otGame(), { moves: state.game.moves }); renderPlayers(); renderOtBox(); renderNow(); };
     $('ot-start').onclick = otStart;
   } else {
@@ -3565,7 +3617,8 @@ function renderOtBox() {
       : `<div class="otsec"><h4>How players at this level replied</h4>${table}</div>`;
     // where the drill is: on the line (move m of its moves), or past its end
     const s = ot.stats, p = ot.pos, L = ot.opening.uci.length, ply = ot.wrong ? ot.wrong.n : g.moves.length;
-    const prog = ply <= L ? `Line: move ${Math.min(Math.floor(ply / 2) + 1, Math.ceil(L / 2))} of ${Math.ceil(L / 2)}` : `Past the line +${Math.ceil((ply - L) / 2)}`;
+    const cov = otDeclining() && ot.declines ? ot.declines.filter(x => otCovered().has(otDecId(x))).length : 0;
+    const prog = otDeclining() && ot.declines ? (ot.declines.length ? `Declines covered: ${cov} of ${ot.declines.length}` : 'No declines at this level') : ply <= L ? `Line: move ${Math.min(Math.floor(ply / 2) + 1, Math.ceil(L / 2))} of ${Math.ceil(L / 2)}` : `Past the line +${Math.ceil((ply - L) / 2)}`;
     const canBack = !!ot.wrong || (!ot.busy && g.moves.some(m => m.is_mine));
     const canHint = !!p && p.mine && !p.end && !ot.busy && !ot.reveal && !ot.wrong;     // your mistake on the board: the bubble has it
     box.innerHTML = `<div class="otchips"><span class="otchip">${ot.side === 'white' ? 'White' : 'Black'}</span><span class="otchip">${otBand()[1]}</span><span class="otchip">${learn ? 'Learn' : 'Test'}</span><span class="otprog">${prog}</span></div>

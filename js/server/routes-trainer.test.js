@@ -453,6 +453,7 @@ const BC4 = THREE.slice(0, 7);
 function danishTrees() {
   const meta = (file, side) => ({ id: 'w-danish-gambit', file, side_to_move: side, max_ply: 15 });
   const band = treeFile(meta('1000', 'black'), [
+    [['e2e4'], [['e7e5', 60], ['c7c5', 40]]],
     [DANISH, [['d4c3', 70], ['d7d5', 30], ['g8f6', 3]]],
     [BC4, [['c3b2', 60], ['d7d6', 20], ['g8f6', 20]]],
     [THREE, [['g8f6', 50], ['f8b4', 50]]],
@@ -541,7 +542,8 @@ test("a line's own moves are right on the line, in Learn and Test, however the e
 test("Learn's declines: the band's replies off the line at each of their moves on it, from the data with no token", async () => {
   const lichess = { calls: [], async moves(f, r) { this.calls.push(r.join(',')); throw new NoToken('no Lichess API token set'); } };
   const t = new Trainer(lichess, fakeEngine(), danishTrees());
-  // 3...d5 (30 of 103), 4...d6 and 4...Nf6; not the line's moves, not 3...Nf6 (under 5%), nothing where the data has none
+  // 3...d5 (30 of 103), 4...d6 and 4...Nf6; not the line's moves, not 3...Nf6 (under 5%), nothing where the data has none,
+  // nothing at their first move (another opening, not a decline)
   const d = await t.declines({ line: THREE, side: 'white', band: 1000 });
   assert.deepEqual(d.map(x => [x.ply, x.uci, x.san, x.share]), [[5, 'd7d5', 'd5', 0.291], [7, 'd7d6', 'd6', 0.2], [7, 'g8f6', 'Nf6', 0.2]]);
   assert.deepEqual(await t.declines({ line: THREE, side: 'white', band: 1200 }), [], 'no file for the band, no token: none');

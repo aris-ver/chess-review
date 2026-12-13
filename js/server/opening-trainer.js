@@ -467,7 +467,8 @@ export class Trainer {
   }
 
   /** Learn's "Declines it": the replies players in the band make instead of the line's move, at each of the
-   * opponent's moves on the line (not the first move of the game: that's another opening), most common first, at most
+   * opponent's moves on the line (not either side's first move: 1...c5 against 1.e4 e5 lines is another opening, not
+   * a decline of it), most common first, at most
    * DECLINE_MAX each, DECLINE_SHARE of the games or more, where the position has MIN_GAMES. From the built-in data
    * (or Lichess with a token); a position with neither is skipped. [{ply, uci, san, share, games}] in line order. */
   async declines({ line, side, band }) {
@@ -476,7 +477,7 @@ export class Trainer {
     const { board } = replay([]), out = [];
     replay(line);
     for (let ply = 0; ply < line.length; ply++) {
-      if (ply && board.turn !== side) {
+      if (ply >= 2 && board.turn !== side) {
         let stats = null;
         try {
           stats = await this.source(line, side, fen(board), [band]);
