@@ -275,10 +275,13 @@ the endgame drills).
   plays Bc4" in Learn, "...something else. Try again." in Test), not a try used up. An inaccuracy or worse **stays on
   the board**, marked as your mistake (the square coloured and the badge, as in a review), with their punishing reply
   as a red arrow, until you take it back: Try again, Take back, or picking up one of your pieces (on its square now or
-  before the mistake); ← to before it and another move works too. Nothing plays by itself: "Show their punishment"
+  before the mistake; their pieces can't be picked up); ← to just before it and another move is judged afresh, and a
+  press on the board stepped back further takes it back. Nothing plays by itself: "Show their punishment"
   plays the engine's line (`punish`, up to 3 plies) a move per press ("Next"), the arrow showing the next one. The
   bubble says what it costs ("**Ba6??** drops a bishop (4...cxb2)", from `cost`). Learn names the line's move at
-  once (with its arrow); Test after a second miss or "Show answer", and counts the miss at once. Try again isn't a
+  once; Test after a second miss or "Show answer", and counts the miss at once. Its arrow shows once the mistake is
+  taken back (never from the position after it). A judgment that fails counts as a try ("Not Nf3.", the move named in
+  Learn, and in Test after a second). Leaving the trainer drops a mistake, a judgment and a premove. Try again isn't a
   new position: the tries and the miss stand, so a retried move can't count as right first time. In Test the
   replies' labels stay hidden until you've answered, and the prompt says "Your move" whatever the move to find.
 - **Nothing on their turn**: while their move comes the board shows only the last move; no arrows of their replies
