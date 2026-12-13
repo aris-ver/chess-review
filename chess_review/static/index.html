@@ -7456,7 +7456,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && pz.over === 'dpause') { drillResume(); return; }
   if (e.key === 'Escape' && pz.over) { showPzOver(null); return; }
   if (e.key === 'Escape' && otLive() && ot.started && !(e.target.closest && e.target.closest('input, textarea, select'))) { if (!otPremoveClear()) otStop(); return; }
-  if (!state.game|| state.exploring || e.target.type === 'range') return;   // the volume slider has the arrows
+  const t = e.target, typing = t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range)$/.test(t.type));
+  if (typing) return;   // a text box keeps its keys (the trainer's opening search: space, f, p, n, the arrows)
+  if (!state.game|| state.exploring || t.type === 'range') return;   // the volume slider has the arrows
   if (e.key === 'ArrowLeft') { go(state.ply - 1); e.preventDefault(); }
   else if (e.key === 'ArrowRight') { go(state.ply + 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
