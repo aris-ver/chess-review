@@ -1315,7 +1315,7 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
         <div class="tcredit" id="tcredit"></div>
       </div>
       <div class="tpanel">
-        <div class="ttabs" id="ttabs"><button data-tab="pieces" class="active">Pieces</button><button data-tab="board">Board</button><button data-tab="sound">Sounds</button><button data-tab="analysis" id="ttab-analysis" class="hidden">Analysis</button></div>
+        <div class="ttabs" id="ttabs"><button data-tab="pieces" class="active">Pieces</button><button data-tab="board">Board</button><button data-tab="sound">Sounds</button><button data-tab="ratings">Ratings</button><button data-tab="analysis" id="ttab-analysis" class="hidden">Analysis</button></div>
         <div class="tgrid" id="tgrid"></div>
         <div class="tsounds hidden" id="tsounds"></div>
         <div class="tactions" id="tactions">
@@ -2403,6 +2403,8 @@ async function showSettings() {
 }
 const changed = () => Object.keys(THEME_DEFAULT).some(k => settings.pend[k] !== theme[k]);
 const ANALYSIS_TILES = [['fast', 'Fast', 'About twice as quick, slightly less deep'], ['full', 'Full', 'The deepest analysis, about twice as long']];
+const RATING_TILES = [['chesscom', 'chess.com', "The trainer's data is Lichess games; chess.com ratings are a rough conversion"],
+                      ['lichess', 'Lichess', "The scale the trainer's data uses, with no conversion"]];
 function renderSettings() {
   const p = settings.pend;
   // Analysis: only where the engine offers a fast analysis (not the phones' lite one)
@@ -2421,12 +2423,21 @@ function renderSettings() {
       `<span class="tb" style="background-image:url('themes/boards/${t.thumb}')"></span><span class="tn">${esc(t.name)}</span>`)).join('');
   else if (settings.tab === 'analysis')
     html = ANALYSIS_TILES.map(([id, name, what]) => tile(id, id === analysisDefault(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
+  else if (settings.tab === 'ratings')
+    html = RATING_TILES.map(([id, name, what]) => tile(id, id === ratingScale(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
   else
     html = THEMES.sounds.map(t => tile(t.id, t.id === p.sound, `<span class="tn">${esc(t.name)}</span><span class="ta">${esc(t.author)}</span>`)).join('');
   $('tgrid').innerHTML = html;
-  $('tgrid').classList.toggle('modes', settings.tab === 'analysis');
-  $('tactions').classList.toggle('hidden', settings.tab === 'analysis');     // saved as it is picked: nothing to apply
+  const instant = settings.tab === 'analysis' || settings.tab === 'ratings';
+  $('tgrid').classList.toggle('modes', instant);
+  $('tactions').classList.toggle('hidden', instant);     // saved as it is picked: nothing to apply
   $('tgrid').querySelectorAll('.tile').forEach(b => b.onclick = () => {
+    if (settings.tab === 'ratings') {
+      try { localStorage.setItem('ratingScale', b.dataset.id); } catch (e) {}
+      toast(`Ratings shown on the ${b.dataset.id === 'lichess' ? 'Lichess' : 'chess.com'} scale`);
+      renderSettings();
+      return;
+    }
     if (settings.tab === 'analysis') {
       setAnalysisDefault(b.dataset.id);
       toast(`New reviews: ${b.dataset.id === 'fast' ? 'Fast' : 'Full'} analysis`);
@@ -2959,6 +2970,12 @@ const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null,
 try { const s = JSON.parse(localStorage.getItem('otSetup') || 'null'); if (s) Object.assign(ot, { band: s.band, mode: s.mode, opp: s.opp === 'decline' ? 'decline' : 'line' }); } catch (e) {}
 const otLive = () => !!state.game && !!state.game.otrain;
 const otBand = () => OT_BANDS.find(b => b[0] === ot.band) || OT_BANDS[1];
+// The rating scale the levels are shown on (Settings > Ratings): chess.com by default, or Lichess. The data and the
+// band sent to the server are Lichess's either way.
+const ratingScale = () => { try { return localStorage.getItem('ratingScale') === 'lichess' ? 'lichess' : 'chesscom'; } catch (e) { return 'chesscom'; } };
+const otBandText = (b = otBand()) => ratingScale() === 'lichess' ? b[1] : b[2];                       // 1000–1199 | ~700–900
+const otBandName = (b = otBand()) => ratingScale() === 'lichess' ? `Lichess ${b[1]}` : `chess.com ${b[2]}`;
+const otBandBoth = (b = otBand()) => ratingScale() === 'lichess' ? `Lichess ${b[1]} (chess.com ${b[2]})` : `chess.com ${b[2]} (Lichess ${b[1]})`;
 // whether the opening has built-in data (the server says so in its list): such a drill needs no Lichess token. A line
 // from the explorer is the same opening when a listed one has its moves and side.
 const otTree = o => !!o && (o.tree !== undefined ? o.tree : [...ot.list, ...ot.gambits].some(x => x.tree && x.side === o.side && x.uci.join(' ') === o.uci.join(' ')));
@@ -2970,7 +2987,7 @@ function otSaveMisses(m) { try { localStorage.setItem('otMisses', JSON.stringify
 
 function otGame() {
   const side = name => ({ name, rating: null, accuracy: null, counts: {} });
-  const you = 'You', them = `Lichess ${otBand()[1]}`;
+  const you = 'You', them = otBandName();
   return { id: 'otrain', url: null, otrain: true, played_at: null, time_control: null, time_class: null, termination: null,
            my_colour: ot.side, result: null, eco: null, opening_name: null, left_book_ply: 0,
            white: side(ot.side === 'white' ? you : them), black: side(ot.side === 'black' ? you : them),
@@ -3583,7 +3600,7 @@ function renderOtBox() {
       <div class="otlist" id="ot-list"></div></div>
       <div class="otgrid">
         <label>You play</label>${seg('ot-side', [['white', 'White'], ['black', 'Black']], ot.side)}
-        <label for="ot-band">Opponents</label><select id="ot-band" title="${esc(ot.bandNote || 'Lichess rating, with a rough chess.com equivalent')}">${OT_BANDS.map(([v, l, cc]) => `<option value="${v}"${v === ot.band ? ' selected' : ''}>Lichess ${l} (chess.com ${cc})</option>`).join('')}</select>
+        <label for="ot-band">Opponents</label><select id="ot-band" title="${esc(ot.bandNote || (ratingScale() === 'lichess' ? 'Lichess rating, with a rough chess.com equivalent' : 'chess.com rating (a rough conversion from Lichess, whose games the trainer uses)'))}">${OT_BANDS.map(b => `<option value="${b[0]}"${b[0] === ot.band ? ' selected' : ''}>${otBandBoth(b)}</option>`).join('')}</select>
         <label>Mode</label><span class="otmodes" id="ot-mode">${OT_MODES.map(([v, t, d]) => `<button data-v="${v}"${v === ot.mode ? ' class="on"' : ''}><b>${t}</b><small>${d}</small></button>`).join('')}</span>
         ${ot.mode === 'learn' ? `<label>Their moves</label>${seg('ot-opp', [['line', 'Follows the line'], ['decline', 'Declines it']], ot.opp)}` : ''}
       </div>
@@ -3609,7 +3626,7 @@ function renderOtBox() {
     // the replies at this level, once theirs is on the board: Learn, folded away (open or shut as you left it); Test,
     // once you've answered. The engine's reply (no games here) is said in the bubble instead
     const shown = r && r.landed && !r.engine && r.list.length && (learn || r.answered) && !(ot.pos && ot.pos.end);
-    const table = !shown ? '' : `<p class="opnote">${r.after ? `After ${esc(r.after)}, ` : ''}Lichess ${otBand()[1]} players chose (${(r.games || 0).toLocaleString()} games)</p>
+    const table = !shown ? '' : `<p class="opnote">${r.after ? `After ${esc(r.after)}, ` : ''}${ratingScale() === 'lichess' ? `Lichess ${otBand()[1]} players` : `Players rated ${otBand()[2]} on chess.com`} chose (${(r.games || 0).toLocaleString()} games)</p>
       <table class="opmoves otrep"><tbody>${r.list.map(x => `<tr class="${x.uci === r.chosen ? 'on' : ''}"><td class="mv"><b>${esc(x.san)}</b></td>
         <td class="opr"><span class="otbar"><i style="width:${Math.round(x.share * 100)}%"></i></span></td><td class="n">${Math.round(x.share * 100)}%</td>
         <td class="otlbl ${lbl ? x.label : ''}">${!lbl || x.label === 'good' ? '' : x.label}${lbl && x.punish ? ' ⚠' : ''}</td></tr>`).join('')}</tbody></table>`;
@@ -3621,7 +3638,7 @@ function renderOtBox() {
     const prog = otDeclining() && ot.declines ? (ot.declines.length ? `Declines covered: ${cov} of ${ot.declines.length}` : 'No declines at this level') : ply <= L ? `Line: move ${Math.min(Math.floor(ply / 2) + 1, Math.ceil(L / 2))} of ${Math.ceil(L / 2)}` : `Past the line +${Math.ceil((ply - L) / 2)}`;
     const canBack = !!ot.wrong || (!ot.busy && g.moves.some(m => m.is_mine));
     const canHint = !!p && p.mine && !p.end && !ot.busy && !ot.reveal && !ot.wrong;     // your mistake on the board: the bubble has it
-    box.innerHTML = `<div class="otchips"><span class="otchip">${ot.side === 'white' ? 'White' : 'Black'}</span><span class="otchip">${otBand()[1]}</span><span class="otchip">${learn ? 'Learn' : 'Test'}</span><span class="otprog">${prog}</span></div>
+    box.innerHTML = `<div class="otchips"><span class="otchip">${ot.side === 'white' ? 'White' : 'Black'}</span><span class="otchip">${otBandText()}</span><span class="otchip">${learn ? 'Learn' : 'Test'}</span><span class="otprog">${prog}</span></div>
       <div class="otrow otacts"><button id="ot-back" title="Take back your last move"${canBack ? '' : ' disabled'}>Take back</button><button id="ot-restart" title="Start the line again">Restart line</button>${learn ? ''
         : `<button id="ot-hint" title="${ot.hinted ? 'Show the move to play' : 'Show the piece to move'} (h)"${canHint ? '' : ' disabled'}>${ot.hinted ? 'Show answer' : 'Hint'}<span class="otkey"> (h)</span></button>`}</div>` + replies +
       `<div class="otstats">${learn ? '' : `<span title="Right on the first try, without a Hint">Right first time <b>${s.ok}</b></span>`}<span>Missed <b>${s.miss}</b></span><span>Punished <b>${s.punished}</b></span><span>Lines <b>${s.lines}</b></span></div>` + tokenBox;

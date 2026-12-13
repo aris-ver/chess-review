@@ -366,7 +366,7 @@ export class Trainer {
       return { ...out, replies: [{ ...r, source: 'engine' }], note };
     }
     if (stats.total < MIN_GAMES && !out.forced) {
-      return { ...out, end: `Players rated ${bandLabel(band)} rarely reach this position (${stats.total} ${stats.total === 1 ? 'game' : 'games'}): the line ends here.`, end_kind: 'data' };
+      return { ...out, end: `Players at this level rarely reach this position (${stats.total} ${stats.total === 1 ? 'game' : 'games'}): the line ends here.`, end_kind: 'data' };
     }
     out.replies = await this.replies(board, stats, lineMove);
     return out;

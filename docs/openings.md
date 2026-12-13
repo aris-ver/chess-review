@@ -328,7 +328,10 @@ the endgame drills).
   Test-mode answer right first time without a Hint ("Right first time") takes it off: following Learn's arrow
   isn't remembering. A saved setup with the plain Danish chosen preselects the three-pawn line.
 - **Levels**: Lichess bands with a rough chess.com equivalent; the default comes from a profile's rapid (else blitz)
-  rating, a lichess rating taken as it is.
+  rating, a lichess rating taken as it is. Levels are shown on the chess.com scale by default (chess.com is the more
+  common rating); Settings > Ratings switches them to Lichess's (`localStorage.ratingScale`, `chesscom` or
+  `lichess`). It changes only the text: the band the page sends, and the data, are Lichess's either way, and the
+  server's messages say "players at this level" without a number.
 
 ## Files
 
