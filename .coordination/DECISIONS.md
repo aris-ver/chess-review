@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-13: trainer round (user)
+
+- **Danish lines**: "Danish Gambit: two pawns" (3...dxc3 4.Nxc3) and "Danish Gambit: three pawns" (4.Bc4 cxb2
+  5.Bxb2), moves shown under each in the list, served by the Danish's tree (TREE_VARIANTS, no rebuild, no mask bit).
+  The plain Danish leaves the gambits group (a search still finds it). No tree rebuild this round: about 6 plies of
+  data after 5.Bxb2, then the engine.
+- **A line's own moves are always right** on the line, Learn and Test, never vetoed or judged by the engine (the user
+  saw 4.Bc4 judged a mistake on the plain Danish, where it was past the line). Engine judging only once the opponent
+  leaves the line or the line has ended.
+- **Mistake flow** (replaces T1's "the engine punishes on the board, then back"): the wrong move stays on the board,
+  marked, with the refutation arrow; nothing auto-plays ("Show their punishment" steps it); Try again / Take back /
+  picking up a piece takes it back. Test: one retry first, the right move named after a second miss or Show answer.
+  Learn names it at once.
+- **Nothing shown on their turn**: no reply arrows; the Learn replies table folded by default, open/shut remembered.
+- **Premoves** on the trainer's board (tap-tap and drag, iPhone included).
+
 ## 2026-12-12: opening trainer trees (user's answers)
 
 - **Run the dump build on this PC, in WSL**, in the background, resumable per frame range. Rejected: the other PC
