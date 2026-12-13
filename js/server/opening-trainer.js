@@ -408,7 +408,8 @@ export class Trainer {
 
   /** A move tried on your turn that isn't the one to play (Test mode), judged:
    *    loss, label      the win % it gives away against the engine's best, and its label (labelFor)
-   *    ok               off the line and within ALSO_OK of the best: as good, it counts as right
+   *    ok               the line's own move while on the line (never searched: a gambit's sacrifice is the line),
+   *                     or off the line and within ALSO_OK of the best: as good, it counts as right
    *    line_move_ok     on the line, not the line's move but a fine one (under INACCURACY): try again, nothing lost on
    *                     the board, but it counts as a miss on purpose (the page's otMiss): what's drilled is the line,
    *                     so the position comes back for practice
@@ -431,6 +432,9 @@ export class Trainer {
     if (m.null) throw new BadRequest('no null moves');
     const u = uciOf(m), ply = history.length;
     const onLine = history.every((x, i) => x === line[i]) && ply < line.length;
+    // the line's own move, still on the line: right, whatever the engine thinks of it (a gambit's pawn sacrifices
+    // are the line); no search
+    if (onLine && u === line[ply]) return { uci: u, san: san(board, m), loss: 0, label: 'good', ok: true, line_move_ok: false, punish: null, cost: null };
     const loss = await this.loss(board, u), label = labelFor(loss);
     const out = { uci: u, san: san(board, m), loss: pyRound(loss, 1), label, ok: !onLine && loss <= ALSO_OK,
                   line_move_ok: onLine && u !== line[ply] && loss < INACCURACY, punish: null, cost: null };

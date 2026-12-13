@@ -511,6 +511,29 @@ test("the Danish lines drill on the Danish's data with no token, Learn and Test"
   }, lichess, { openingTrees: danishTrees() });
 });
 
+test("a line's own moves are right on the line, in Learn and Test, however the engine rates them (the Danish's sacrifices)", async () => {
+  const D3 = [...DANISH, 'd4c3'];
+  // the engine thinks every gambit move loses (and 3...d5 4.Bc4): Black (to move) +6 after each
+  const losing = Object.fromEntries([THREE.slice(0, 7), THREE, TWO, [...DANISH, 'd7d5', 'f1c4']].map(h => [keyAfter(h), 600]));
+  const eng = fakeEngine(losing), lichess = fakeLichess({});
+  const t = new Trainer(lichess, eng, danishTrees());
+  for (const [line, history, move] of [[THREE, D3, 'f1c4'], [THREE, THREE.slice(0, 8), 'c1b2'], [TWO, D3, 'b1c3']]) {
+    for (const stayInBook of [true, false]) {
+      const p = await t.position({ line, side: 'white', band: 1000, history, stayInBook });
+      assert.deepEqual([p.expected.uci, p.expected.source], [move, 'book'], `${move} is the line's move`);
+    }
+    const j = await t.judge({ line, side: 'white', history, move });
+    assert.deepEqual([j.ok, j.label, j.punish], [true, 'good', null], `${move} judged right`);
+  }
+  // off the line (Black left it with 3...d5) the engine judges again
+  const off = await t.judge({ line: THREE, side: 'white', history: [...DANISH, 'd7d5'], move: 'f1c4' });
+  assert.equal(off.ok, false);
+  // Test: after 4.Bc4 Black's replies come from the data, cxb2 (the line's) the most played
+  const r = await t.position({ line: THREE, side: 'white', band: 1000, history: THREE.slice(0, 7), stayInBook: false });
+  assert.equal(r.forced, null);
+  assert.deepEqual(r.replies.map(x => [x.san, x.share, !!x.line]), [['cxb2', 0.6, true], ['d6', 0.2, false], ['Nf6', 0.2, false]]);
+});
+
 // --- Test mode's judge, Keep playing, the work ahead ---
 
 /** key → {cp (side to move), pv}: every other position level, its first legal move best. MultiPV lines: `ranks`
