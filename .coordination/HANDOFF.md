@@ -1,8 +1,8 @@
 # Handoff
 
 Opening trainer: v1.7.0 (built-in trees) and v1.8.0 (Test-mode judging, speed, setup, Keep playing) shipped 2026-12-12.
-In flight: branch claude/trainer-round (2026-12-13: the Danish's two lines, a line's own moves always right, the
-mistake flow with nothing auto-played, nothing shown on their turn, premoves, the drill panel cleanup), built and
+In flight: branch claude/trainer-round (2026-12-13: one Danish Gambit to 5.Bxb2, Learn "Declines it", a two-step
+Hint, a line's own moves always right, the mistake flow with nothing auto-played, nothing shown on their turn, premoves, the drill panel cleanup), built and
 checked in the desktop app, not merged or deployed.
 Spec trees-spec.md, decisions DECISIONS.md, history STATE.md.
 

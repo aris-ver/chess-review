@@ -3165,7 +3165,7 @@ function otFetchPos(hist) {
 
 async function otAdvance() {
   const gen = ++ot.gen, g = state.game, hist = otHistory();
-  ot.busy = true; ot.reveal = false; ot.missed = false; ot.tries = 0; ot.answered = false; ot.wrong = null; state.exploring = true;
+  ot.busy = true; ot.reveal = false; ot.hinted = false; ot.missed = false; ot.tries = 0; ot.answered = false; ot.wrong = null; state.exploring = true;
   // the first answer of a drill on built-in data reads its files (the first time on the web, a download)
   const dkey = `${ot.opening.uci.join('')}|${ot.side}|${ot.band}`, loading = otTree(ot.opening) && !ot.loaded.has(dkey);
   const slow = setTimeout(() => {
@@ -3334,9 +3334,9 @@ function otAccept(hit, onBoard = false) {
   const e = ot.pos.expected, hist = otHistory(), misses = otMisses();
   if (onBoard) hist.pop();
   const key = otKey(hist);
-  // recalled: in Test mode, first try, no hint. Only that counts as known, and takes a miss off the position:
+  // recalled: in Test mode, first try, no Hint or answer shown. Only that counts as known, and takes a miss off the position:
   // following Learn mode's arrow isn't remembering it
-  if (ot.mode === 'test' && !ot.missed && !ot.reveal) {
+  if (ot.mode === 'test' && !ot.missed && !ot.reveal && !ot.hinted) {
     ot.stats.ok++;
     if (misses[key]) { if (!--misses[key]) delete misses[key]; otSaveMisses(misses); }
   }
@@ -3412,7 +3412,7 @@ function otSayWrong() {
   const next = ot.reveal ? ` The move here is <b class="otans">${esc(e.san)}</b>.${otLastVerdict()}` : ' Take it back and try again.';
   const btns = [['ot-try', 'Try again', true, otRetry]];
   if (w.shown < p.length) btns.push(['ot-pun', w.shown ? 'Next' : 'Show their punishment', false, otPunishStep]);
-  if (ot.mode === 'test' && !ot.reveal) btns.push(['ot-ans', 'Show answer', false, otHint]);
+  if (ot.mode === 'test' && !ot.reveal) btns.push(['ot-ans', ot.hinted ? 'Show answer' : 'Hint', false, otHint]);
   otSay('bad', cost + next, 'Your mistake', btns);
 }
 // their punishment of your mistake, one move per press
@@ -3623,8 +3623,8 @@ function renderOtBox() {
     const canHint = !!p && p.mine && !p.end && !ot.busy && !ot.reveal && !ot.wrong;     // your mistake on the board: the bubble has it
     box.innerHTML = `<div class="otchips"><span class="otchip">${ot.side === 'white' ? 'White' : 'Black'}</span><span class="otchip">${otBand()[1]}</span><span class="otchip">${learn ? 'Learn' : 'Test'}</span><span class="otprog">${prog}</span></div>
       <div class="otrow otacts"><button id="ot-back" title="Take back your last move"${canBack ? '' : ' disabled'}>Take back</button><button id="ot-restart" title="Start the line again">Restart line</button>${learn ? ''
-        : `<button id="ot-hint" title="Show the move to play (h)"${canHint ? '' : ' disabled'}>Show answer<span class="otkey"> (h)</span></button>`}</div>` + replies +
-      `<div class="otstats">${learn ? '' : `<span title="Right on the first try, without Show answer">Right first time <b>${s.ok}</b></span>`}<span>Missed <b>${s.miss}</b></span><span>Punished <b>${s.punished}</b></span><span>Lines <b>${s.lines}</b></span></div>` + tokenBox;
+        : `<button id="ot-hint" title="${ot.hinted ? 'Show the move to play' : 'Show the piece to move'} (h)"${canHint ? '' : ' disabled'}>${ot.hinted ? 'Show answer' : 'Hint'}<span class="otkey"> (h)</span></button>`}</div>` + replies +
+      `<div class="otstats">${learn ? '' : `<span title="Right on the first try, without a Hint">Right first time <b>${s.ok}</b></span>`}<span>Missed <b>${s.miss}</b></span><span>Punished <b>${s.punished}</b></span><span>Lines <b>${s.lines}</b></span></div>` + tokenBox;
     const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
     on('ot-restart', otRestart); on('ot-back', otTakeBack); on('ot-hint', otHint);
     const det = $('ot-det');
@@ -3658,13 +3658,27 @@ function otLinks(box) {
     } finally { btn.disabled = false; }
   };
 }
-// Show answer (h), Test mode: the move to play named, and a miss
+// the square of the piece a Hint points at: on your turn, the board at the drill's end, the answer not shown yet
+function otHintSq() {
+  const p = ot.pos, g = state.game;
+  return ot.started && ot.hinted && !ot.reveal && !ot.wrong && p && p.mine && !p.end && p.expected && state.ply === g.moves.length ? p.expected.uci.slice(0, 2) : null;
+}
+// Test mode, Hint (h) in two steps: first the piece to move alone (no arrow, no destination, no move named): the position
+// no longer counts as right first time, but isn't a miss; pressed again, Show answer: the move, named and drawn, and a
+// miss. With your mistake on the board, the Hint takes it back first (the piece is shown where it stands)
 function otHint() {
   if (ot.mode !== 'test' || !ot.started || !ot.pos || !ot.pos.mine || ot.pos.end || ot.busy || ot.reveal) return;
+  if (!ot.hinted) {
+    ot.hinted = true;
+    if (ot.wrong) otRetry();
+    otSay('', 'Hint: move this piece.', 'Hint');
+    renderBoard(); renderOtBox();
+    return;
+  }
+  if (ot.wrong) otRetry();       // the answer drawn from the position it's played in
   otReveal();
   const e = ot.pos.expected;
-  if (ot.wrong) otSayWrong();
-  else otSay('', `Here it's <b>${esc(e.san)}</b> (${OT_SOURCE[e.source]}).${otLastVerdict()}`, 'Play the arrow’s move');
+  otSay('', `Here it's <b>${esc(e.san)}</b> (${OT_SOURCE[e.source]}).${otLastVerdict()}`, 'Play the arrow’s move');
   renderOtBox(); renderArrows();
 }
 function renderOtList() {
@@ -6485,6 +6499,8 @@ function squareOverlays(mv) {
   const o = orangeSquare(mv);
   if (o) out[o] = 'threat';
   if (state.game && state.game.puzzle && pz.hint && state.ply === state.game.moves.length) out[pz.hint] = 'best';   // the piece a hint points at
+  const oh = state.game && state.game.otrain ? otHintSq() : null;
+  if (oh) out[oh] = 'best';                       // the opening trainer's Hint: the piece to move, nothing more
   return out;
 }
 // What the board says about the current move -- at most three things, all about one story:

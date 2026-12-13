@@ -216,8 +216,10 @@ the endgame drills).
   with no build of their own: the files are keyed by position, so `OpeningTrees.entry()` serves a variant from its
   base opening's files (`treeLine()`), and every reader (`has`, `for`, `Trainer.source`, the work ahead) works
   for it unchanged. They take no mask bit (not in `TREE_OPENINGS`, whose order the built files depend on). The
-  gambits group (`OFFERED_GAMBITS`) has "Danish Gambit: two pawns" (3...dxc3 4.Nxc3) and "Danish Gambit: three
-  pawns" (4.Bc4 cxb2 5.Bxb2) in place of the plain Danish, which a search still finds. The Danish's data runs about 6
+  gambits group (`OFFERED_GAMBITS`) has one "Danish Gambit", the line to 4.Bc4 cxb2 5.Bxb2, in place of the plain
+  one (to 3.c3), which a search still finds under the same name: openings are told apart by line and side everywhere
+  (the list, the saved setup, the misses, the routes), never by name. A saved setup with the plain Danish or the
+  briefly offered two-pawn line (4.Nxc3) restores to it. The Danish's data runs about 6
   plies past 5.Bxb2 (`max_ply` 15), then the engine plays on as past any opening's data. The page starts
   a drill on a `tree` opening without a token (the token box says it is optional) and shows "Loading the opening
   data" while the first position reads its files. A drill that falls back to Lichess mid-line mixes one month's counts
@@ -252,6 +254,17 @@ the endgame drills).
   it gives away over 5 win %, else the engine's; after an opponent's mistake (8+ win %), the engine's refutation.
   Off the line, any move the search's MultiPV lines put within 2 win % of the best counts as right too (`also`), so
   an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer.
+- **Learn, "Declines it"** (the setup's "Their moves": Follows the line | Declines it, remembered; Learn only, Test
+  plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players
+  at your level make there instead (`POST /api/trainer/declines`, `Trainer.declines`: at each of their moves on
+  the line but neither side's first, the band's replies other than the line's move with 5%+ of the games, the top 3,
+  where the position has `MIN_GAMES`; from the built-in data, or Lichess with a token; none is an empty list).
+  Which one: one not covered yet for this opening, side and level (`localStorage.otDeclines`), weighted by the
+  square root of its share so rarer and later ones come up too; any once all are covered. The bubble says "They
+  declined: 4...Nf6 (12% at your level). Here you play Nxc3." with the move's arrow (the trainer's move as past the
+  line: the strong players', unless the engine vetoes it; a decline that's a mistake is punished), and the line goes
+  on about 4 moves past it (`extra`), the same mistake flow. The panel counts "Declines covered: 3 of 7". The Danish
+  at 1000-1199: 2...Nc6, 2...d6, 2...f6, 3...Nc6, 4...Nf6, 4...Nc6, 4...d6.
 - **Their moves**: the band's replies (3%+ of games, up to 5, covering 92%), each with its share and its win % loss;
   the line's move is always among them. **Learn** keeps the opponent on the line, then walks the band's replies in
   turn, most common first, so successive lines cover each branch once. **Test** lets the opponent leave the line from
@@ -279,7 +292,7 @@ the endgame drills).
   press on the board stepped back further takes it back. Nothing plays by itself: "Show their punishment"
   plays the engine's line (`punish`, up to 3 plies) a move per press ("Next"), the arrow showing the next one. The
   bubble says what it costs ("**Ba6??** drops a bishop (4...cxb2)", from `cost`). Learn names the line's move at
-  once; Test after a second miss or "Show answer", and counts the miss at once. Its arrow shows once the mistake is
+  once; Test after a second miss or "Show answer", and counts the miss at once. Its bubble offers Hint first. Its arrow shows once the mistake is
   taken back (never from the position after it). A judgment that fails counts as a try ("Not Nf3.", the move named in
   Learn, and in Test after a second). Leaving the trainer drops a mistake, a judgment and a premove. Try again isn't a
   new position: the tries and the miss stand, so a retried move can't count as right first time. In Test the
@@ -303,12 +316,16 @@ the endgame drills).
   the explorer). The coach bubble says what to do now, its left edge coloured by state (your move, right in green,
   your mistake red, their mistake to punish amber, line done), with its buttons inside (the mistake's, Next line and
   Keep playing at the end, Retry on an error). Under it: chips (side, level, mode) and where the drill is ("Line: move
-  3 of 5", "Past the line +2"), then Take back (greyed with nothing to take back), Restart line and, in Test, "Show
-  answer (h)", then one line of stats. The line's end says how it went ("Line done: 2 misses (Nf3, Ba6)"). On a
+  3 of 5", "Past the line +2"), then Take back (greyed with nothing to take back), Restart line and, in Test, "Hint
+  (h)", then one line of stats. **Hint is two steps** (Test, button or h): first only the piece to move, its square
+  lit (no arrow, no destination, no move named: "Hint: move this piece."), which makes the position no longer right
+  first time but isn't a miss; then "Show answer": the move drawn and named, a miss. With a mistake on the board the
+  Hint takes it back first, so the piece is lit where it stands. Learn has no Hint: its arrow teaches the move (after
+  a decline too: what's taught there is the answer, so the arrow shows at once). The line's end says how it went ("Line done: 2 misses (Nf3, Ba6)"). On a
   phone the bubble spans the panel and its buttons share rows, so it and the next thing to press sit under the board
   above the move bar. Learn mode shows the move as an arrow, Test hides it until it's shown. A miss is kept in the
   browser (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a
-  Test-mode answer right first time without Show answer ("Right first time") takes it off: following Learn's arrow
+  Test-mode answer right first time without a Hint ("Right first time") takes it off: following Learn's arrow
   isn't remembering. A saved setup with the plain Danish chosen preselects the three-pawn line.
 - **Levels**: Lichess bands with a rough chess.com equivalent; the default comes from a profile's rapid (else blitz)
   rating, a lichess rating taken as it is.
