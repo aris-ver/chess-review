@@ -17,7 +17,7 @@ import { bookTree } from '../desktop/book.js';
 import { nodeSqlite } from './db-node.js';
 import { Store } from './db.js';
 import { LichessExplorer, NoToken, ExplorerError, shape } from './lichess-explorer.js';
-import { GAMBITS, STRONG, Trainer, costText, openings, resetNamed } from './opening-trainer.js';
+import { GAMBITS, STRONG, TREE_OPENINGS, TREE_VARIANTS, Trainer, costText, openings, replay, resetNamed } from './opening-trainer.js';
 import { OpeningTrees, TreeMissing } from './opening-trees.js';
 import { memoryFiles } from './profiles-files.js';
 import { Profiles } from './profiles.js';
@@ -427,8 +427,11 @@ test('the list says which openings have built-in data, and offers the gambits th
     const italian = r.body.openings.find(o => o.name === 'Italian Game');
     assert.equal(italian.tree, true);
     assert.equal(r.body.openings.find(o => o.name === 'Ruy Lopez').tree, false);
+    // the Danish to 5.Bxb2, served by its tree, stands in for the plain one; a gambit the build dropped (Evans) isn't
+    // offered
     assert.deepEqual(r.body.gambits.map(o => [o.name, o.side, o.tree]), [['Danish Gambit', 'white', true]], 'only the gambits in the index');
-    assert.deepEqual(r.body.gambits[0].san, ['e4', 'e5', 'd4', 'exd4', 'c3']);
+    assert.deepEqual(r.body.gambits[0].san, ['e4', 'e5', 'd4', 'exd4', 'c3', 'dxc3', 'Bc4', 'cxb2', 'Bxb2']);
+    assert.deepEqual(Object.keys(r.body.gambits[0]).sort(), ['name', 'san', 'side', 'tree', 'uci']);
     r = await ask('GET', '/api/trainer/openings?q=italian');
     assert.deepEqual(r.body.openings.map(o => [o.name, o.tree]), [['Italian Game', true], ['Italian Game: Two Knights Defense, Fried Liver Attack', false]]);
     assert.deepEqual(r.body.gambits, []);
@@ -437,6 +440,122 @@ test('the list says which openings have built-in data, and offers the gambits th
     const r = await ask('GET', '/api/trainer/openings');
     assert.deepEqual([r.body.openings.every(o => o.tree === false), r.body.gambits], [true, []], 'a build without data');
   }, lichess);
+});
+
+// --- the Danish to 5.Bxb2 (TREE_VARIANTS), served by the Danish Gambit's tree ---
+
+const DANISH = GAMBITS.find(g => g.name === 'Danish Gambit').uci;      // the built (and searchable) line, to 3.c3
+const THREE = TREE_VARIANTS.find(v => v.name === 'Danish Gambit').uci;   // the offered one, to 5.Bxb2
+const TWO = [...DANISH, 'd4c3', 'b1c3'];
+const BC4 = THREE.slice(0, 7);
+
+/** The Danish for white at band 1000 (black to move) and strong (white to move), as the build makes it. */
+function danishTrees() {
+  const meta = (file, side) => ({ id: 'w-danish-gambit', file, side_to_move: side, max_ply: 15 });
+  const band = treeFile(meta('1000', 'black'), [
+    [['e2e4'], [['e7e5', 60], ['c7c5', 40]]],
+    [DANISH, [['d4c3', 70], ['d7d5', 30], ['g8f6', 3]]],
+    [BC4, [['c3b2', 60], ['d7d6', 20], ['g8f6', 20]]],
+    [THREE, [['g8f6', 50], ['f8b4', 50]]],
+    [TWO, [['b8c6', 70], ['d7d6', 30]]],
+  ]);
+  const strong = treeFile(meta('strong', 'white'), [[[...DANISH, 'd7d5'], [['e4d5', 80], ['d1d4', 20]]], [[...BC4, 'd7d6'], [['b1c3', 60], ['b2c3', 40]]]]);
+  const file = { file: 'x', positions: 1, bytes: 1, sha256: '' };
+  const index = { openings: [{ id: 'w-danish-gambit', name: 'Danish Gambit', side: 'white', uci: DANISH, max_ply: 15,
+    files: { 1000: { ...file, file: 'd.1000.bin' }, strong: { ...file, file: 'd.strong.bin' } } }] };
+  const files = { 'd.1000.bin': band, 'd.strong.bin': strong };
+  return new OpeningTrees({ index: async () => index, read: async rel => files[rel] ?? null });
+}
+
+test('the Danish variant replays, extends a built opening of the same side, and takes no mask bit', () => {
+  for (const v of TREE_VARIANTS) {
+    replay(v.uci);
+    const base = TREE_OPENINGS.find(o => o.uci.join(' ') === v.base.join(' '));
+    assert.ok(base && base.side === v.side, v.name);
+    assert.ok(v.uci.length > base.uci.length && base.uci.every((u, i) => v.uci[i] === u), `${v.name} extends ${base.name}`);
+    // told apart from the built opening by line (the Danish's shares its name)
+    assert.ok(!TREE_OPENINGS.some(o => o.uci.join(' ') === v.uci.join(' ')), `${v.name} is not built`);
+  }
+  // the mask bits follow this order: a change would misread every built file
+  assert.deepEqual(TREE_OPENINGS.map(o => o.name), ['Italian Game', 'Scotch Game', 'Ruy Lopez', 'Scandinavian Defense: 3.Nc3',
+    'Sicilian Defense: 2.Nf3', 'French Defense: Advance Variation', 'Caro-Kann Defense: Advance Variation', 'London System',
+    "Queen's Gambit", 'Italian Game: Two Knights Defense', 'Scandinavian Defense', 'Sicilian Defense', 'French Defense',
+    'Caro-Kann Defense', "Queen's Pawn Game: 1...d5", 'Danish Gambit', 'Evans Gambit', 'Scotch Gambit',
+    'Two Knights: Knight Attack (Fried Liver)', 'Smith-Morra Gambit', "King's Gambit", 'Blackmar-Diemer Gambit',
+    'Stafford Gambit', 'Englund Gambit', 'Albin Countergambit', 'Budapest Gambit', 'Traxler Counterattack']);
+});
+
+test("the Danish to 5.Bxb2 drills on the Danish's data with no token, Learn and Test", async () => {
+  const lichess = { calls: [], async moves(f, r) { this.calls.push(r.join(',')); throw new NoToken('no Lichess API token set'); } };
+  const at = (ask, line, history, over = {}) => ask('POST', '/api/trainer/position', { line, side: 'white', band: 1000, history, ...over });
+  await withRouter(async ask => {
+    // Learn, three pawns: 4...cxb2 is forced, then 5.Bxb2 is the book move
+    let r = await at(ask, THREE, BC4);
+    assert.deepEqual([r.status, r.body.forced, r.body.on_line], [200, 'c3b2', true]);
+    assert.deepEqual(r.body.replies.map(x => x.san), ['cxb2', 'd6', 'Nf6']);
+    r = await at(ask, THREE, THREE.slice(0, 8));
+    assert.deepEqual([r.body.mine, r.body.expected.uci, r.body.expected.source], [true, 'c1b2', 'book']);
+    // past the line: the replies after 5.Bxb2 from the same file
+    r = await at(ask, THREE, THREE, { stay_in_book: false });
+    assert.deepEqual(r.body.replies.map(x => x.san), ['Nf6', 'Bb4+']);
+    // Test: they may leave the line, and the strong players' move answers 4...d6
+    r = await at(ask, THREE, BC4, { stay_in_book: false });
+    assert.equal(r.body.forced, null);
+    assert.ok(r.body.replies.some(x => x.san === 'd6'));
+    r = await at(ask, THREE, [...BC4, 'd7d6'], { stay_in_book: false });
+    assert.deepEqual([r.body.expected.san, r.body.expected.source], ['Nxc3', 'popular']);
+    r = await at(ask, THREE, [...DANISH, 'd7d5'], { stay_in_book: false });
+    assert.deepEqual([r.body.expected.uci, r.body.expected.source], ['e4d5', 'popular']);
+    // the plain Danish (a search's, to 3.c3) is its own opening, on the same data
+    r = await at(ask, DANISH, DANISH.slice(0, 4));
+    assert.deepEqual([r.body.expected.uci, r.body.expected.source], ['c2c3', 'book']);
+    r = await at(ask, DANISH, DANISH, { stay_in_book: false });
+    assert.deepEqual(r.body.replies.map(x => x.san), ['dxc3', 'd5']);
+    assert.deepEqual(lichess.calls, [], 'Lichess never asked');
+  }, lichess, { openingTrees: danishTrees() });
+});
+
+test("a line's own moves are right on the line, in Learn and Test, however the engine rates them (the Danish's sacrifices)", async () => {
+  const D3 = [...DANISH, 'd4c3'];
+  // the engine thinks every gambit move loses (and 3...d5 4.Bc4): Black (to move) +6 after each
+  const losing = Object.fromEntries([THREE.slice(0, 7), THREE, DANISH, TWO, [...DANISH, 'd7d5', 'f1c4']].map(h => [keyAfter(h), 600]));
+  const eng = fakeEngine(losing), lichess = fakeLichess({});
+  const t = new Trainer(lichess, eng, danishTrees());
+  // the offered Danish's 4.Bc4 and 5.Bxb2, the plain Danish's 3.c3, a line of one's own to 4.Nxc3 (from the explorer)
+  for (const [line, history, move] of [[THREE, D3, 'f1c4'], [THREE, THREE.slice(0, 8), 'c1b2'], [DANISH, DANISH.slice(0, 4), 'c2c3'], [TWO, D3, 'b1c3']]) {
+    for (const stayInBook of [true, false]) {
+      const p = await t.position({ line, side: 'white', band: 1000, history, stayInBook });
+      assert.deepEqual([p.expected.uci, p.expected.source], [move, 'book'], `${move} is the line's move`);
+    }
+    const j = await t.judge({ line, side: 'white', history, move });
+    assert.deepEqual([j.ok, j.label, j.punish], [true, 'good', null], `${move} judged right`);
+  }
+  // off the line (Black left it with 3...d5) the engine judges again
+  const off = await t.judge({ line: THREE, side: 'white', history: [...DANISH, 'd7d5'], move: 'f1c4' });
+  assert.equal(off.ok, false);
+  // Test: after 4.Bc4 Black's replies come from the data, cxb2 (the line's) the most played
+  const r = await t.position({ line: THREE, side: 'white', band: 1000, history: THREE.slice(0, 7), stayInBook: false });
+  assert.equal(r.forced, null);
+  assert.deepEqual(r.replies.map(x => [x.san, x.share, !!x.line]), [['cxb2', 0.6, true], ['d6', 0.2, false], ['Nf6', 0.2, false]]);
+});
+
+test("Learn's declines: the band's replies off the line at each of their moves on it, from the data with no token", async () => {
+  const lichess = { calls: [], async moves(f, r) { this.calls.push(r.join(',')); throw new NoToken('no Lichess API token set'); } };
+  const t = new Trainer(lichess, fakeEngine(), danishTrees());
+  // 3...d5 (30 of 103), 4...d6 and 4...Nf6; not the line's moves, not 3...Nf6 (under 5%), nothing where the data has none,
+  // nothing at their first move (another opening, not a decline)
+  const d = await t.declines({ line: THREE, side: 'white', band: 1000 });
+  assert.deepEqual(d.map(x => [x.ply, x.uci, x.san, x.share]), [[5, 'd7d5', 'd5', 0.291], [7, 'd7d6', 'd6', 0.2], [7, 'g8f6', 'Nf6', 0.2]]);
+  assert.deepEqual(await t.declines({ line: THREE, side: 'white', band: 1200 }), [], 'no file for the band, no token: none');
+  await assert.rejects(t.declines({ line: THREE, side: 'white', band: 1234 }), /band/);
+  // no data and no token: none, not an error
+  assert.deepEqual(await new Trainer(lichess, fakeEngine()).declines({ line: ITALIAN, side: 'white', band: 1000 }), []);
+  await withRouter(async ask => {
+    let r = await ask('POST', '/api/trainer/declines', { line: THREE, side: 'white', band: 1000 });
+    assert.deepEqual([r.status, r.body.declines.length], [200, 3]);
+    r = await ask('POST', '/api/trainer/declines', { line: 'x', side: 'white', band: 1000 });
+    assert.equal(r.status, 400);
+  }, lichess, { openingTrees: danishTrees() });
 });
 
 // --- Test mode's judge, Keep playing, the work ahead ---

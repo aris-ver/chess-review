@@ -10,6 +10,8 @@
 //   POST /api/trainer/position        {line, side, band, history, stay_in_book?, extra?}: the trainer's view of the
 //                                     position after `history` (Trainer.position); extra up to MAX_PLIES (Keep playing)
 //   POST /api/trainer/judge           {line, side, history, move}: a wrong move tried on your turn, judged (Trainer.judge)
+//   POST /api/trainer/declines        {line, side, band}: {declines: [{ply, uci, san, share, games}]}, the replies off the
+//                                     line Learn's "Declines it" teaches (Trainer.declines)
 //   POST /api/trainer/prefetch        position's body at your turn: works out what likely comes next while you think
 //                                     (trainer-ahead.js); answers at once {ok: true}, the work goes on behind
 //
@@ -21,7 +23,7 @@ import { fenKey } from '../core/fen.js';
 import { NoEvalError, robustMultipv } from './explore.js';
 import { BadRequest, badInput, json, jsonBody } from './http.js';
 import { ExplorerError, LichessExplorer, NoToken } from './lichess-explorer.js';
-import { GAMBITS, MAX_PLIES, Trainer, openings, replay } from './opening-trainer.js';
+import { MAX_PLIES, OFFERED_GAMBITS, Trainer, openings, replay } from './opening-trainer.js';
 import { OpeningTrees } from './opening-trees.js';
 import { TreeMissing, ensureTree } from './openings.js';
 import { Ahead, noLichess } from './trainer-ahead.js';
@@ -119,7 +121,7 @@ export async function handle(router, method, url, body) {
     // the gambits the built-in data has (the build drops some): their own group under the popular list
     const gambits = [];
     if (!q && trees) {
-      for (const g of GAMBITS) if (await trees.has(g.uci, g.side)) gambits.push({ ...g, san: replay(g.uci).sans });
+      for (const { name, uci, side } of OFFERED_GAMBITS) if (await trees.has(uci, side)) gambits.push({ name, uci, side, san: replay(uci).sans });
     }
     return json({ openings: await tagged(openings(q)), gambits: await tagged(gambits) });
   }
@@ -140,6 +142,17 @@ export async function handle(router, method, url, body) {
     }
     await env.files.writeText(TOKEN_FILE, token);
     return json({ ok: true });
+  }
+  if (method === 'POST' && what === 'declines') {
+    const b = jsonBody(body), line = list(b.line ?? []);
+    try {
+      if (!line) throw new BadRequest('line: a list of UCI moves');
+      return json({ declines: await trainerOf(router).declines({ line, side: b.side ?? 'white', band: Number(b.band ?? 1000) }) });
+    } catch (e) {
+      if (e instanceof ExplorerError) return json({ error: e.message }, 502);
+      if (badInput(e)) return json({ error: e.message }, 400);
+      throw e;
+    }
   }
   if (method === 'POST' && (what === 'position' || what === 'judge' || what === 'prefetch')) {
     const b = jsonBody(body);

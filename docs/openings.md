@@ -208,10 +208,19 @@ the endgame drills).
   on your turn, when the move chosen leads to a position the band's file doesn't have with `MIN_GAMES` games, the
   first equally good move (`also`, within `ALSO_OK`) that does is played instead (`covered: true`; the first stays
   right); on theirs, where the file has no games or too few, the engine plays for them (one reply,
-  `source: 'engine'`, and a `note`; the page heads the replies "the engine replies"), and your move after it is the
+  `source: 'engine'`, and a `note`; the page says so in the bubble), and your move after it is the
   engine's as below `MIN_GAMES`. With a token none of this applies. Files that can't be read (offline, a failed
   download) with no token: a 502 "Couldn't load this opening's data". `GET /api/trainer/openings` marks each opening
-  `tree: true|false` (the exact line and side) and returns the gambits the build kept as `gambits`. The page starts
+  `tree: true|false` (the exact line and side) and returns the gambits the build kept as `gambits`.
+  **Variants** (`TREE_VARIANTS`, 2026-12-13): named lines inside a built opening, offered as openings of their own
+  with no build of their own: the files are keyed by position, so `OpeningTrees.entry()` serves a variant from its
+  base opening's files (`treeLine()`), and every reader (`has`, `for`, `Trainer.source`, the work ahead) works
+  for it unchanged. They take no mask bit (not in `TREE_OPENINGS`, whose order the built files depend on). The
+  gambits group (`OFFERED_GAMBITS`) has one "Danish Gambit", the line to 4.Bc4 cxb2 5.Bxb2, in place of the plain
+  one (to 3.c3), which a search still finds under the same name: openings are told apart by line and side everywhere
+  (the list, the saved setup, the misses, the routes), never by name. A saved setup with the plain Danish or the
+  briefly offered two-pawn line (4.Nxc3) restores to it. The Danish's data runs about 6
+  plies past 5.Bxb2 (`max_ply` 15), then the engine plays on as past any opening's data. The page starts
   a drill on a `tree` opening without a token (the token box says it is optional) and shows "Loading the opening
   data" while the first position reads its files. A drill that falls back to Lichess mid-line mixes one month's counts
   with all time: shares stay comparable. The desktop reads `index.json` and the files from
@@ -240,10 +249,22 @@ the endgame drills).
   `TREES_TAG` in `paths.js`; a test checks they agree), upload, push. The web build copies the files to
   `web-dist/trees/<tag>/` (cached for a year: the tag is in the path); the desktop build puts them flat in
   `resources/opening-trees`, an extraResource beside app.asar, and leaves `js/tools/` out of the app.
-- **Your moves**: the opening's line while on it; after it, the move 2000+ players make most unless the engine says
+- **Your moves**: the opening's line while on it, always right in both modes whatever the engine thinks of it (a
+  gambit's sacrifices are the line: `judge()` returns the line's own move `ok` with no search); after it, the move 2000+ players make most unless the engine says
   it gives away over 5 win %, else the engine's; after an opponent's mistake (8+ win %), the engine's refutation.
   Off the line, any move the search's MultiPV lines put within 2 win % of the best counts as right too (`also`), so
   an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer.
+- **Learn, "Declines it"** (the setup's "Their moves": Follows the line | Declines it, remembered; Learn only, Test
+  plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players
+  at your level make there instead (`POST /api/trainer/declines`, `Trainer.declines`: at each of their moves on
+  the line but neither side's first, the band's replies other than the line's move with 5%+ of the games, the top 3,
+  where the position has `MIN_GAMES`; from the built-in data, or Lichess with a token; none is an empty list).
+  Which one: one not covered yet for this opening, side and level (`localStorage.otDeclines`), weighted by the
+  square root of its share so rarer and later ones come up too; any once all are covered. The bubble says "They
+  declined: 4...Nf6 (12% at your level). Here you play Nxc3." with the move's arrow (the trainer's move as past the
+  line: the strong players', unless the engine vetoes it; a decline that's a mistake is punished), and the line goes
+  on about 4 moves past it (`extra`), the same mistake flow. The panel counts "Declines covered: 3 of 7". The Danish
+  at 1000-1199: 2...Nc6, 2...d6, 2...f6, 3...Nc6, 4...Nf6, 4...Nc6, 4...d6.
 - **Their moves**: the band's replies (3%+ of games, up to 5, covering 92%), each with its share and its win % loss;
   the line's move is always among them. **Learn** keeps the opponent on the line, then walks the band's replies in
   turn, most common first, so successive lines cover each branch once. **Test** lets the opponent leave the line from
@@ -261,25 +282,51 @@ the endgame drills).
   the built-in data covers are worked out, so a token user's opening without data gets none and can't hit the
   explorer's rate limit. The page asks for your next turn as soon as it picks their
   reply, and plays the reply about 600 ms after your move however soon the answer came.
-- **Test mode, a wrong move** (`POST /api/trainer/judge`, `Trainer.judge`): judged from the turn's own search (the
-  move among its MultiPV lines) or a search of the position after it. Off the line and within `ALSO_OK`: right. A fine
-  move that isn't the line's (under `INACCURACY`): "fine, but this line plays something else", try again. An
-  inaccuracy or worse stays on the board and the engine punishes it: the first 3 plies of its line after the move
-  played out, with what it costs ("drops a knight for a pawn" when the material is clear, else the win % given
-  away, or the mate), then it all goes back for another try. A second wrong try, or Hint, shows the answer; both
-  count as a miss. The replies' labels and the red arrows of their mistakes stay hidden in Test until you've
-  answered (they'd give the punishment away), and so does the prompt: Test says "Your move" whatever the move to find;
-  that their move was a mistake, and how many play it, comes after your answer.
+- **A wrong move, both modes** (`POST /api/trainer/judge`, `Trainer.judge`; since 2026-12-13): judged from the
+  turn's own search (the move among its MultiPV lines) or a search of the position after it. Off the line and within
+  `ALSO_OK`: right. A fine move that isn't the line's (under `INACCURACY`): straight back ("fine, but this line
+  plays Bc4" in Learn, "...something else. Try again." in Test), not a try used up. An inaccuracy or worse **stays on
+  the board**, marked as your mistake (the square coloured and the badge, as in a review), with their punishing reply
+  as a red arrow, until you take it back: Try again, Take back, or picking up one of your pieces (on its square now or
+  before the mistake; their pieces can't be picked up); ← to just before it and another move is judged afresh, and a
+  press on the board stepped back further takes it back. Nothing plays by itself: "Show their punishment"
+  plays the engine's line (`punish`, up to 3 plies) a move per press ("Next"), the arrow showing the next one. The
+  bubble says what it costs ("**Ba6??** drops a bishop (4...cxb2)", from `cost`). Learn names the line's move at
+  once; Test after a second miss or "Show answer", and counts the miss at once. Its bubble offers Hint first. Its arrow shows once the mistake is
+  taken back (never from the position after it). A judgment that fails counts as a try ("Not Nf3.", the move named in
+  Learn, and in Test after a second). Leaving the trainer drops a mistake, a judgment and a premove. Try again isn't a
+  new position: the tries and the miss stand, so a retried move can't count as right first time. In Test the
+  replies' labels stay hidden until you've answered, and the prompt says "Your move" whatever the move to find.
+- **Nothing on their turn**: while their move comes the board shows only the last move; no arrows of their replies
+  (in either mode), and the replies table only once their move is on the board (Learn: "How players at this level
+  replied", folded by default, open or shut as you last left it, `localStorage.otRepliesOpen`; Test: once you've
+  answered). Where the engine played for them the bubble says so, with the token suggestion once a drill (no token).
+- **Premoves** (the trainer's board only): while their move comes, or your turn's answer is on its way, pick up any
+  piece of yours (tap-tap or drag) and put it on any square it could reach on an empty board (`premoveDests`, as
+  chessground does, so 5.Bxb2 can be set while b2 still has your pawn). The two squares are tinted and the piece
+  stays put; the moment it's your turn it's played if legal (a pawn reaching the last rank queens) and judged like
+  any move, else dropped quietly. Another tap, a right-click or Esc (before Esc stops the drill) cancels it, as do
+  Take back, Restart line, Stop and Next line. Not while a mistake is on the board or being judged.
 - **Keep playing**: a line ending `extra` plies past the opening's line (`end_kind: 'extra'`) can go on by another
   10 at a time, the same game and rules, up to `MAX_PLIES` (60, move 30: `end_kind: 'cap'`, said so).
 - **Page**: the review board in the explorer's layout (`body.openings.otrain`), the setup and the replies table in
   `#otbox`. The setup (`body.otsetup`) is one screen: a sentence, the list (scrolling in its own box), side,
   level, mode, and Start at the foot; on a phone the board hides until the drill starts. A drill (`body.otrun`) has
   Stop in the panel's header; Stop, Back and Esc go to the setup with the choices kept, Back again goes Home (or to
-  the explorer). The coach bubble's title says what to do now. Learn mode shows the move as an arrow, Test hides it
-  until it's shown. A miss is kept in the browser
-  (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a Test-mode
-  answer right first time without a hint ("Recalled") takes it off: following Learn's arrow isn't remembering.
+  the explorer). The coach bubble says what to do now, its left edge coloured by state (your move, right in green,
+  your mistake red, their mistake to punish amber, line done), with its buttons inside (the mistake's, Next line and
+  Keep playing at the end, Retry on an error). Under it: chips (side, level, mode) and where the drill is ("Line: move
+  3 of 5", "Past the line +2"), then Take back (greyed with nothing to take back), Restart line and, in Test, "Hint
+  (h)", then one line of stats. **Hint is two steps** (Test, button or h): first only the piece to move, its square
+  lit (no arrow, no destination, no move named: "Hint: move this piece."), which makes the position no longer right
+  first time but isn't a miss; then "Show answer": the move drawn and named, a miss. With a mistake on the board the
+  Hint takes it back first, so the piece is lit where it stands. Learn has no Hint: its arrow teaches the move (after
+  a decline too: what's taught there is the answer, so the arrow shows at once). The line's end says how it went ("Line done: 2 misses (Nf3, Ba6)"). On a
+  phone the bubble spans the panel and its buttons share rows, so it and the next thing to press sit under the board
+  above the move bar. Learn mode shows the move as an arrow, Test hides it until it's shown. A miss is kept in the
+  browser (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a
+  Test-mode answer right first time without a Hint ("Right first time") takes it off: following Learn's arrow
+  isn't remembering. A saved setup with the plain Danish chosen preselects the three-pawn line.
 - **Levels**: Lichess bands with a rough chess.com equivalent; the default comes from a profile's rapid (else blitz)
   rating, a lichess rating taken as it is.
 

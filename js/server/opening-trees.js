@@ -11,7 +11,7 @@ import { fenKey } from '../core/fen.js';
 import { decodeTree } from '../core/tree-file.js';
 import { nameOf } from '../core/opening-tree.js';
 import { gunzip } from '../core/endgame-table.js';
-import { STRONG } from './opening-trainer.js';
+import { STRONG, treeLine } from './opening-trainer.js';
 
 /** A file the index lists can't be read (offline, a 404, a damaged file): not the same as "no data for this position". */
 export class TreeMissing extends Error {}
@@ -41,11 +41,12 @@ export class OpeningTrees {
   async entry(uci, side) {
     const idx = await this.index();
     if (!idx?.openings) return null;
-    const line = uci.join(' ');
+    // a variant (TREE_VARIANTS) is served by its base opening's files
+    const line = treeLine(uci, side).join(' ');
     return idx.openings.find(o => o.side === side && o.uci.join(' ') === line) ?? null;
   }
 
-  /** Whether there is a tree for exactly this line and side. */
+  /** Whether there is a tree for exactly this line and side (or the variant of a built opening it is). */
   async has(uci, side) {
     return !!(await this.entry(uci, side));
   }
