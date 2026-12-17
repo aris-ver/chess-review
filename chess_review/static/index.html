@@ -1315,7 +1315,7 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
         <div class="tcredit" id="tcredit"></div>
       </div>
       <div class="tpanel">
-        <div class="ttabs" id="ttabs"><button data-tab="pieces" class="active">Pieces</button><button data-tab="board">Board</button><button data-tab="sound">Sounds</button><button data-tab="ratings">Ratings</button><button data-tab="analysis" id="ttab-analysis" class="hidden">Analysis</button></div>
+        <div class="ttabs" id="ttabs"><button data-tab="pieces" class="active">Pieces</button><button data-tab="board">Board</button><button data-tab="sound">Sounds</button><button data-tab="ratings">Ratings</button><button data-tab="review">Review</button><button data-tab="analysis" id="ttab-analysis" class="hidden">Analysis</button></div>
         <div class="tgrid" id="tgrid"></div>
         <div class="tsounds hidden" id="tsounds"></div>
         <div class="tactions" id="tactions">
@@ -2405,6 +2405,8 @@ const changed = () => Object.keys(THEME_DEFAULT).some(k => settings.pend[k] !== 
 const ANALYSIS_TILES = [['fast', 'Fast', 'About twice as quick, slightly less deep'], ['full', 'Full', 'The deepest analysis, about twice as long']];
 const RATING_TILES = [['chesscom', 'chess.com', "The trainer's data is Lichess games; chess.com ratings are a rough conversion"],
                       ['lichess', 'Lichess', "The scale the trainer's data uses, with no conversion"]];
+const REVIEW_TILES = [['manual', 'Step through', 'The moves fill in as they are analysed; you go through them yourself'],
+                      ['live', 'Live preview', 'The board plays the game as the analysis reaches each move']];
 function renderSettings() {
   const p = settings.pend;
   // Analysis: only where the engine offers a fast analysis (not the phones' lite one)
@@ -2423,18 +2425,26 @@ function renderSettings() {
       `<span class="tb" style="background-image:url('themes/boards/${t.thumb}')"></span><span class="tn">${esc(t.name)}</span>`)).join('');
   else if (settings.tab === 'analysis')
     html = ANALYSIS_TILES.map(([id, name, what]) => tile(id, id === analysisDefault(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
+  else if (settings.tab === 'review')
+    html = REVIEW_TILES.map(([id, name, what]) => tile(id, (id === 'live') === livePreview(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
   else if (settings.tab === 'ratings')
     html = RATING_TILES.map(([id, name, what]) => tile(id, id === ratingScale(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
   else
     html = THEMES.sounds.map(t => tile(t.id, t.id === p.sound, `<span class="tn">${esc(t.name)}</span><span class="ta">${esc(t.author)}</span>`)).join('');
   $('tgrid').innerHTML = html;
-  const instant = settings.tab === 'analysis' || settings.tab === 'ratings';
+  const instant = settings.tab === 'analysis' || settings.tab === 'ratings' || settings.tab === 'review';
   $('tgrid').classList.toggle('modes', instant);
   $('tactions').classList.toggle('hidden', instant);     // saved as it is picked: nothing to apply
   $('tgrid').querySelectorAll('.tile').forEach(b => b.onclick = () => {
     if (settings.tab === 'ratings') {
       try { localStorage.setItem('ratingScale', b.dataset.id); } catch (e) {}
       toast(`Ratings shown on the ${b.dataset.id === 'lichess' ? 'Lichess' : 'chess.com'} scale`);
+      renderSettings();
+      return;
+    }
+    if (settings.tab === 'review') {
+      try { localStorage.setItem('livePreview', b.dataset.id === 'live' ? 'on' : 'off'); } catch (e) {}
+      toast(b.dataset.id === 'live' ? 'Reviews play out live as they are analysed' : 'Reviews load while you step through them yourself');
       renderSettings();
       return;
     }
@@ -6075,6 +6085,9 @@ function renderAnalyseBox(job) {
 // Fast | Full changes it for one review. Only where the engine offers a fast analysis (api/engine's fast_nodes).
 const analysisDefault = () => { try { return localStorage.getItem('analysis') === 'fast' ? 'fast' : 'full'; } catch (e) { return 'full'; } };
 const fastOffered = () => !!(state.engine && state.engine.fast_nodes);
+// Live preview (Settings' Review tab, off by default): the board plays the game on its own as the analysis reaches each
+// move. Off, the moves fill in while the board stays put; Play (or the coach's "Follow the analysis") follows it on demand.
+const livePreview = () => { try { return localStorage.getItem('livePreview') === 'on'; } catch (e) { return false; } };
 const MODE_HINT = { fast: 'About twice as quick, slightly less deep. You can re-analyse at full depth later.',
                     full: 'The deepest analysis. Takes about twice as long.' };
 function setAnalysisDefault(mode) {
@@ -6089,11 +6102,11 @@ async function startReview(mode = analysisDefault()) {
   jobsNow = [d.job, ...jobsNow];
   reviewStarted(d.job);
   renderAnalyseBox(d.job);
-  // the board plays the game along with the analysis, from the start unless the user is somewhere in it
+  // the board plays the game along with the analysis (live preview), from the start unless the user is somewhere in it
   state.livePlayed.add(state.game.id);
   syncLive();
   if (state.ply >= line().length) go(0, true);
-  startPlay(true);
+  if (livePreview()) startPlay(true);
   pollStatus();
 }
 // A fast review searched again at full depth: the review stays as it is meanwhile, and is redrawn as it ends.
@@ -6257,7 +6270,7 @@ async function pollStatus() {
         }
         // a game opened at its start while its analysis runs (started from the list, say): play along, once; not
         // while a finished fast review is searched again in full, whose moves are all there already
-        if (!state.livePlayed.has(g.id) && state.deepening !== g.id && state.ply === 0 && !state.variation) { state.livePlayed.add(g.id); startPlay(true); }
+        if (livePreview() && !state.livePlayed.has(g.id) && state.deepening !== g.id && state.ply === 0 && !state.variation) { state.livePlayed.add(g.id); startPlay(true); }
         const [done] = jobProgress(gj);
         if (gj.status !== 'queued' && done !== gameWatch.at) { gameWatch.at = done; await reloadGame(); }
         renderAnalyseBox(gj);
@@ -7587,7 +7600,7 @@ else if (location.search.includes('selftest')) (async () => {
     const K = Math.min(Math.max(8, nBook + 4), real.moves.length - 4);   // past the book: these moves wait for evals
     const partial = upTo => ({ ...real, analysed: 0.5, moves: real.moves.map((m, i) => i < upTo ? m : { ...m, wp_white: null, label: m.label === 'book' ? 'book' : null }) });
     pollGen++; stopPolling(); dropVariation(); renderMoveList();     // pollGen: an in-flight poll would overwrite the faked jobs
-    // Start review on a game not analysed yet: the overview's button starts the analysis (the POST faked), the moves show and the board follows, quietly
+    // Start review on a game not analysed yet: the overview's button starts the analysis (the POST faked) and the moves show; with live preview on, the board follows, quietly
     state.game = { ...partial(0), analysed: 0 }; jobsNow = []; syncLive(); setTab('overview'); renderOverview(); go(0);
     const realFetch = window.fetch;
     // Fast | Full under the button where the engine offers a fast analysis, preselected from the default
@@ -7595,11 +7608,26 @@ else if (location.search.includes('selftest')) (async () => {
     say(`Fast | Full: offered ${fastOffered()}, control ${!!modeCtl}, picked ${picked ? picked.dataset.mode : '-'} (default ${analysisDefault()}) ` +
         `${!!modeCtl === fastOffered() && (!modeCtl || picked.dataset.mode === analysisDefault()) ? 'ok' : 'BAD'}`);
     let posted = '';
-    window.fetch = (input, init = {}) => init.method === 'POST' && String(input).includes('/analyse/') && (posted = String(input))
-      ? Promise.resolve(new Response(JSON.stringify({ job: { id: -1, kind: 'analyse', profile: state.profile, game: real.id, status: 'running', done: 0, total: 2 } })))
-      : realFetch(input, init);
-    const cta = $('ov-analyse');
-    try { if (cta) await cta.onclick(); } finally { window.fetch = realFetch; pollGen++; stopPolling(); }
+    const savedLive = localStorage.getItem('livePreview');
+    const pressStart = async lp => {
+      localStorage.setItem('livePreview', lp);
+      window.fetch = (input, init = {}) => init.method === 'POST' && String(input).includes('/analyse/') && (posted = String(input))
+        ? Promise.resolve(new Response(JSON.stringify({ job: { id: -1, kind: 'analyse', profile: state.profile, game: real.id, status: 'running', done: 0, total: 2 } })))
+        : realFetch(input, init);
+      const b = $('ov-analyse');
+      try { if (b) await b.onclick(); } finally { window.fetch = realFetch; pollGen++; stopPolling(); }
+      return b;
+    };
+    // live preview off (the default): the moves fill in, the board stays at the start until the user moves it
+    const ctaOff = await pressStart('off');
+    await new Promise(r => setTimeout(r, 800));
+    say(`Start review, live preview off: tab ${state.tab}, playing=${!!state.playing}, ply ${state.ply} (expect 0), quiet=${state.quiet} ` +
+        `${ctaOff && state.tab === 'moves' && !state.playing && state.ply === 0 && !state.quiet ? 'ok' : 'BAD'}`);
+    // live preview on: the same again, and the board follows
+    stopPlay(); state.livePlayed.delete(real.id);
+    state.game = { ...partial(0), analysed: 0 }; jobsNow = []; syncLive(); setTab('overview'); renderOverview(); go(0);
+    const cta = await pressStart('on');
+    if (savedLive == null) localStorage.removeItem('livePreview'); else localStorage.setItem('livePreview', savedLive);
     say(`Start review asked for ${posted} ${posted.endsWith(`?mode=${analysisDefault()}`) ? 'ok' : 'BAD'}`);
     const dots = () => !!$('now').querySelector('.dots');
     say(`Start review (not analysed): button ${!!cta}, tab ${state.tab}, frontier ${liveFrontier()} (expect the ${nBook} book moves, no evals yet), playing=${!!state.playing}, quiet=${state.quiet}, coach dots=${dots()} ` +
