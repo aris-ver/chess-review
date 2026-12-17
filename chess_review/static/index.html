@@ -652,6 +652,8 @@ svg.dclk { width: 1em; height: 1em; vertical-align: -.14em; color: #e8b83a; }   
 #homecont { flex-wrap: nowrap; cursor: pointer; margin: 4px 0 0; border-color: var(--accent); }
 #homecont .cbody { min-width: 0; } #homecont .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #homecont .chev { color: var(--accent); font-size: 24px; line-height: 1; flex: none; }
+#homecont .x { flex: none; background: none; border: 0; color: var(--muted); font-size: 14px; line-height: 1; padding: 6px; margin: -6px -8px -6px 0; cursor: pointer; }
+#homecont .x:hover { color: var(--text, inherit); }
 body.drill .player .cap { display: none; }     /* an ending has no captures to count: the full set would read as all taken */
 body.drill .phead .ptlvl { display: none; }     /* the level is in the box under it (Level 2 of 5) */
 /* a drill's move budget: a block per move allowed */
@@ -1558,7 +1560,7 @@ const NAVIGATES = 'a[href^="#"], [data-go], .card.pztile:not([aria-controls]), .
 document.addEventListener('click', e => {
   if (!e.detail || !e.isTrusted || !e.target.closest) return;
   const pressed = e.target.closest('.pressed');
-  if (!pressed || !e.target.closest(NAVIGATES) || e.target.closest('.card.profile :is(.pin, .x)')) return;   // (a row's pin and remove stay)
+  if (!pressed || !e.target.closest(NAVIGATES) || e.target.closest('.card.profile :is(.pin, .x), #homecont .x')) return;   // (a row's pin and remove stay)
   e.preventDefault(); e.stopImmediatePropagation();
   if (pressedEl === pressed) pressedEl = null;
   pressed.classList.remove('pressed');
@@ -2309,8 +2311,8 @@ async function showHome() {
   document.body.classList.remove('sandbox', 'puzzle'); stopSandboxStream();
   state.game = null; state.profile = null; state.games = null; dropVariation(); stopPlay();
   setContext(false); $('crumb').textContent = '';
-  const srcs = puzzleSources();     // the reviews due: the strip's, and each profile's badge
-  await Promise.all([renderPuzzleCards(srcs), renderProfiles(srcs), renderDrillTile()]);     // all drawn before the first screen shows (#boot)
+  const srcs = puzzleSources();     // the reviews due: each profile's badge
+  await Promise.all([renderPuzzleCards(), renderProfiles(srcs), renderDrillTile()]);     // all drawn before the first screen shows (#boot)
   pollStatus();
   // the desktop app left open: a newer release found (at most an hour after it comes) downloads by itself
   if (state.update && state.update.enabled) checkUpdate();
@@ -4143,27 +4145,39 @@ function nextPuzzle() {
   if (c) { goTo(c.n < c.size ? `#/packs/${c.pack}/${c.stage}/${c.n + 1}` : '#/packs/' + c.pack); return; }   // the end of a stage: back to the ladder
   pz.sources = null; goTo(dealHash(pz.source));
 }
-// The home's one next thing to do (shown on phones): a streak at stake today, then reviews due, then the drill played
-// last, then a daily not played yet. Each tile's render fills in its part and redraws it.
-const homeNext = { daily: null, due: 0, duePid: null, drill: null };
+// The home's one next thing to do: a streak at stake today, then the drill played last, then a daily not played yet.
+// Reviews due are not one of them: each profile's card has its own "N due" badge. Its ✕ puts it away until tomorrow.
+// Each tile's render fills in its part and redraws it.
+const homeNext = { daily: null, drill: null };
+const homeNextDay = () => new Date().toDateString();
 function renderHomeNext() {
-  const el = $('homecont'), { daily: d, due, drill: c } = homeNext;
+  const el = $('homecont'), { daily: d, drill: c } = homeNext;
+  let away = null; try { away = localStorage.getItem('homeNextAway'); } catch (e) {}
   const daily = (src, who) => ({ go: '#/daily', cover: coverHtml('daily', null, new Date().getDate()), src, who });
-  const it = d && !d.played && d.streak ? daily(`Keep your ${d.streak}-day streak`, `Puzzle of the day #${d.n}`)
-    : due ? { go: `#/p/${homeNext.duePid}/puzzles`, cover: coverHtml('mine'), src: 'Due for review', who: `${due} puzzle${due > 1 ? 's' : ''} from your games` }
+  const it = away === homeNextDay() ? null
+    : d && !d.played && d.streak ? daily(`Keep your ${d.streak}-day streak`, `Puzzle of the day #${d.n}`)
     : c && DRILL_ENDINGS[c.ending] ? { go: '#/drills/' + c.ending, cover: coverHtml('d-' + c.ending), src: 'Pick up where you left off',
       who: `${DRILL_ENDINGS[c.ending].name} · ${drillLevelName(c.level, c, 'mid')}` }
     : d && !d.played ? daily('Today', `Puzzle of the day #${d.n} is waiting`) : null;
   el.classList.toggle('hidden', !it);
   if (!it) return;
-  el.innerHTML = `${it.cover}<div class="cbody"><span class="src">${esc(it.src)}</span><span class="who">${esc(it.who)}</span></div><span class="chev" aria-hidden="true">›</span>`;
+  el.innerHTML = `${it.cover}<div class="cbody"><span class="src">${esc(it.src)}</span><span class="who">${esc(it.who)}</span></div><span class="chev" aria-hidden="true">›</span>` +
+    `<button type="button" class="x" title="Hide until tomorrow" aria-label="Hide until tomorrow">✕</button>`;
   el.dataset.go = it.go;
 }
-$('homecont').onclick = e => { location.hash = e.currentTarget.dataset.go; };
-$('homecont').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = e.currentTarget.dataset.go; } };
-// the home tiles: the daily, the packs done; the reviews due from your games, for the strip (srcs: a promise of
-// puzzleSources(), Home's one ask for them)
-async function renderPuzzleCards(srcs = puzzleSources()) {
+$('homecont').onclick = e => {
+  if (e.target.closest('.x')) {
+    try { localStorage.setItem('homeNextAway', homeNextDay()); } catch (err) {}
+    renderHomeNext(); return;
+  }
+  location.hash = e.currentTarget.dataset.go;
+};
+$('homecont').onkeydown = e => {
+  if (e.target !== e.currentTarget) return;     // the ✕ has its own Enter and space
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = e.currentTarget.dataset.go; }
+};
+// the home tiles: the daily, the packs done
+async function renderPuzzleCards() {
   renderCovers($('home'));
   const packs = fetch('api/puzzles/packs').then(r => r.json()).then(d => {
     const dl = d.daily, r = dl.result;
@@ -4175,10 +4189,6 @@ async function renderPuzzleCards(srcs = puzzleSources()) {
     const packs = n => `${n} pack${n > 1 ? 's' : ''}`;     // every one done perfect: just that
     if (done) $('card-packs-desc').textContent = perfect === done ? `${packs(done)} perfect 👑` : `${packs(done)} done${perfect ? ` · ${perfect} perfect 👑` : ''}`;
   }).catch(() => {});
-  // the strip goes to the profile with the most due
-  const mine = ((await srcs) || []).filter(s => s.id !== 'lichess' && s.count && s.stats.due).sort((a, b) => b.stats.due - a.stats.due);
-  homeNext.due = mine.reduce((n, s) => n + s.stats.due, 0); homeNext.duePid = mine.length ? mine[0].profile : null;
-  renderHomeNext();
   return packs;     // the daily's card says which one is waiting: in place before the home screen shows
 }
 
@@ -5539,7 +5549,7 @@ async function pollBuild() {
 }
 function onBuildChange() {     // puzzles came or went, or the build moved on: the screens that show it
   if (!$('pzpick').classList.contains('hidden')) renderPersonal();
-  else if (!$('home').classList.contains('hidden')) { const s = puzzleSources(); renderPuzzleCards(s); renderProfiles(s); }
+  else if (!$('home').classList.contains('hidden')) { renderPuzzleCards(); renderProfiles(puzzleSources()); }
   else if (state.profile) pollStatus();     // a review or list of the profile: the game the build is on says so
 }
 pollBuild();
