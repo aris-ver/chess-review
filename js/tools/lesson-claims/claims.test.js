@@ -375,6 +375,7 @@ test('a move that gives too much away fails, shown or to find; a mistake of thei
   const [,, given] = judge(at(2, ev(0.7)), { gives, used });
   assert.deepEqual([given.problem, given.given, [...used]], [undefined, 'the gambit of this line', ['2.Ng5']]);
   assert.match(judge(at(4, ev(0.7)), { gives })[4].problem, /gives too much away/);
+  assert.match(judge(at(2, ev(1.71)), { gives })[2].problem, /gives too much away$/);        // no reason excuses a blunder
   const bad = at(3, ev(1)), task = { type: 'mistake', move: { fen: 'f', uci: 'Nc6' } };
   assert.match(judge(bad)[3].problem, /no text says so/);
   assert.equal(judge(bad)[3].mistake, true);
@@ -414,6 +415,22 @@ test('it rejects "Black\'s best defence" for 5...d5, once the engine is asked', 
   // the engine's numbers there, 500,000 nodes: 5...Nf6 +0.57, 5...d5 +0.12
   const r = await settle(task, async (f, only) => (only ? { v: 0.12, best: 'd7d5' } : { v: 0.57, best: 'g8f6' }));
   assert.equal(r.ok, false);
+});
+
+test('who is ahead in the text is who the claims say is', () => {
+  const at = (note, claims) => problems('danish-3-bb4', setMove(18, note, claims));
+  const wrong = /its claims don't put (you|them) ahead/;
+  assert.doesNotMatch(at('You are a knight up for two pawns.', ['material +knight -2 pawns']), wrong);
+  assert.doesNotMatch(at('You are two pawns down.', ['material +knight -2 pawns']), wrong);
+  assert.doesNotMatch(at('White is ahead.', ['wins knight']), wrong);
+  assert.match(at('You are a pawn up.', ['material +knight -2 pawns']), wrong);
+  assert.match(at('Black is ahead.', ['material +knight -2 pawns']), wrong);
+  assert.match(at('White is winning.', ['winning black']), wrong);
+  assert.match(problems('danish-3-d5', l => { l.end = 'You are ahead.'; l.claims.end = ['material even']; }), wrong);
+});
+
+test('a piece pinned to its queen can move: "can\'t move" needs more than the pin', () => {
+  assert.match(problems('danish-2-d6', setMove(11, 'The bishop pins your knight, so it can\'t move.', ['pins Bg4 f3 d1'])), /says "can't move"/);
 });
 
 test('the claims never reach the page', async () => {

@@ -32,7 +32,7 @@ finds a file that isn't listed yet.
 - a move: `[san, note, arrows, claims]`. Arrows are from-to pairs: what yours threatens or prepares, what theirs
   threatens. `[]` when there are claims but no arrows.
 - `gives: { '4.Bc4': 'the gambit: a third pawn' }` (beside `uci`): a shown move of yours that gives away more than 0.6 on
-  purpose, and why. It counts for that move in every line, and is listed. A move to find can't be excused.
+  purpose, and why. Above 1.5 it's a blunder, whatever the reason. It counts for that move in every line, and is listed. A move to find can't be excused.
 - `gain`: a few words beside the name. `end`: said at the end. A line ends on your move.
 
 ## The voice

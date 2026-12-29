@@ -1,9 +1,10 @@
-// What a lesson's text says, against its claims (claims.js). Four rules, each naming what is missing when it isn't met:
+// What a lesson's text says, against its claims (claims.js). Five rules, each naming what is missing when it isn't met:
 //   words    "guards", "threat", "wins"...: a claim of one of the kinds that prove such a word (WORDS); a `not` claim
 //            proves only a sentence that says no
 //   pieces   one named beside "attacks", "guards", "pins"... is in such a claim ("attacks the queen", "the knight guards")
 //   moves    a move it names is one of the line's, or one a claim plays (so it's legal where it's said); one it calls
 //            better is one a claim compares
+//   side     who it says is ahead or behind is who a claim says is (LEADS)
 //   squares  a square it names is where this move goes, is one of a claim's, or is in "the knight on c6" and "the e5 pawn",
 //            which are looked up on the board themselves
 // A waiver, `waive <word, move or square>: <reason>`, lets one through; every waiver is listed by the check. The words
@@ -20,7 +21,7 @@ const GUARD = ['guards', 'only', 'undefended', 'guarded', 'hangs', 'safe'];
 /** [what in the text, the kinds of claim that prove it, the pieces beside it that must be in such a claim: those named
  * right before and after it ('both') or only 'after']. */
 const WORDS = [
-  [/\bbest\b/i, ['best']],
+  [/\b(best|most (accurate|precise))\b/i, ['best']],
   // one move against another; "you are better" is the engine's number
   [/\b(do(es)? better|better (move|answer|reply|defence|try|was|is|with)|stronger (move|answer|reply|defence|try)|tougher|improves?)\b/i, ['improves', 'best']],
   [/\bbetter\b/i, ['improves', 'best', 'better', 'winning']],
@@ -42,7 +43,7 @@ const WORDS = [
   [/(?<!\bbreak )\b(opens?(?! (the|up the) (centre|game|position))|opened|uncover(s|ed|ing)?|discover(s|ed|ing)?|free[sd]?(?! (to|square|hand)\b)|freeing)\b/i, ['opens', 'discovers', 'open', 'hangs', 'undefended', 'cannot']],
   [/\b(wins?|won|winning)\b/i, ['wins', 'they', 'hangs', 'winning', 'threat'], 'after'],
   [/(?<!\bnothing is )\b(loses?|lost|losing|drops? (?=a |the |your ))\b/i, ['wins', 'they', 'hangs', 'trapped', 'mistake', 'winning'], 'after'],
-  [/\bfalls\b/i, ['hangs', 'wins', 'they', 'trapped']],
+  [/\b(falls|will fall|(is|are) (yours|theirs))\b/i, ['hangs', 'wins', 'they', 'trapped']],
   [/\bgives? up (a|the|your|two|three) /i, ['material', 'they', 'wins', 'hangs']],
   [/\b(busted|crush(es|ed|ing)|resign(s|ed)?|hopeless|(black|white|you|game|endgame|position) (is|are) (lost|winning|won))\b/i, ['winning', 'mate']],
   [/\bnothing (can )?(saves?|stops?|helps?)\b/i, ['trapped', 'winning', 'mate', ...NO_CHOICE]],
@@ -53,6 +54,8 @@ const WORDS = [
   [/\bonly\b/i, ['only', 'undefended', 'stops', 'equal', 'every', 'forced', 'double', 'material', 'legal', 'hangs', 'guarded', 'attacked', 'stuck']],
   [/\b((must|ha(s|ve) to)(?! (decide|choose|know|think|find)\b)|force[sd]?|forcing|whatever)\b/i, [...NO_CHOICE, 'check']],
   [/\b(can ?not|can(no|')t|couldn't)\b/i, ['cannot', 'pins', 'stuck', 'not legal', 'not castling', ...NO_CHOICE]],
+  // a piece pinned to a queen can move; pinned to the king, `cannot` or `stuck` says so
+  [/\b(can ?not|can't) move\b/i, ['cannot', 'stuck', 'not legal', ...NO_CHOICE]],
   [/\b((can ?not|can't|never|no longer) castle|cost\w* \w+ castling)\b/i, ['not castling']],
   [/\bcould only\b/i, NO_CHOICE],
   // a piece made to move or to let go: there must be no other reply, not just a check
@@ -80,6 +83,23 @@ function beside(text, from, to, which, side) {
   return out;
 }
 const WHOSE = (whose, side) => ({ your: side, their: opposite(side), "black's": 'black', "white's": 'white' })[whose?.toLowerCase()] ?? null;
+/** "You are a pawn up", "White is winning": who, by which piece if one is named, and which way. */
+const LEADS = /\b(you|white|black)(?:'re| are| is)\s+(?:(?:still|now|clearly|far|well|already|also|only|just|about|slightly|a little|much)\s+)*(?:(?:a|an|one|two|three|half a|the)\s+)?(?:(pawn|knight|bishop|rook|queen)s?\s+|(?:piece|exchange)s?\s+)?(ahead|up|better|winning|down|behind|worse|losing)\b/gi;
+const VALUE = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9 };
+/** Whom a claim puts ahead, for the player: above 0 you, below 0 them, 0 nobody; null when it doesn't say. With `role`,
+ * who has more of that piece, when the claim counts it. */
+function leadOf(claim, side, role = null) {
+  const c = claim.replace(/^.*:\s*/, '');
+  const who = /^(?:better|winning)\s+(you|they|white|black)\b/.exec(c)?.[1];
+  if (who) return who === 'you' || who === side ? 1 : -1;
+  if (/^wins\b/.test(c)) return 1;
+  if (/^they win\b/.test(c)) return -1;
+  if (!/^material\b/.test(c)) return null;
+  const counts = [...c.matchAll(/([+-])\s*(\d+)?\s*(pawn|knight|bishop|rook|queen)/g)].map(([, s, n, r]) => [r, (s === '+' ? 1 : -1) * Number(n ?? 1)]);
+  const one = role && counts.find(([r]) => r === role);
+  return one ? one[1] : counts.reduce((t, [r, n]) => t + n * VALUE[r], 0);
+}
+
 /** The sentence around a place in the text (a full stop inside "9...Ng5" or "8.Qg4" ends none). */
 function sentence(text, i) {
   let start = 0;
@@ -118,7 +138,7 @@ function checkText(text, claims, pt, boards, { ply = null, more = null } = {}) {
     }
     try {
       const res = prove(c, { ...pt, seen });
-      if (res.ok) facts.push(factOf(c, pt));
+      if (res.ok) facts.push({ ...factOf(c, pt), claim: c });
       else problems.push(`claim "${c}" is false: ${res.why}`);
       if (res.task) tasks.push({ claim: c, task: res.task });
     } catch (e) {
@@ -153,6 +173,12 @@ function checkText(text, claims, pt, boards, { ply = null, more = null } = {}) {
         }
       }
     }
+  }
+
+  for (const [said, who, role, way] of text.matchAll(LEADS)) {
+    const mine = who.toLowerCase() === 'you' || who.toLowerCase() === pt.side, up = /ahead|up|better|winning/i.test(way);
+    const leads = all.filter(f => f.claim && !f.not).map(f => leadOf(f.claim, pt.side, role?.toLowerCase())).filter(x => x !== null);
+    if (leads.length && !leads.some(x => Math.sign(x) === (mine === up ? 1 : -1)) && !waived(way)) problems.push(`says "${said}": its claims don't put ${mine === up ? 'you' : 'them'} ahead`);
   }
 
   const about = [...boards, ...seen.boards], placed = new Set();

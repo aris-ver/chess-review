@@ -2,6 +2,7 @@
 export const LIMIT = 0.6;     // yours, shown or to find, may give away no more than this...
 export const GOOD = 1;        // ...unless you find it yourself and are still this far ahead;
                               // a shown one may if the file says why: gives: { '4.Bc4': 'the gambit' }
+export const GIVES_MAX = 1.5; // ...and never more than this: a gambit costs about a pawn, a blunder isn't one
 export const MISTAKE = 1;     // theirs giving away this much is a mistake, and some text of the line has to say so, with a
                               // `mistake` or `improves` claim for it
 
@@ -19,11 +20,11 @@ export function checkMoves(set, l, evals, tasks, used = new Set()) {
     if (mine) {
       if (e.loss <= LIMIT || (out.who === 'find' && e.v >= GOOD)) return out;
       const why = set.gives[move.replace(/[+#]$/, '')] ?? set.gives[move];
-      if (out.who === 'shown' && why?.length >= 8) {
+      if (out.who === 'shown' && e.loss <= GIVES_MAX && why?.length >= 8) {
         for (const k of [move, move.replace(/[+#]$/, '')]) if (k in set.gives) used.add(k);
         return { ...out, given: why };
       }
-      return { ...out, problem: out.who === 'shown' ? `gives too much away (or say why: gives: { '${move}': '...' })` : 'gives too much away' };
+      return { ...out, problem: out.who === 'shown' && e.loss <= GIVES_MAX ? `gives too much away (or say why: gives: { '${move}': '...' })` : 'gives too much away' };
     }
     if (e.loss < MISTAKE) return out;
     const said = tasks.some(({ text, task: t }) => SPEAKS.test(text)
