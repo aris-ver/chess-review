@@ -1,0 +1,99 @@
+# Writing an opening's lessons
+
+One file per opening, `js/server/lessons/<id>.js`; `w-danish.js` is the model. The id is the opening's in
+`data/opening-trees/<tag>/index.json` (`b-french-defense`). Add it to `LESSONS` in `index.js` when it passes; the check
+finds a file that isn't listed yet.
+
+    node scripts/check_guided_lines.js --no-engine b-french-defense      the texts and the claims, at once
+    JOBS=3 node scripts/check_guided_lines.js --brief b-french-defense   and the engine (answers kept: a rerun is quick)
+    npm test                                                             before handing over
+
+## The file
+
+    const OPEN = [ ['e4', 'White takes the centre.'], ... ];     moves several lines share, written once
+    export default {
+      uci: 'e2e4 e7e6',                          the opening's line and side, exactly as in opening-trainer.js
+      side: 'black',                             (POPULAR, or OFFERED_GAMBITS)
+      branches: [{ id: 'adv', group: 'White pushes', name: '3.e5' }],
+      lines: [{
+        id: 'french-adv-qb6', branch: 'adv', name: 'White pushes: 3.e5', gain: 'Win the d4 pawn', show: 6,
+        moves: [ ...OPEN, ['Nf3', 'The words.', ['f3d4'], ['guards Nf3 d4']] ],
+        end: 'What you got.',
+        claims: { name: [], gain: [], end: ['wins pawn'] },
+      }],
+    };
+
+- `id`: learned lines are kept in the browser by it. Unique over all openings; never rename or reuse one.
+- `branches`: the variations. `group` is the title they are listed under: on all of them, or on none.
+- `show`: how many plies are shown with arrows; your moves after that are yours to find (three at least).
+- a move: `[san, note, arrows, claims]`. Arrows are from-to pairs: what yours threatens or prepares, what theirs
+  threatens. `[]` when there are claims but no arrows.
+- `gain`: a few words beside the name. `end`: said at the end. A line ends on your move.
+
+## The voice
+
+One or two short sentences a move, plain English, no em dashes. Say why, not what: "Break the pin", not "We play Be2".
+"You" is the player learning; the other side is "White" or "Black". Your own words: never copied from a book, a course or
+a site. Be honest: say when a line is only equal, say when their move is a mistake, and name the better one in `end`.
+Don't say "best", "only", "has to" or "wins" unless it is so.
+
+## Claims
+
+What a text says about the board needs a claim that proves it. A piece is its letter and square (`Nf3`, `e5` or `Pe5`),
+read on the board after the move; a wrong letter fails.
+
+| Claim | True when |
+|---|---|
+| `attacks Nd5 e7 c7` | it could take there, or go to the empty square (a pinned piece can't; en passant counts) |
+| `guards Bb2 c3`, `only Ke8 Qd8 guards f8` | it could take back; these and no others do |
+| `undefended e4`, `hangs e4`, `safe Bd5` | nothing guards it; taking it wins something; taking it wins nothing |
+| `attacked d4 2`, `guarded d4 2` | by exactly so many, a piece behind another on the line counted |
+| `pins Bg4 f3 d1` | what is behind is the king, worth more, or hanging |
+| `blocks Nc3 b4 e1` | Nc3 is all that stands between b4 and e1 |
+| `opens Bf1 c4`, `discovers Re1 e8` | this move opened its line to the square; to an enemy piece |
+| `fork Nc7 e8 a8` | it attacks both, both matter, and it can't simply be taken |
+| `check`, `check Bb4`, `mate` | on the board now |
+| `threat mate Qxf7`, `stops mate Qxf7`, `stops Qxe4` | mate if they pass; it was mate (or won something) and no longer is |
+| `double threat Qxa5 Qxh5` | after every legal reply one of them still mates or wins something |
+| `trapped Rf8`, `stuck Rf8` | in danger, and every move loses it; no legal move |
+| `cannot e5 f6`, `legal Nd5`, `castling white` | it reaches the square but may not go; a legal move; can still castle one day |
+| `open file e` | no pawn on it |
+| `material even`, `material +knight -2 pawns` | you against them now (a knight and a bishop count alike unless you name both) |
+| `wins rook for bishop since 9.Qxg7`, `they win pawn` | the count from that move (or this one) to the line's end, all of it named, nothing left to take back |
+| `best`, `best 9...Ng5` | engine: its choice, or within 0.1 |
+| `threat Qxe4`, `plan Nd5` | engine: if they pass, it gains 1.0 or more; it is a sound move |
+| `alternative 9...Ng5 10.f4` | engine: no move of it gives away more than 0.6 |
+| `improves 9...Ng5`, `mistake`, `forced` | engine: 0.3 better than the line's move; gives away 1.0; every other move is 1.0 worse |
+| `equal`, `better you 1.5`, `winning black` | engine: within 0.6; ahead by so much (0.7 if not said); by 2.5 |
+
+`you` and `they` stand for the sides, as `white` and `black` do. In front of a claim:
+
+| | |
+|---|---|
+| `if Kxf7: undefended Qd8` | after these moves (several will do; `--` passes: `if -- Nd5: attacks Nd5 e7`) |
+| `if 5...Nc6 6.Nf3: ...` | a number goes back to that point of the line |
+| `before: hangs e4`, `at 9.Qd5: attacks Qd5 f7` | before this move; after that move of the line |
+| `every reply: undefended Qd8` | after each legal reply (board claims only) |
+| `not pins Bg4 f3 d1` | false, though the pieces are there (board claims only) |
+
+`best`, `improves`, `alternative`, `mistake` and `forced` are about the move of the text, or one played instead of it;
+after an `if`, and in `end`, give the move its number. `end`, `gain` and `name` are read on the line's last board;
+`gain` and `name` may lean on claims the moves make.
+
+## What needs a claim
+
+- **Words**: attack, hit, guard, defend, pin, block, open, threat, check, mate, fork, win, lose, hang, trap, only, best,
+  better, equal, ahead, safe, must, has to, can't... The check says which kinds of claim will do.
+- **Moves** named: one of the line's, or one a claim plays. "9...Ng5" must be legal at move 9.
+- **Squares** named: in a claim, or where the move goes. "The knight on c6" and "the e5 pawn" are looked up themselves.
+
+"The king has to leave" and "could only stop one" ask for `forced`, `every reply` or `double threat`: check a legal reply
+you haven't thought of. When the word means something else, add `waive only: the reason` (the word, move or square as the
+text has it). Every waiver is listed. First try to say it more plainly.
+
+## What the check can't see
+
+It proves that the claims are true and that a claim of the right kind is there, not that the sentence says the same. So
+read each text against its claims, and look by eye at: who does what to whom in the sentence, numbers in words ("two
+threats"), judgements (solid, natural, strong, active: the check lists these as `read`), plans and good squares, "gives
+no time", what players usually do, and whether the reason given is the reason that matters.

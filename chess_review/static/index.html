@@ -2999,7 +2999,7 @@ const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null,
              started: false, pos: null, busy: false, reveal: false, missed: false, tries: 0, answered: false, flash: '', replies: null, msg: '', kind: '', head: '', btns: [],
              lineDone: false, moveAt: 0, aheadAt: null, wrong: null, premove: null, judging: false, lineMisses: [],
              opp: 'line', declines: null, decline: null, declined: null,
-             guided: [], g: null, sel: null, tab: 'white', found: [], ready: false, listY: 0,
+             guided: [], g: null, sel: null, tab: 'white', found: [], ready: false, failed: false, listY: 0,
              token: true, gen: 0, stats: { ok: 0, miss: 0, punished: 0, lines: 0 } };
 try { const s = JSON.parse(localStorage.getItem('otSetup') || 'null'); if (s) Object.assign(ot, { band: s.band ?? ot.band, tab: s.tab === 'black' ? 'black' : 'white' }); } catch (e) {}
 const otLive = () => !!state.game && !!state.game.otrain;
@@ -3046,9 +3046,11 @@ async function showOpeningTrainer(q) {
   setContext(false); $('crumb').textContent = 'Opening trainer'; $('ginfo').textContent = '';
   scrollTo(0, 0);
   if (ot.ready) { otBegin(); return; }
+  ot.failed = false;
   otShowMode(); renderOtBox();       // "Loading…"
   const token = fetch('api/trainer/token').then(r => r.json()).then(d => { ot.token = !!d.set; }).catch(() => { ot.token = true; });
   await Promise.all([token, otLoad()]);
+  if (ot.failed) { ot.again = () => showOpeningTrainer(q); if (otLive() && location.hash === here) renderOtBox(); return; }
   let saved = null; try { saved = localStorage.getItem('otSetup'); } catch (e) {}
   if (!saved) await otSuggestBand(q.get('p'));
   ot.ready = ot.list.length > 0;
@@ -3075,15 +3077,17 @@ async function otSuggestBand(pid) {
     if (state.game && state.game.otrain) { state.game = otGame(); renderPlayers(); }
   } catch (e) {}
 }
-// the openings offered, and the guided lines (without them an opening has Practice alone)
+// the openings offered, and which have lessons (their names; an opening's own come when it's opened, ogLoad). Either
+// missing: ot.failed, and the page offers to try again
 async function otLoad() {
   await assetsReady;       // the tiles' boards: the piece set's files
   try {
     const [o, g] = await Promise.all([fetch('api/trainer/openings'), fetch('api/trainer/guided')]);
+    if (!o.ok || !g.ok) throw new Error('not loaded');
     const d = await o.json();
-    ot.list = o.ok ? d.openings : []; ot.gambits = o.ok ? d.gambits || [] : [];
-    ot.guided = g.ok ? (await g.json()).guided || [] : [];
-  } catch (e) { ot.list = []; ot.gambits = []; toast("Couldn't load the openings."); }
+    ot.list = d.openings; ot.gambits = d.gambits || []; ot.guided = (await g.json()).guided || [];
+    ot.failed = false;
+  } catch (e) { ot.list = []; ot.gambits = []; ot.failed = true; }
 }
 // "More openings": every named opening, played as the tab's side
 async function otSearch(q) {
@@ -3136,7 +3140,7 @@ async function otStart(mode) {
   state.game = otGame(); state.flipped = ot.side === 'black'; $('pieces').innerHTML = '';
   otShowMode();
   scrollTo(0, 0);
-  if (ogSet()) { ogStart(); return; }
+  if (ogSet()) { if (await ogLoad(ogSet())) ogStart(); return; }
   if (otDeclining()) {
     const gen = ot.gen;
     try {
@@ -3213,10 +3217,9 @@ const otHistory = () => state.game.moves.map(m => m.uci);
 // then they play real replies. Learn: the whole line. Practice: the line too, but an opening with lessons only as far
 // as they all go the same way (the Danish to 3.c3), as taking the pawns or not is Black's choice.
 function otOwnPlies() {
-  const g = ot.mode === 'learn' ? null : ogAt(), line = ot.opening.uci;
-  if (!g) return line.length;
-  const n = line.findIndex((u, i) => g.lines.some(l => !l.moves[i] || l.moves[i].uci !== u));
-  return n < 0 ? line.length : n;
+  const g = ot.mode === 'learn' ? null : ogAt();
+  if (!g) return ot.opening.uci.length;
+  return g.own;
 }
 const otBody = (hist, more = {}) => JSON.stringify({ line: ot.opening.uci, side: ot.side, band: ot.band, history: hist,
   stay_in_book: hist.length < otOwnPlies(), extra: ot.extra, ...more });
@@ -3646,7 +3649,7 @@ function otPremoveDown(e, sq) {
   $('boardbox').setPointerCapture(e.pointerId);
 }
 
-// ---- guided lines: Learn, for the openings that have them (js/server/guided-lines.js; the Danish so far). One line at
+// ---- guided lines: Learn, for the openings that have them (js/server/guided-lines.js, lessons/). One line at
 // a time, in two phases. 'learn': arrows and a reason for each move of the setup (the line's `show` plies), then you
 // find the moves; a mistake shows what it costs, the right move and why. 'replay': the same line from memory, no
 // arrows or hints; any mistake shows the reason and starts the replay again. A clean replay is a line learned (kept
@@ -3659,6 +3662,23 @@ function ogDone() { try { return JSON.parse(localStorage.getItem('otGuided') || 
 const ogKnown = lines => { const d = ogDone(); return `${lines.filter(l => d[l.id]).length}/${lines.length}`; };
 const ogMine = n => (n % 2 === 0) === (ot.side === 'white');
 function ogStart() { ogBegin(ogSel(ogSet()), 'learn'); }
+// an opening's lessons in full, asked for once, when it's opened (the list has their names only). False: not there
+// (the bubble offers to try again), or you've left meanwhile
+async function ogLoad(set) {
+  if (set.full) return true;
+  const gen = ot.gen; let d = null;
+  state.ply = 0; renderMoveList(); update(false);       // the board, meanwhile
+  otSay('', 'Loading the lessons…', 'One moment');
+  $('otbox')._otHtml = null; $('otbox').innerHTML = otSideHtml(); otSideWire($('otbox'));
+  try {
+    const r = await fetch('api/trainer/guided?id=' + encodeURIComponent(set.id));
+    d = r.ok ? await r.json() : null;
+  } catch (e) { d = null; }
+  if (d && !set.full) Object.assign(set, { lines: d.lines, full: true });
+  if (gen !== ot.gen || !otLive()) return false;
+  if (!d) otSay('bad', "Couldn't load the lessons. Check the connection.", 'Something went wrong', [['ot-retry', 'Try again', true, () => otStart('learn')]]);
+  return !!d;
+}
 function ogBegin(line, phase) {
   const g = state.game;
   ot.g = { set: ogSet(), line, phase, failed: false, pause: false, why: '' };
@@ -3667,11 +3687,11 @@ function ogBegin(line, phase) {
   renderMoveList(); update(false); play('start');
   ogAdvance();
 }
-// the next line to learn: this variation's, then the same answer to the gambit, then any; all learned, the one after
+// the next line to learn: this variation's, then its group's (the gambit taken, say), then any; all learned, the one after
 function ogNext() {
-  const { set, line } = ot.g, d = ogDone(), at = set.lines.indexOf(line), taken = l => set.branches.find(b => b.id === l.branch).taken;
+  const { set, line } = ot.g, d = ogDone(), at = set.lines.indexOf(line);
   const rest = [...set.lines.slice(at + 1), ...set.lines.slice(0, at)], fresh = rest.filter(l => !d[l.id]);
-  const next = fresh.find(l => l.branch === line.branch) || fresh.find(l => taken(l) === taken(line)) || fresh[0] || rest[0] || line;
+  const next = fresh.find(l => l.branch === line.branch) || fresh.find(l => l.group === line.group) || fresh[0] || rest[0] || line;
   ot.sel = next.id;
   ogBegin(next, 'learn');
 }
@@ -3708,7 +3728,8 @@ function ogTurn() {
   } else if (shown) {
     otSay('', `${they}${n ? 'Play' : 'Start with'} ${b(m.san)}. ${esc(m.note)}`, 'Play the arrow’s move');
   } else if (replay) {
-    otSay('', n ? `${otFlash()}${they}` : 'The same line from memory: no arrows and no hints. One mistake and it starts again.', n ? 'Your move' : 'Replay the line');
+    // your first move (as Black, after theirs): what a replay is
+    otSay('', n > 1 ? `${otFlash()}${they}` : `${they}The same line from memory: no arrows and no hints. One mistake and it starts again.`, n > 1 ? 'Your move' : 'Replay the line');
   } else {
     otSay('', `${G.why && !ot.hinted ? `${G.why}<br>` : ''}${they}${ot.hinted ? 'Move the lit piece.' : n === G.line.show || n === G.line.show + 1 ? 'No more arrows: what would you play, and why?' : 'What would you play?'}`, ot.hinted ? 'Hint' : 'Find the move');
   }
@@ -3754,24 +3775,26 @@ async function ogMove(uci) {
   const slow = setTimeout(() => { if (gen === ot.gen && ot.judging) otSay('', `Checking ${b(san)}…`, 'One moment'); }, 400);
   let d = null;
   try {
-    const r = await otPost('judge', JSON.stringify({ line: G.line.moves.map(x => x.uci), side: ot.side, band: ot.band, history: hist, move: uci }));
+    const r = await otPost('judge', JSON.stringify({ line: G.line.moves.map(x => x.uci), opening: ot.opening.uci, side: ot.side, band: ot.band, history: hist, move: uci }));
     d = r.ok ? await r.json() : null;
   } catch (err) { d = null; }
   clearTimeout(slow);
   if (gen !== ot.gen || !otLive()) return;
   ot.busy = false; ot.judging = false; state.exploring = false;
-  if (d && d.label === 'good' && n >= G.line.show) {
-    // as good, or nearly: no mistake, not even in a replay, but not what this line teaches
+  if (!d || (d.label === 'good' && n >= G.line.show)) {
+    // as good, or nearly: no mistake, not even in a replay, but not what this line teaches. Nor is it one when there is
+    // no answer (the connection, the engine)
     ot.tries++;
     otCut(n); play('illegal');
     if (!replay && ot.tries >= 2) { ot.reveal = true; ogTurn(); }
+    else if (!d) otSay('', `${b(san)} isn't this line's move, and it couldn't be checked, so it doesn't count. Try again.`, 'Not this one');
     else otSay('', `${b(san)} is a good move too, but this line plays another one. Try again.`, 'Not this one');
     renderOtBox(); renderArrows();
     return;
   }
-  const first = d && (d.punish || [])[0], bad = !!d && d.label !== 'good';
+  const first = (d.punish || [])[0], bad = d.label !== 'good';
   if (bad) Object.assign(g.moves[n], { label: d.label, reply_uci: first ? first.uci : null, refute: !!first });
-  ot.wrong = { n, d: { ...(d || {}), punish: (d && d.punish) || [] }, shown: 0, san, bad };
+  ot.wrong = { n, d: { ...d, punish: d.punish || [] }, shown: 0, san, bad };
   ot.reveal = true;
   if (replay) G.failed = true;
   ogSayWrong();
@@ -3816,7 +3839,7 @@ function ogEnd() {
 }
 function renderOgBox(box) {
   const G = ot.g, L = G.line, learn = G.phase === 'learn', n = state.game.moves.length;
-  const canBack = !!ot.wrong || (!ot.busy && n > 0), canHint = learn && !ot.busy && !ot.wrong && !!ot.pos && ot.pos.mine && !ogShown(n);
+  const canBack = !!ot.wrong || (!ot.busy && n > (ot.side === 'white' ? 0 : 1)), canHint = learn && !ot.busy && !ot.wrong && !!ot.pos && ot.pos.mine && !ogShown(n);
   box._otHtml = null;
   box.innerHTML = `<div class="otchips"><span class="otchip">${learn ? 'Learn' : 'Replay'}</span><b>${esc(L.name)}</b><span class="otprog">Learned ${ogKnown(G.set.lines)}</span></div>
     <div class="otrow otacts">${learn ? `<button id="ot-back" title="Take back your last move"${canBack ? '' : ' disabled'}>Take back</button>` : ''}<button id="ot-restart" title="Start the line again">Restart line</button>${learn
@@ -3847,12 +3870,13 @@ function otListHtml(tokenBox, tokenLine) {
   };
   const lists = [['Gambits', ot.gambits], ['Openings', ot.list]].sort((a, b) => b[1].some(o => o.side === ot.tab && ogFor(o)) - a[1].some(o => o.side === ot.tab && ogFor(o)));
   return `<div class="otlists"><div class="ottabs" role="tablist">${[['white', 'White'], ['black', 'Black']].map(([v, t]) => `<button role="tab" data-tab="${v}" aria-selected="${v === ot.tab}"${v === ot.tab ? ' class="on"' : ''}>${t}</button>`).join('')}</div>
-    ${ot.list.length ? lists.map(l => group(...l)).join('') : '<p class="opnote">Loading…</p>'}
+    ${ot.list.length ? lists.map(l => group(...l)).join('') : ot.failed ? OT_FAILED : '<p class="opnote">Loading…</p>'}
     <details class="otmore" id="ot-more"${ot.query || ot.tokenEdit ? ' open' : ''}><summary>More openings</summary>
       <p class="opnote">Any named opening, played as ${ot.tab === 'white' ? 'White' : 'Black'}. Most need a Lichess token.</p>
       <input type="search" id="ot-q" placeholder="Search, e.g. Vienna" value="${esc(ot.query)}" autocomplete="off" spellcheck="false">
       <div class="otlist" id="ot-found"></div>${tokenBox}${tokenLine}</details></div>`;
 }
+const OT_FAILED = '<p class="opnote">Couldn\'t load the openings.</p><button class="primary" id="ot-again">Try again</button>';
 function otListWire(box) {
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ot.tab = b.dataset.tab; ot.query = ''; ot.found = []; otSetup(); renderOtBox(); });
   box.querySelectorAll('.otcard').forEach(a => {
@@ -3881,10 +3905,8 @@ const otBandSelect = () => `<select id="ot-band" aria-label="Opponent level" tit
 function otSideHtml() {
   const g = ogAt(), i = ot.opening.info, d = ogDone(), on = ot.g && ot.g.line;
   const row = l => `<button class="ogline${l === on ? ' on' : ''}" data-line="${l.id}"${l === on ? ' aria-current="true"' : ''}><span class="ogtick${d[l.id] ? ' ok' : ''}">${d[l.id] ? '✓' : ''}</span><span>${esc(l.name)}</span><small>${esc(l.gain)}</small></button>`;
-  const lines = !g ? '' : [['Accepted', true], ['Declined', false]].map(([t, taken]) => {
-    const mine = g.lines.filter(l => g.branches.find(b => b.id === l.branch).taken === taken);
-    return mine.length ? `<h4>${t}</h4>${mine.map(row).join('')}` : '';
-  }).join('') + `<h4>Practice</h4><button class="ogline${ot.g ? '' : ' on'}" id="og-practice"><span class="ogtick"></span><span>Against real replies</span><small>${ogAll(g) ? 'Every line learned' : 'Best after the lines'}</small></button>`;
+  // under their groups (the Danish: Accepted, Declined), or all as Lines where the opening has none
+  const lines = !g ? '' : [...new Set(g.lines.map(l => l.group))].map(t => `<h4>${esc(t || 'Lines')}</h4>${g.lines.filter(l => l.group === t).map(row).join('')}`).join('') + `<h4>Practice</h4><button class="ogline${ot.mode === 'learn' ? '' : ' on'}" id="og-practice"><span class="ogtick"></span><span>Against real replies</span><small>${ogAll(g) ? 'Every line learned' : 'Best after the lines'}</small></button>`;
   return `<div class="otside">${lines}${i ? `<p class="opnote">${esc(i.plan)}${g ? '' : ' Lessons for this opening are coming.'}</p>` : ''}</div>`;
 }
 function otSideWire(box) {
@@ -3959,12 +3981,13 @@ function renderOtBox() {
   const tokenLine = ot.tokenEdit ? '' : ot.token ? `<span class="opnote">Lichess token saved. <a href="#" id="ot-tchange">Change</a> · <a href="#" id="ot-tforget">Forget</a></span>`
     : `<span class="opnote"><a href="#" id="ot-tadd">Lichess token</a> (optional)</span>`;
   if (!ot.started) {
-    const html = ot.opening && !ot.ready ? '<p class="opnote">Loading…</p>' : ot.opening ? otPageHtml(tokenBox) : otListHtml(tokenBox, tokenLine);
+    const html = ot.opening && !ot.ready ? (ot.failed ? OT_FAILED : '<p class="opnote">Loading…</p>') : ot.opening ? otPageHtml(tokenBox) : otListHtml(tokenBox, tokenLine);
     // nothing changed (the screen's own loads finishing): left as it is, so a press on a button isn't lost to a fresh
     // one under the finger
     if (box._otHtml === html) return otLinks(box);
     box.innerHTML = html; box._otHtml = html;
     if (!ot.opening) otListWire(box); else { otSideWire(box); if ($('ot-start')) $('ot-start').onclick = () => otStart('test'); }
+    if ($('ot-again')) $('ot-again').onclick = () => ot.again();
   } else if (ot.g) renderOgBox(box);
   else {
     box._otHtml = null;

@@ -7,13 +7,15 @@
 //                                     so it runs without a Lichess token
 //                                     info: what the page says about an offered opening (opening-info.js; not on a
 //                                     search's results)
-//   GET  /api/trainer/guided          {guided: [{uci, side, branches, lines}]}: the lines Learn teaches step by step
-//                                     (guided-lines.js), by the opening they belong to
+//   GET  /api/trainer/guided          {guided: [{id, uci, side, own, lines}]}: the openings with lessons, and each line's
+//                                     id, name, gain, branch and group (guided-lines.js, summary)
+//   GET  /api/trainer/guided?id=      {id, lines}: that opening's lines in full, for Learn (lessonsOf); 404 without any
 //   GET  /api/trainer/token           {set: bool}: whether a Lichess API token is saved (the explorer needs one)
 //   POST /api/trainer/token           {token}: checked with Lichess, then saved (TOKEN_FILE); {token: ''} forgets it
 //   POST /api/trainer/position        {line, side, band, history, stay_in_book?, extra?}: the trainer's view of the
 //                                     position after `history` (Trainer.position); extra up to MAX_PLIES (Keep playing)
-//   POST /api/trainer/judge           {line, side, history, move}: a wrong move tried on your turn, judged (Trainer.judge)
+//   POST /api/trainer/judge           {line, side, history, move, opening?}: a wrong move tried on your turn, judged
+//                                     (Trainer.judge); opening: whose data serves, when line is one of its lessons
 //   POST /api/trainer/declines        {line, side, band}: {declines: [{ply, uci, san, share, games}]}, the replies off the
 //                                     line Learn's "Declines it" teaches (Trainer.declines)
 //   POST /api/trainer/prefetch        position's body at your turn: works out what likely comes next while you think
@@ -25,9 +27,10 @@
 import { fen } from '../core/chess.js';
 import { fenKey } from '../core/fen.js';
 import { NoEvalError, robustMultipv } from './explore.js';
-import { GUIDED } from './guided-lines.js';
+import { lessonsOf, summary } from './guided-lines.js';
 import { BadRequest, badInput, json, jsonBody } from './http.js';
 import { ExplorerError, LichessExplorer, NoToken } from './lichess-explorer.js';
+import { LESSONS, allLessons, loadLessons } from './lessons/index.js';
 import { MAX_PLIES, OFFERED_GAMBITS, Trainer, openings, replay } from './opening-trainer.js';
 import { openingInfo } from './opening-info.js';
 import { OpeningTrees } from './opening-trees.js';
@@ -132,7 +135,11 @@ export async function handle(router, method, url, body) {
     const list = openings(q).map(o => (q ? o : { ...o, info: openingInfo(o.name) }));
     return json({ openings: await tagged(list), gambits: await tagged(gambits) });
   }
-  if (method === 'GET' && what === 'guided') return json({ guided: GUIDED });
+  if (method === 'GET' && what === 'guided') {
+    const id = url.searchParams.get('id');
+    if (id === null) return json({ guided: (await allLessons()).map(summary) });
+    return LESSONS.includes(id) ? json(lessonsOf(await loadLessons(id))) : json({ error: 'no lessons for that opening' }, 404);
+  }
   if (method === 'GET' && what === 'token') return json({ set: !!(await readToken(env.files)) });
   if (method === 'POST' && what === 'token') {
     const token = String(jsonBody(body).token ?? '').trim();
@@ -175,7 +182,7 @@ export async function handle(router, method, url, body) {
         t.ahead.run(t.engine0, t.behind, req).catch(e => router.log?.error?.(`trainer prefetch: ${e?.stack ?? e}`));
         return json({ ok: true });
       }
-      if (what === 'judge') return json(await t.ahead.fore(history, () => t.judge({ ...req, move: b.move })));
+      if (what === 'judge') return json(await t.ahead.fore(history, () => t.judge({ ...req, move: b.move, opening: list(b.opening) ?? line })));
       return json(await t.ahead.fore(history, () => t.position(req)));
     } catch (e) {
       if (e instanceof NoToken) return json({ error: e.message, need_token: true }, 401);

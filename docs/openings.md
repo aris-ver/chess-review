@@ -258,9 +258,11 @@ the endgame drills).
   an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer;
   so does a book move (15%+ of the strong players' games, short of a blunder: `judge()` says `book`), whatever the
   engine thinks of it: past the plain Danish's 3.c3, 4.Bc4 (70% of strong players) is right, not an inaccuracy.
-- **Guided lines** (2026-12-29, the Danish only until the format has been tried): Learn, for an opening in `GUIDED`
-  (`js/server/guided-lines.js`, `GET /api/trainer/guided`), is a set of written lines, listed beside the drill
-  under Accepted and Declined. The Danish has six: three pawns taken (5...Bb4+, 5...Nf6, 5...d5), two (4...d6),
+- **Guided lines** (2026-12-29, the Danish first): Learn, for an opening with a file in `js/server/lessons/` (listed in
+  its `index.js`; either side's openings), is a set of written lines, listed beside the drill under the file's own
+  groups. `GET /api/trainer/guided` gives the tiles a light list (ids, names, gains, groups), `?id=w-danish` one
+  opening's lessons, asked for when it's opened; the files are read at the first of these, never at the app's start.
+  The Danish has six, under Accepted and Declined: three pawns taken (5...Bb4+, 5...Nf6, 5...d5), two (4...d6),
   declined (3...Nc6, 3...d5). White always plays 4.Bc4, so there is one system to learn.
   - **Learn**: up to the line's `show` plies each move has its arrow (cyan), a reason, what it threatens (violet) and
     what they threaten (red). After that you find the moves. A right one says why, with its arrows, for
@@ -270,13 +272,15 @@ the endgame drills).
   - **Replay**: the same line from memory, no arrows, no Hint, no Take back. Any mistake shows the reason and starts the
     replay again. Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A clean
     replay is a line learned (`localStorage.otGuided`, by line id), then Next line: the same variation, then the same
-    answer to the gambit, then any.
-  - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge.
+    group, then any. A move that couldn't be judged (no connection, no engine) is not a mistake either.
+  - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge
+    (`line`: the lesson's moves; `opening`: whose data says what is book, as two openings may share a lesson's moves).
   - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ Complete" and
     a click on it starts Practice.
-  - **Adding lines**: write the words ourselves (guides are for ideas, most are copyrighted), pick replies players make
-    from the opening's data, end where the idea pays off, name the better defence in `end` when theirs is a mistake.
-    Then `node scripts/check_guided_lines.js` (engine: about 30 s) and the tests (legal, explained, arrows possible).
+  - **What the texts say is proved**: each move, and a line's name, gain and end, carries claims (`attacks Nd5 e7`,
+    `threat Qxe4`) that `js/tools/lesson-claims/` proves on the board (npm test) or with the engine
+    (`scripts/check_guided_lines.js`), and a text with a word like "guards" or "best" and no claim for it fails. The
+    claims stay on the server. The format, the claims and the voice: `js/server/lessons/README.md`.
 - **The plain Learn and its "Declines it"**: not reachable from the page since 2026-12-29: an
   opening has guided lines, or Practice alone. The code is kept until Practice is rebuilt in stages. "Declines it"
   (Learn only, Test plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players
@@ -384,7 +388,8 @@ the endgame drills).
 |------|------|
 | `js/desktop/book.js`, `scripts/build_web.js`, `js/desktop/build.js` | `book_tree.json` |
 | `js/core/opening-tree.js` (+ test) | names, book moves, deviations, cost, target; the Leitner schedule (phase 3) |
-| `js/server/guided-lines.js` (+ test), `scripts/check_guided_lines.js` | the trainer's guided lines, and their engine check |
+| `js/server/lessons/`, `js/server/guided-lines.js` (+ test) | the trainer's guided lines: a file per opening, and the code they share |
+| `js/tools/lesson-claims/` (+ tests), `scripts/check_guided_lines.js` | what their texts claim, proved; the engine check |
 | `js/server/opening-info.js` | the trainer's openings: a style, the plan, two ratings and the moves its tile plays |
 | `js/server/openings.js`, `routes-openings.js` (+ tests) | explorer counts, lines, record, due; modelled on drills.js |
 | `js/server/db.js`, `sync.js` | `opening_attempts`, schema 6 |

@@ -39,7 +39,6 @@ import { START_KEY, bookMoves, nameOf } from '../core/opening-tree.js';
 import { povWinPct } from '../core/pov.js';
 import { pyRound } from '../core/py.js';
 import { NoEvalError, afterFromLine } from './explore.js';
-import { guidedTree } from './guided-lines.js';
 import { BadRequest } from './http.js';
 import { BANDS, ExplorerError, NoToken, bandLabel } from './lichess-explorer.js';
 import { TreeMissing } from './opening-trees.js';
@@ -126,11 +125,10 @@ export const TREE_VARIANTS = [
  *  to 5.Bxb2 stands in for it). */
 export const OFFERED_GAMBITS = [...TREE_VARIANTS, ...GAMBITS.filter(g => g.name !== 'Danish Gambit')];
 
-/** The line whose tree serves (uci, side): a variant's base line when it is exactly a variant, the opening's for one
- * of its guided lines (guided-lines.js), else uci itself. */
+/** The line whose tree serves (uci, side): a variant's base line when it is exactly a variant, else uci itself. */
 export function treeLine(uci, side) {
   const line = uci.join(' ');
-  return TREE_VARIANTS.find(v => v.side === side && v.uci.join(' ') === line)?.base ?? guidedTree(uci, side) ?? uci;
+  return TREE_VARIANTS.find(v => v.side === side && v.uci.join(' ') === line)?.base ?? uci;
 }
 
 export function labelFor(loss) {
@@ -426,11 +424,14 @@ export class Trainer {
    *                     so the position comes back for practice
    *    punish           an inaccuracy or worse: how the engine punishes it, the first PUNISH_PLIES of its line after
    *                     the move ([{uci, san}], their move first), with `cost`, what it costs in plain words
+   * opening: the opening whose data says what is book, when `line` is one of its lessons (guided-lines.js), not its own
+   * moves; two openings may share a lesson's moves, so it is named, not looked up.
    * The position's search (cached from the turn's own request) has the move among its lines most of the time; the
    * position after the move is searched otherwise, and for a punishment (cached too). */
-  async judge({ line, side, history, move }) {
+  async judge({ line, side, history, move, opening = line }) {
     if (side !== 'white' && side !== 'black') throw new BadRequest('side: white or black');
     replay(line);
+    replay(opening);
     const { board } = replay(history);
     if (board.turn !== side) throw new BadRequest("it isn't your move");
     if (typeof move !== 'string') throw new BadRequest('move: a UCI move');
@@ -451,7 +452,7 @@ export class Trainer {
                   line_move_ok: onLine && u !== line[ply] && loss < INACCURACY, punish: null, cost: null };
     // a book move (strong players choose it BOOK_SHARE of the time or more) is never a mistake however the engine
     // rates it, short of a blunder: off the line it's right; on it, a fine move that isn't the line's (try again)
-    if (!out.ok && !out.line_move_ok && loss < BOOK_MAX && await this.bookShare(line, board, u) >= BOOK_SHARE) {
+    if (!out.ok && !out.line_move_ok && loss < BOOK_MAX && await this.bookShare(opening, board, u) >= BOOK_SHARE) {
       return onLine ? { ...out, label: 'good', line_move_ok: true, book: true } : { ...out, label: 'good', ok: true, book: true };
     }
     if (label === 'good') return out;
