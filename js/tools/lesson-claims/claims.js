@@ -1,6 +1,7 @@
 // The claims lesson texts make (js/server/lessons/README.md has the grammar with an example each), parsed and proved.
 // What the board alone shows is proved here, by pure code: prove() says {ok, why}. What needs the engine comes back as
-// a task as well, {ok: true, task}, its moves already known to be legal; engine.js settles it.
+// a task as well, {ok: true, task}, its moves already known to be legal; engine.js settles it, and until it has the claim
+// isn't proved: `wins` is a count here, and a task there, as what is won must still be there some moves later.
 //
 // A claim is read at a point of the line: a list of boards (boards[p]: after p moves) and `at`, the one looked at. For
 // a move's claims that is the board after it. `before:`, `at 9.Qd5:` and `if <moves>:` go to another point.
@@ -13,7 +14,7 @@ import {
   attackers, attacks, colorAt, copy, fen, hasCastlingRights, isCapture, isCheck, isCheckmate, isEnPassant, legalMoves,
   makeSquare, nullMove, opposite, parseSquare, pieceTypeAt, push, san, squareFile, uci,
 } from '../../core/chess.js';
-import { VALUE, hungPieces, see } from '../../core/facts.js';
+import { VALUE, see } from '../../core/facts.js';
 
 /** A claim that can't be read, or that names a piece or a move that isn't there: its writer's mistake, never "false",
  * so that `not` can't turn it into a truth. */
@@ -66,7 +67,16 @@ function hits(b, from, to) {
   return !exposes(b, from, to);
 }
 const hitters = (b, colour, to) => [...b.board[colour]].filter(s => s !== to && hits(b, s, to));
-const guardsOf = (b, sq) => hitters(b, colorAt(b, sq), sq);
+/** What guards the piece on `sq`: what could take back there now, and what could once an attacker on its line has taken. */
+function guardsOf(b, sq) {
+  const own = colorAt(b, sq), all = new Set(hitters(b, own, sq));
+  for (const a of hitters(b, opposite(own), sq)) {
+    const c = copy(b), piece = c.board.take(a);
+    c.board.set(sq, piece);
+    for (const g of hitters(c, own, sq)) if (g !== a) all.add(g);
+  }
+  return [...all];
+}
 /** Everything of `colour` bearing on `to`, in turn: a bishop behind the queen on its diagonal counts once she has gone. */
 function bearing(b, colour, to) {
   const now = hitters(b, colour, to), rest = copy(b), all = [...now];
@@ -90,11 +100,24 @@ function enPassant(b, m) {
   push(c, m);
   return 100 - Math.max(0, ...legalMoves(c).filter(x => x.to === m.to).map(x => see(c, x)));
 }
-const hangs = (b, sq) => pieceTypeAt(b, sq) !== 'king' && loot(b, sq) >= 100;
+/** Whether taking the piece on `sq` wins something. A side in check answers it first: what it could take then counts. */
+function hangs(b, sq) {
+  if (pieceTypeAt(b, sq) === 'king') return false;
+  if (loot(b, sq) >= 100) return true;
+  if (b.turn === colorAt(b, sq) || !isCheck(b)) return false;
+  // a piece that bears on it already, not one that comes to with its reply (a king stepping up to a knight)
+  const by = hitters(b, b.turn, sq);
+  return legalMoves(b).some(r => {
+    const c = copy(b);
+    push(c, r);
+    const t = turned(c, b.turn);
+    return taken(b, r) !== sq && legalMoves(t).some(m => m.to === sq && m.from !== r.to && by.includes(m.from) && see(t, m) >= 100);
+  });
+}
 
-/** Pieces left, white's less black's, by role. */
-const count = (b, side) => Object.fromEntries(ROLES.map(r => [r, b.board.pieces(side, r).size() - b.board.pieces(opposite(side), r).size()]));
-const points = v => ROLES.reduce((n, r) => n + v[r] * POINTS[r], 0);
+/** Pieces left, `side`'s less the other's, by role. */
+export const count = (b, side) => Object.fromEntries(ROLES.map(r => [r, b.board.pieces(side, r).size() - b.board.pieces(opposite(side), r).size()]));
+export const points = v => ROLES.reduce((n, r) => n + v[r] * POINTS[r], 0);
 /** Knights and bishops counted as one ("a knight up" with three bishops against two), unless the claim names both. */
 const level = (v, keep) => (keep ? v : { ...v, knight: v.knight + v.bishop, bishop: 0 });
 const spell = v => ROLES.filter(r => v[r]).map(r => `${v[r] > 0 ? '+' : '-'}${Math.abs(v[r])} ${r}`).join(' ') || 'nothing';
@@ -213,7 +236,7 @@ const PROOFS = {
     for (const y of ys) {
       const to = ref(b, y, true), c = colorAt(b, to);
       if (c && c !== colorAt(b, from)) return answer(false, `${on(b, to)} is the other side's: use attacks`);
-      if (!hits(b, from, to)) return answer(false, `${on(b, from)} doesn't guard ${makeSquare(to)}`);
+      if (!hits(b, from, to) && !(c && guardsOf(b, to).includes(from))) return answer(false, `${on(b, from)} doesn't guard ${makeSquare(to)}`);
     }
     return yes;
   },
@@ -244,8 +267,11 @@ const PROOFS = {
     slider(b, x);
     if (colorAt(b, y) === colorAt(b, x) || colorAt(b, z) !== colorAt(b, y)) return answer(false, 'the pinned piece and the one behind it must both be the other side\'s');
     if (!attacks(b, x).has(y) || attacks(b, x).has(z) || !attacks(without(b, y), x).has(z)) return answer(false, `${on(b, y)} isn't all that stands between ${on(b, x)} and ${makeSquare(z)}`);
-    const worth = pieceTypeAt(b, z) === 'king' || VALUE[pieceTypeAt(b, z)] > VALUE[pieceTypeAt(b, y)] || hangs(without(b, y), z);
-    return answer(worth, `${on(b, z)} is neither worth more than ${on(b, y)} nor hanging behind it`);
+    if (pieceTypeAt(b, z) === 'king') return yes;
+    // moving it must cost something: the pinning piece may really go there, and it's more than an even trade
+    const c = turned(without(b, y), colorAt(b, x));
+    if (exposes(c, x, z)) return answer(false, `${on(b, x)} is pinned itself, and can't take ${on(b, z)}`);
+    return answer(see(c, { from: x, to: z }) >= 100, `taking ${on(b, z)} behind it would win nothing`);
   },
   blocks(pt, a) {
     const b = boardOf(pt), [x, y, z] = need(a, 3, 'the blocker, the piece it stops and the square behind');
@@ -295,7 +321,11 @@ const PROOFS = {
   },
   safe(pt, a) {
     const b = boardOf(pt);
-    for (const w of need(a, 1, 'a piece')) if (hangs(b, ref(b, w))) return answer(false, `${w} can be won`);
+    for (const w of need(a, 1, 'a piece')) {
+      const sq = ref(b, w);
+      if (pieceTypeAt(b, sq) === 'king' && attackers(b, opposite(colorAt(b, sq)), sq).nonEmpty()) return answer(false, `${w} is in check`);
+      if (hangs(b, sq)) return answer(false, `${w} can be won`);
+    }
     return yes;
   },
   trapped(pt, a) {
@@ -314,7 +344,10 @@ const PROOFS = {
   },
   cannot(pt, a) {
     const b = boardOf(pt), [x, y] = need(a, 2, 'a piece and a square'), from = ref(b, x), to = ref(b, y, true), t = turned(b, colorAt(b, from));
-    if (!attacks(b, from).has(to) || colorAt(b, to) === colorAt(b, from)) return answer(false, `${on(b, from)} doesn't reach ${y} anyway`);
+    // a pawn's way is straight ahead too, blocked or not
+    const up = (to - from) / (colorAt(b, from) === 'white' ? 8 : -8);
+    const pushes = pieceTypeAt(b, from) === 'pawn' && (up === 1 || (up === 2 && (from >> 3) === (colorAt(b, from) === 'white' ? 1 : 6)));
+    if (!pushes && (!attacks(b, from).has(to) || colorAt(b, to) === colorAt(b, from))) return answer(false, `${on(b, from)} doesn't reach ${y} anyway`);
     return answer(!legalMoves(t).some(m => m.from === from && m.to === to), `${on(b, from)} can go to ${y}`);
   },
   legal(pt, a) {
@@ -334,7 +367,9 @@ const PROOFS = {
     const text = a.join(' '), now = count(boardOf(pt), pt.side);
     if (text === 'even') return answer(points(now) === 0, `you have ${spell(now)}`);
     const v = tally(text), keep = !!(v.knight && v.bishop);
-    return answer(same(level(now, keep), level(v, keep)), `you have ${spell(now)}`);
+    if (!same(level(now, keep), level(v, keep))) return answer(false, `you have ${spell(now)}`);
+    // what a line is said to have won has to last
+    return pt.result && points(now) > 0 ? { ok: true, task: { type: 'holds', fen: fen(boardOf(pt)), side: pt.side, want: points(now) } } : yes;
   },
   wins(pt, a, side = pt.side) {
     const m = /^(.*?)(?: for (.*?))?(?: since (\S+))?$/.exec(a.join(' '));
@@ -353,10 +388,13 @@ const PROOFS = {
     for (const r of ['knight', 'bishop']) if (left(pt.boards[from], r) - left(to, r) < got[r]) return answer(false, `no ${r} is taken`);
     if (points(d) <= 0) return answer(false, `${side} gives as much as it gets`);
     if (to.turn !== side) {
-      const [h] = hungPieces(to, side);
-      if (h) return answer(false, `it isn't over: ${h.capture_san} takes some back (play it on with "if")`);
+      const h = [...to.board[side]].find(s => hangs(to, s));
+      if (h !== undefined) {
+        const by = legalMoves(to).filter(m => taken(to, m) === h).sort((p, q) => see(to, q) - see(to, p))[0];
+        return answer(false, `it isn't over: ${by && see(to, by) >= 100 ? `${san(to, by)} takes some back` : `${on(to, h)} falls once the check is answered`} (play it on with "if")`);
+      }
     }
-    return yes;
+    return { ok: true, task: { type: 'holds', fen: fen(to), side, want: points(x) + points(d) } };
   },
   they(pt, a) {
     if (a[0] !== 'win') fail('write: they win <pieces>');
@@ -392,7 +430,7 @@ const PROOFS = {
     }
     const p = passed(pt), m = only1(play(p, need(a, 1, 'the threatened move').join(' '), p.at));
     if (isCheckmate(boardOf(play(p, m.san, p.at)))) return yes;
-    return { ok: true, task: { type: 'threat', now: fen(boardOf(pt)), move: at(m), wins: wins(m.board, find(m.board, m.san)) } };
+    return { ok: true, task: { type: 'threat', now: fen(boardOf(pt)), move: at(m), side: m.board.turn, wins: wins(m.board, find(m.board, m.san)) } };
   },
   plan(pt, a) {
     const p = passed(pt);
@@ -451,11 +489,42 @@ export function prove(claim, pt) {
   return PROOFS[head](pt, args);
 }
 
-/** What a claim is about, for the text rule: its kinds ('if' and 'every' among them for the prefixes, 'legal'...). */
-export function kindsOf(claim) {
+/** What a claim that holds is about, for the text rule (texts.js):
+ *   kinds   its kind, 'mate' beside it for a threat or a stop of one, 'every' for the prefix
+ *   not     it says that something isn't so
+ *   cast    the pieces in it, [{role, color}] (color null: `wins knight`)
+ *   moves   the moves it is about, as SAN without marks */
+export function factOf(claim, pt) {
+  pt = { ...pt, seen: null };
   const m = PREFIX.exec(claim);
-  if (m) return [m[1].split(' ')[0], ...kindsOf(m[2])];
-  const [head, next] = words(claim);
-  if (head === 'not') return ['not', ...kindsOf(claim.replace(/^not\s+/, ''))];
-  return next === 'mate' ? [head, 'mate'] : [head];
+  if (m) {
+    const [, p, rest] = m;
+    if (p === 'before') return factOf(rest, { ...pt, at: pt.at - 1 });
+    if (p.startsWith('at ')) return factOf(rest, goTo(pt, p.slice(3)));
+    if (p.startsWith('if ')) return factOf(rest, play(pt, p.slice(3), pt.at));
+    const f = factOf(rest, play(pt, san(boardOf(pt), legalMoves(boardOf(pt))[0]), pt.at));
+    return { ...f, kinds: [...f.kinds, 'every'] };
+  }
+  const [head, ...args] = words(claim);
+  if (head === 'not') return { ...factOf(args.join(' '), pt), not: true };
+  const b = boardOf(pt), cast = [], add = (c, sq) => { const x = c.board.get(sq); if (x) cast.push({ role: x.role, color: x.color }); };
+  const pass = c => { const d = copy(c); push(d, nullMove()); return d; };
+  // where an unnumbered move of this claim may be played: here, instead of the last move, or after a pass
+  const from = [b, ...(pt.at ? [pt.boards[pt.at - 1]] : [])], places = [...from, ...from.map(pass)], moves = [];
+  for (const w of args) {
+    const r = /^[KQRBNP]?([a-h][1-8])$/.exec(w), [p, s] = numbered(w);
+    if (r && !['threat', 'plan', 'stops', 'double', 'best', 'mistake', 'alternative', 'improves', 'forced', 'legal', 'wins', 'they'].includes(head)) { add(b, parseSquare(r[1])); continue; }
+    if (SAN.test(s)) {
+      moves.push(bare(s));
+      const c = (p === null ? places : [pt.boards[p]].filter(Boolean)).find(x => legalSan(x, s)), mv = c && legalSan(c, s);
+      if (mv) { add(c, mv.from); add(c, taken(c, mv)); }
+    } else if (ROLES.includes(w.replace(/^[+-]?\d*/, '').replace(/s$/, ''))) cast.push({ role: w.replace(/^[+-]?\d*/, '').replace(/s$/, ''), color: null });
+  }
+  if (['attacked', 'guarded', 'hangs', 'safe', 'undefended'].includes(head)) {
+    for (const w of args.filter(x => /[a-h][1-8]$/.test(x))) for (const c of ['white', 'black']) for (const s of bearing(b, c, ref(b, w))) add(b, s);
+  }
+  if (['check', 'mate', 'castling'].includes(head) || args[0] === 'mate') cast.push({ role: 'king', color: null });
+  if (head === 'check') for (const s of attackers(b, opposite(b.turn), b.board.kingOf(b.turn))) add(b, s);
+  if (['forced', 'best', 'mistake'].includes(head) && !args.length && pt.at) moves.push(bare(pt.sans[pt.at - 1]));
+  return { kinds: args[0] === 'mate' ? [head, 'mate'] : [head], not: false, cast, moves };
 }

@@ -1,21 +1,20 @@
 // Checks the opening trainer's guided lines (js/server/lessons/, README.md there), three ways:
 //   texts    every text's claims against the board, and its words against its claims (js/tools/lesson-claims/)
 //   claims   the ones only the engine can settle: best, threat, equal... (engine.js there has the thresholds)
-//   moves    every move of yours against the engine's best there, in pawns. A move to find that isn't the best is listed
-//            with what is, so a line never teaches a mistake and never asks for a move with an equally good rival
-//            unnoticed. Their moves are listed too: a mistake of theirs should be one the line says something about.
+//   moves    every move against the engine's best there, in pawns (moves.js there): none of yours, shown or to find, may
+//            give much away unless the file says why (`gives`), and a mistake of theirs has to be one the line speaks of
 // It also lists the waivers, and the texts with a word only a reader can judge.
 //
 //   node scripts/check_guided_lines.js [--no-engine] [--brief] [opening or line id ...]
 //
 // An opening's id finds its file whether lessons/index.js lists it yet or not. --brief: no table of the moves, only those
-// that fail. NODES per position (default 500,000), JOBS engines at once; answers are kept in data/lesson-evals.jsonl, so
-// a second run asks only about what changed.
+// that fail, those excused and their mistakes; and no engine claims that hold. NODES per position (default 500,000), JOBS
+// engines at once; answers are kept in data/lesson-evals.jsonl, so a second run asks only about what changed.
 //
-// Exits 1 on a problem with a text or a claim, or a move to find that gives away more than LIMIT pawns and leaves you
-// less than GOOD pawns up.
+// Exits 1 on a problem with a text, a claim or a move.
 
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
@@ -24,9 +23,10 @@ import { boardFromFen, fen, parseUci, san } from '../js/core/chess.js';
 import { ROOT, stockfishPath } from '../js/desktop/paths.js';
 import { LESSONS, loadLessons } from '../js/server/lessons/index.js';
 import { settle } from '../js/tools/lesson-claims/engine.js';
+import { checkMoves } from '../js/tools/lesson-claims/moves.js';
 import { boardsOf, checkSet } from '../js/tools/lesson-claims/texts.js';
 
-const NODES = Number(process.env.NODES || 500_000), LIMIT = 0.6, GOOD = 1, MATE = 100;
+const NODES = Number(process.env.NODES || 500_000), MATE = 100;
 const JOBS = Number(process.env.JOBS || Math.max(1, Math.min(8, Math.floor(cpus().length * 2 / 3))));
 const CACHE = join(ROOT, 'data', 'lesson-evals.jsonl');
 
@@ -67,7 +67,8 @@ async function scorer() {
   const engines = await Promise.all(Array.from({ length: JOBS }, () => new Engine().start())), free = [...engines], waiting = [];
   const cache = new Map(existsSync(CACHE) ? readFileSync(CACHE, 'utf8').split('\n').filter(Boolean).map(l => { const { k, ...r } = JSON.parse(l); return [k, r]; }) : []);
   mkdirSync(join(ROOT, 'data'), { recursive: true });
-  const asked = new Map(), engineName = engines[0].name;
+  // the engine's name says no build: its file does, so answers of another one are never used
+  const asked = new Map(), engineName = `${engines[0].name} ${createHash('sha256').update(readFileSync(stockfishPath({ packaged: false }))).digest('hex').slice(0, 12)}`;
   const run = async (k, f, only) => {
     const e = free.pop() ?? await new Promise(res => waiting.push(res));
     const r = await e.score(f, only);
@@ -93,40 +94,46 @@ for (const id of opening.length ? opening : LESSONS) {
 
 let bad = 0;
 const checks = sets.map(s => ({ s, ...checkSet(s) }));
-for (const { s, problems, waivers, judged } of checks) {
+for (const { s, problems, waivers, judged, tasks } of checks) {
   console.log(`\n${s.id}: ${s.lines.length} lines, ${problems.length} problems with the texts, ${waivers.length} waivers`);
   for (const p of problems) console.log(`  ${p.where}: ${p.problem}${p.text ? `\n      "${p.text}"` : ''}`);
   for (const w of waivers) console.log(`  waived  ${w.where}: "${w.word}", ${w.reason}`);
   for (const j of judged) console.log(`  read    ${j.where}: "${j.word}" in "${j.text}"`);
+  if (flags.includes('--no-engine') && tasks.length) console.log(`  ${tasks.filter(t => !t.again).length} claims wait for the engine: not proved yet`);
   bad += problems.length;
 }
 if (flags.includes('--no-engine')) process.exit(bad ? 1 : 0);
 
 const { score, asked, quit } = await scorer();
 console.log('\nClaims the engine settles');
-for (const [where, claim, r] of await Promise.all(checks.flatMap(c => c.tasks).map(async t => [t.where, t.claim, await settle(t.task, score)]))) {
+for (const [where, claim, r] of await Promise.all(checks.flatMap(c => c.tasks).filter(t => !t.again).map(async t => [t.where, t.claim, await settle(t.task, score)]))) {
   if (!r.ok) bad++;
-  console.log(`  ${r.ok ? 'ok   ' : 'FALSE'} ${where}: ${claim}  (${r.why})`);
+  if (!brief || !r.ok) console.log(`  ${r.ok ? 'ok   ' : 'FALSE'} ${where}: ${claim}  (${r.why})`);
 }
 
 let wrongs = 0, count = 0;
-for (const s of sets) for (const l of s.lines) {
-  count++;
-  if (!brief) console.log(`\n${l.id}: ${l.name}`);
-  const { boards } = boardsOf(l), at = await Promise.all(l.moves.map(async (m, i) => {
-    const f = fen(boards[i]), best = await score(f), own = best.best === m.uci ? best : await score(f, [m.uci]);
-    return { v: own.v, loss: Math.max(0, best.v - own.v), best: san(boards[i], parseUci(boardFromFen(f), best.best)) };
-  }));
-  l.moves.forEach((m, i) => {
-    const t = at[i], mine = (i % 2 === 0) === (s.side === 'white'), find = mine && i >= l.show;
-    const wrong = find && t.loss > LIMIT && t.v < GOOD;
-    if (wrong) wrongs++;
-    if (brief && !wrong) return;
-    const v = Math.abs(t.v) >= MATE ? 'mate' : (t.v > 0 ? '+' : '') + t.v.toFixed(2);
-    console.log(`  ${brief ? `${l.id} ` : ''}${`${Math.floor(i / 2) + 1}${i % 2 ? '...' : '.'}${m.san}`.padEnd(13)}${(mine ? find ? 'find' : 'shown' : 'theirs').padEnd(8)}${v.padStart(6)}`
-      + `${t.best === m.san ? '  best' : `  -${t.loss.toFixed(2)} (best ${t.best})`}${wrong ? '  <-- too much' : ''}`);
-  });
+const pawns = v => (Math.abs(v) >= MATE ? 'mate' : (v > 0 ? '+' : '') + v.toFixed(2));
+for (const { s, tasks } of checks) {
+  const used = new Set();
+  for (const l of s.lines) {
+    count++;
+    if (!brief) console.log(`\n${l.id}: ${l.name}`);
+    const { boards } = boardsOf(l), evals = await Promise.all(l.moves.map(async (m, i) => {
+      const f = fen(boards[i]), best = await score(f), own = best.best === m.uci ? best : await score(f, [m.uci]);
+      return { fen: f, v: own.v, top: best.v, loss: Math.max(0, best.v - own.v), best: san(boards[i], parseUci(boardFromFen(f), best.best)) };
+    }));
+    for (const r of checkMoves(s, l, evals, tasks.filter(t => t.line === l.id), used)) {
+      if (r.problem) wrongs++;
+      if (brief && !r.problem && !r.mistake && !r.given) continue;
+      console.log(`  ${brief ? `${l.id} ` : ''}${r.move.padEnd(13)}${r.who.padEnd(8)}${pawns(r.v).padStart(6)}${r.best ? `  -${r.loss.toFixed(2)} (best ${r.best})` : '  best'}`
+        + `${r.mistake ? '  their mistake' : ''}${r.given ? `  given: ${r.given}` : ''}${r.problem ? `  <-- ${r.problem}` : ''}`);
+    }
+  }
+  for (const k of lineIds.length ? [] : Object.keys(s.gives).filter(x => !used.has(x))) {
+    wrongs++;
+    console.log(`  ${s.id} gives "${k}": no shown move of yours of that name gives that much away`);
+  }
 }
-console.log(`\n${count} lines, ${asked.size} searches, ${bad} problems with texts and claims, ${wrongs} moves to find that give too much away`);
+console.log(`\n${count} lines, ${asked.size} searches, ${bad} problems with texts and claims, ${wrongs} with moves`);
 quit();
 process.exitCode = bad || wrongs ? 1 : 0;

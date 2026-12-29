@@ -137,7 +137,10 @@ export async function handle(router, method, url, body) {
   }
   if (method === 'GET' && what === 'guided') {
     const id = url.searchParams.get('id');
-    if (id === null) return json({ guided: (await allLessons()).map(summary) });
+    if (id === null) {
+      const all = await allLessons(LESSONS, (x, e) => router.log?.error?.(`lessons ${x}: ${e?.stack ?? e}`));
+      return json({ guided: all.map(summary) });
+    }
     return LESSONS.includes(id) ? json(lessonsOf(await loadLessons(id))) : json({ error: 'no lessons for that opening' }, 404);
   }
   if (method === 'GET' && what === 'token') return json({ set: !!(await readToken(env.files)) });

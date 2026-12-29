@@ -17,7 +17,7 @@ import { OFFERED_GAMBITS, POPULAR, TREE_OPENINGS, Trainer, treeLine } from './op
 import { handle } from './routes-trainer.js';
 
 const mineAt = (side, i) => (i % 2 === 0) === (side === 'white');
-const GUIDED = await allLessons(), ALL = [...GUIDED, prepare('fixture', FIXTURE)];
+const GUIDED = await Promise.all(LESSONS.map(loadLessons)), ALL = [...GUIDED, prepare('fixture', FIXTURE)];
 const lines = ALL.flatMap(g => g.lines.map(l => ({ ...l, g })));
 
 /** Whether a piece of `role` could draw from → to on an empty board (a pawn: its captures and pushes). */
@@ -138,4 +138,10 @@ test('every opening offered has a style, a plan, two ratings from 1 to 5 and mov
     for (const k of ['aggressive', 'difficulty']) assert.ok([1, 2, 3, 4, 5].includes(i[k]), `${n} ${k}`);
   }
   assert.equal(openingInfo('toString'), null);
+});
+
+test('an opening whose lessons can\'t be read is left out of the list, and the others stay', async () => {
+  const missed = [], all = await allLessons(['b-no-such-file', 'w-danish'], (id, e) => missed.push([id, e instanceof Error]));
+  assert.deepEqual(all.map(g => g.id), ['w-danish']);
+  assert.deepEqual(missed, [['b-no-such-file', true]]);
 });

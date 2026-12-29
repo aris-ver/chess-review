@@ -279,8 +279,9 @@ the endgame drills).
     a click on it starts Practice.
   - **What the texts say is proved**: each move, and a line's name, gain and end, carries claims (`attacks Nd5 e7`,
     `threat Qxe4`) that `js/tools/lesson-claims/` proves on the board (npm test) or with the engine
-    (`scripts/check_guided_lines.js`), and a text with a word like "guards" or "best" and no claim for it fails. The
-    claims stay on the server. The format, the claims and the voice: `js/server/lessons/README.md`.
+    (`scripts/check_guided_lines.js`), and a text with a word like "guards" or "best" and no claim for it fails. So
+    does a move of yours that gives too much away without a reason in the file, and a mistake of theirs that no text calls
+    one. The claims stay on the server. A lesson file that can't be read leaves its opening with Practice alone. The format, the claims and the voice: `js/server/lessons/README.md`.
 - **The plain Learn and its "Declines it"**: not reachable from the page since 2026-12-29: an
   opening has guided lines, or Practice alone. The code is kept until Practice is rebuilt in stages. "Declines it"
   (Learn only, Test plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players

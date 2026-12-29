@@ -8,6 +8,9 @@ finds a file that isn't listed yet.
     JOBS=3 node scripts/check_guided_lines.js --brief b-french-defense   and the engine (answers kept: a rerun is quick)
     npm test                                                             before handing over
 
+`--brief` hides the table of the moves and the engine claims that hold. It still prints every problem, waiver and
+`gives`, and every mistake of theirs. With `--no-engine` nothing that waits for the engine is proved, `wins` included.
+
 ## The file
 
     const OPEN = [ ['e4', 'White takes the centre.'], ... ];     moves several lines share, written once
@@ -28,13 +31,15 @@ finds a file that isn't listed yet.
 - `show`: how many plies are shown with arrows; your moves after that are yours to find (three at least).
 - a move: `[san, note, arrows, claims]`. Arrows are from-to pairs: what yours threatens or prepares, what theirs
   threatens. `[]` when there are claims but no arrows.
+- `gives: { '4.Bc4': 'the gambit: a third pawn' }` (beside `uci`): a shown move of yours that gives away more than 0.6 on
+  purpose, and why. It counts for that move in every line, and is listed. A move to find can't be excused.
 - `gain`: a few words beside the name. `end`: said at the end. A line ends on your move.
 
 ## The voice
 
 One or two short sentences a move, plain English, no em dashes. Say why, not what: "Break the pin", not "We play Be2".
 "You" is the player learning; the other side is "White" or "Black". Your own words: never copied from a book, a course or
-a site. Be honest: say when a line is only equal, say when their move is a mistake, and name the better one in `end`.
+a site. Be honest: say when a line is only equal, say when their move is a mistake (one losing 1.0 or more fails if no text says so), and name the better one in `end`.
 Don't say "best", "only", "has to" or "wins" unless it is so.
 
 ## Claims
@@ -46,23 +51,23 @@ read on the board after the move; a wrong letter fails.
 |---|---|
 | `attacks Nd5 e7 c7` | it could take there, or go to the empty square (a pinned piece can't; en passant counts) |
 | `guards Bb2 c3`, `only Ke8 Qd8 guards f8` | it could take back; these and no others do |
-| `undefended e4`, `hangs e4`, `safe Bd5` | nothing guards it; taking it wins something; taking it wins nothing |
+| `undefended e4`, `hangs e4`, `safe Bd5` | nothing guards it, not even from behind its attacker; taking it wins something, after a check is answered too; taking it wins nothing |
 | `attacked d4 2`, `guarded d4 2` | by exactly so many, a piece behind another on the line counted |
-| `pins Bg4 f3 d1` | what is behind is the king, worth more, or hanging |
-| `blocks Nc3 b4 e1` | Nc3 is all that stands between b4 and e1 |
+| `pins Bg4 f3 d1` | what is behind is the king, or taking it wins something; the pinning piece isn't pinned itself |
+| `blocks Nc3 b4 e1` | Nc3 is all that stands between b4 and e1, a piece of the other side's and yours |
 | `opens Bf1 c4`, `discovers Re1 e8` | this move opened its line to the square; to an enemy piece |
 | `fork Nc7 e8 a8` | it attacks both, both matter, and it can't simply be taken |
 | `check`, `check Bb4`, `mate` | on the board now |
 | `threat mate Qxf7`, `stops mate Qxf7`, `stops Qxe4` | mate if they pass; it was mate (or won something) and no longer is |
 | `double threat Qxa5 Qxh5` | after every legal reply one of them still mates or wins something |
 | `trapped Rf8`, `stuck Rf8` | in danger, and every move loses it; no legal move |
-| `cannot e5 f6`, `legal Nd5`, `castling white` | it reaches the square but may not go; a legal move; can still castle one day |
+| `cannot e5 f6`, `legal Nd5`, `castling white` | it reaches the square (or the pawn is blocked) but may not go; a legal move; can still castle one day |
 | `open file e` | no pawn on it |
 | `material even`, `material +knight -2 pawns` | you against them now (a knight and a bishop count alike unless you name both) |
-| `wins rook for bishop since 9.Qxg7`, `they win pawn` | the count from that move (or this one) to the line's end, all of it named, nothing left to take back |
+| `wins rook for bishop since 9.Qxg7`, `they win pawn` | the count from that move (or this one) to the line's end, all of it named, nothing left to take back; then the engine plays on some 8 plies, and it must still be there |
 | `best`, `best 9...Ng5` | engine: its choice, or within 0.1 |
-| `threat Qxe4`, `plan Nd5` | engine: if they pass, it gains 1.0 or more; it is a sound move |
-| `alternative 9...Ng5 10.f4` | engine: no move of it gives away more than 0.6 |
+| `threat Qxe4`, `plan Nd5` | engine: if they pass, it gains 1.0 or more and mates or wins material; it is a sound move (`plan` never proves a threat) |
+| `alternative 9...Ng5 10.f4` | engine: no move of it gives away more than 0.6. Playable, not better: "better" and "tougher" need `improves` |
 | `improves 9...Ng5`, `mistake`, `forced` | engine: 0.3 better than the line's move; gives away 1.0; every other move is 1.0 worse |
 | `equal`, `better you 1.5`, `winning black` | engine: within 0.6; ahead by so much (0.7 if not said); by 2.5 |
 
@@ -84,6 +89,9 @@ after an `if`, and in `end`, give the move its number. `end`, `gain` and `name` 
 
 - **Words**: attack, hit, guard, defend, pin, block, open, threat, check, mate, fork, win, lose, hang, trap, only, best,
   better, equal, ahead, safe, must, has to, can't... The check says which kinds of claim will do.
+- **Pieces** named beside attack, guard, pin, fork, trap, win or threat: in a claim of that kind. "Attacks the queen"
+  isn't proved by an attack on a knight. `gain` and `name` too: "Trap the queen" needs a trapped queen.
+- A `not` claim proves only a sentence that says no: "the pin is gone", never "this is a pin".
 - **Moves** named: one of the line's, or one a claim plays. "9...Ng5" must be legal at move 9.
 - **Squares** named: in a claim, or where the move goes. "The knight on c6" and "the e5 pawn" are looked up themselves.
 

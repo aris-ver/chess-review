@@ -3,13 +3,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { boardFromFen, copy, legalMoves, push, san } from '../../core/chess.js';
+import { boardFromFen, copy, fen as fenOf, legalMoves, push, san, uci as uciOf } from '../../core/chess.js';
 import { START_KEY } from '../../core/opening-tree.js';
 import { prepare } from '../../server/guided-lines.js';
 import { loadLessons } from '../../server/lessons/index.js';
 import DANISH from '../../server/lessons/w-danish.js';
 import { ClaimError, KINDS, prove } from './claims.js';
 import { settle } from './engine.js';
+import { checkMoves } from './moves.js';
 import { checkSet } from './texts.js';
 
 const START = START_KEY + ' 0 1';
@@ -241,6 +242,145 @@ test('the end, the name and the gain have claims of their own', () => {
   assert.equal(of({ end: 'Material is level.', claims: { end: ['material even'] } }), '');
   assert.match(of({ gain: 'Win a pawn' }), /^t gain: says "Win"/);
   assert.match(of({ name: 'The best defence', claims: { nmae: [] } }), /t name: says "best"[^]*claims\.nmae/);
+});
+
+// --- what a check of 2026-12-29 got past the rules ------------------------------------------------------------------
+
+/** A made-up engine: best moves by position (the first legal one without), nothing to choose between them. */
+const plays = (fen, moves, v = 0) => {
+  const best = new Map(), b = boardFromFen(fen), key = c => fenOf(c).split(' ').slice(0, 4).join(' ');
+  for (const s of moves.split(' ')) {
+    const m = legalMoves(b).find(x => san(b, x) === s);
+    assert.ok(m, s);
+    best.set(key(b), uciOf(m));
+    push(b, m);
+  }
+  return async f => { const c = boardFromFen(f); return { v, best: best.get(key(c)) ?? uciOf(legalMoves(c)[0]) }; };
+};
+
+test('"You win a pawn" after 5.Nxe5 waits for the engine, which plays 5...Qd4 and wins it back', async () => {
+  const p = { ...point(START, 'e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5'), home: 0, result: true }, f = fenOf(p.boards.at(-1));
+  for (const c of ['wins pawn', 'material +pawn']) {
+    const { task } = prove(c, p);
+    assert.equal(task?.type, 'holds', c);
+    const lost = await settle(task, plays(f, 'Qd4 Nf3 Qxe4+ Qe2 Qxe2+ Kxe2 Bg4 d3 O-O-O'));
+    assert.equal(lost.ok, false);
+    assert.match(lost.why, /Qd4 Nf3 Qxe4\+/);
+    assert.equal((await settle(task, plays(f, 'Nf6 d3 Be7 O-O O-O Nc3 Re8 Nf3 h6'))).ok, true);
+    assert.equal((await settle(task, plays(f, 'Nf6 d3 Be7 O-O O-O Nc3 Re8 Nf3 h6', 100))).ok, false);       // they mate
+  }
+  // on a move, `material` only counts what is on the board
+  assert.equal(prove('material +pawn', { ...p, result: false }).task, undefined);
+  assert.equal(prove('they win pawn', { ...point('4k3/8/8/8/3p4/4P3/8/4K3 b - - 0 1', 'dxe3') }).task.side, 'black');
+});
+
+test('a check is answered before what hangs is judged', () => {
+  const p = point('n3k3/8/8/8/3p4/4Q3/8/R5K1 w - - 0 1', 'Rxa8+');
+  fails(p, 'wins knight', 'safe Qe3');
+  holds(p, 'hangs Qe3');
+  holds(point('n3k3/8/8/8/8/4Q3/8/R5K1 w - - 0 1', 'Rxa8+'), 'wins knight', 'safe Qe3');
+  fails(point(START, 'e4 f6 d4 g5 Qh5#'), 'safe Ke8');
+  fails(point('4k3/8/8/8/8/8/4R3/4K3 b - - 0 1'), 'safe Ke8');
+  holds(point('4k3/8/8/8/8/8/4R3/4K3 b - - 0 1'), 'safe Ke1');
+});
+
+test('no pin by a piece that is pinned, or where taking what is behind is an even trade', () => {
+  fails(point('4k3/4b3/8/6N1/7Q/4R3/8/4K3 b - - 0 1'), 'pins Be7 g5 h4');
+  fails(point('4k3/8/8/4b3/3N4/2Q5/8/4RK2 b - - 0 1'), 'pins Be5 d4 c3');
+  fails(point('3qr1k1/8/8/8/4N3/8/8/3KR3 b - - 0 1'), 'pins Re8 e4 e1');
+  holds(point('3qr1k1/8/8/8/4N3/8/8/K3R3 b - - 0 1'), 'pins Re8 e4 e1');
+});
+
+test('a guard behind the attacker guards', () => {
+  const p = point('4r1k1/4Q3/8/4p3/8/8/8/6K1 w - - 0 1');
+  fails(p, 'undefended e5', 'hangs e5');
+  holds(p, 'guards Re8 e5');
+  holds(point('6k1/4Q3/8/4p3/8/8/8/6K1 w - - 0 1'), 'undefended e5');
+});
+
+test('a blocked pawn cannot go on', () => {
+  const p = point(START, 'e4 e5');
+  holds(p, 'cannot e4 e5');
+  fails(p, 'not cannot e4 e5', 'cannot d2 d4');
+  fails(point(START), 'cannot e2 e5');
+});
+
+test('a threat wins something: a free move that only helps is a plan', async () => {
+  const f = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR b KQkq - 0 1', now = fenOf(boardFromFen(f));
+  // Nf3 gains 1.2 when they pass, and wins nothing in the moves after it
+  const engine = line => async (g, only) => {
+    if (g === now) return { v: 0.4, best: 'g8f6' };
+    const b = boardFromFen(g);
+    return only || b.fullmoves === 2 && b.turn === 'white' ? { v: 1.2, best: 'g1f3' } : line(g);
+  };
+  const { task } = prove('threat Nf3', point(f)), after = (() => { const b = boardFromFen(task.move.fen); push(b, legalMoves(b).find(m => san(b, m) === 'Nf3')); return fenOf(b); })();
+  const quiet = await settle(task, engine(plays(after, 'Nf6 d3 Be7 O-O O-O a3 a6')));
+  assert.deepEqual([quiet.ok, /a plan\?/.test(quiet.why)], [false, true]);
+  assert.equal((await settle(task, engine(plays(after, 'a6 Nxe5 a5 Nxc6 b6 Nd4 h6')))).ok, true);
+});
+
+test('"better" and "tougher" are compared: alternative is only playable', () => {
+  assert.match(said('Black does better with 2...d6.', ['alternative 2...d6']), /says "does better": needs a claim of the kind improves \| best/);
+  assert.match(said('A tougher answer is 2...d6.', ['alternative 2...d6']), /says "tougher"/);
+  assert.equal(said('Black does better with 2...d6.', ['improves 2...d6']), '');
+  assert.match(said('Black does better with 2...d6.', ['alternative 2...d6', 'improves 2...Nf6']), /needs improves 2\.\.\.d6/);
+});
+
+test('a not claim proves only a sentence that says no, and a plan no threat', () => {
+  assert.match(said('This is checkmate.', ['not mate']), /says "checkmate"/);
+  assert.equal(said('It is not checkmate.', ['not mate']), '');
+  assert.match(said('Your bishop pins the knight to the king.', ['not pins Bb5 c6 e8']), /says "pins"/);
+  assert.match(said('This threatens the pawn.', ['plan O-O']), /says "threatens"/);
+  assert.match(said('The pawn on e5 has no defender.', ['guards Nc6 e5']), /says "no defender"/);
+  assert.match(said('This is a mistake.', ['improves 3.Bc4']), /says "mistake"/);
+});
+
+test('a piece named beside a word is in the claim for it, in the name and the gain too', () => {
+  assert.match(said('The bishop attacks the queen.', ['attacks Bb5 c6']), /says "attacks" beside "queen"/);
+  assert.match(said('The rook attacks the knight.', ['attacks Bb5 c6']), /beside "[^"]*rook"/i);
+  assert.equal(said('The bishop attacks the knight that guards e5.', ['attacks Bb5 c6', 'guards Nc6 e5']), '');
+  const gain = (text, ...claims) => check('x', claims, { gain: text }).problems.map(p => p.problem).join('\n');
+  assert.match(gain('Trap the queen', 'stuck Ra1'), /says "Trap" beside/);
+  assert.equal(gain('Trap the rook', 'stuck Ra1'), '');
+  assert.match(gain('Checkmate', 'not mate'), /says "Checkmate"/);
+});
+
+test('words that cheap talk is made of, and honest ones left alone', () => {
+  for (const [text, word] of [['Now nothing can save the e5 pawn.', 'nothing can save'], ['Black is busted.', 'busted'], ['Black is lost.', 'is lost'],
+    ['Then you take the king.', 'take the king'], ['Black resigns.', 'resigns']]) assert.ok(said(text).toLowerCase().includes(word), text);
+  for (const text of ['Your king is free to castle.', 'White keeps up the pressure.', 'Nothing is lost yet.', 'Break open the centre later.',
+    'Black must decide what to do.']) assert.equal(said(text), '', text);
+});
+
+test('a move two lines share is checked in both', () => {
+  const start = [['e4', 'x'], ['e5', 'Qh5 comes next.']], line = (id, ...rest) => ({ id, branch: 'a', name: 'A line', gain: 'Room', end: 'Done.', show: 0, moves: [...start, ...rest.map(s => [s, 'x'])] });
+  const of = (...lines) => checkSet(prepare('t', { uci: 'e2e4', side: 'white', branches: [{ id: 'a' }], lines })).problems.map(p => p.where);
+  assert.deepEqual(of(line('one', 'Qh5'), line('two', 'Nf3')), ['two 1...e5']);
+  assert.deepEqual(of(line('two', 'Nf3'), line('one', 'Qh5')), ['two 1...e5']);
+  assert.deepEqual(of(line('two', 'Nf3'), line('three', 'Nc3')), ['two 1...e5']);          // said once
+});
+
+test('a move that gives too much away fails, shown or to find; a mistake of theirs is spoken of', () => {
+  const l = { show: 3, moves: ['e4', 'e5', 'Ng5', 'Nc6', 'Bc4'].map(s => ({ san: s, uci: s })) };
+  const ev = (loss, v = 0) => ({ fen: 'f', v, top: v + loss, loss, best: 'Nf3' });
+  const judge = (evals, { gives = {}, tasks = [], used } = {}) => checkMoves({ side: 'white', gives }, l, evals, tasks, used);
+  const fine = [ev(0), ev(0.2), ev(0), ev(0), ev(0.6)];
+  assert.ok(judge(fine).every(r => !r.problem));
+  const at = (i, e) => fine.map((x, k) => (k === i ? e : x));
+  assert.match(judge(at(2, ev(0.7)))[2].problem, /gives too much away/);
+  assert.match(judge(at(2, ev(3, 1.5)))[2].problem, /gives too much away/);                 // shown: no excuse in being ahead
+  assert.match(judge(at(4, ev(0.7)))[4].problem, /gives too much away/);
+  assert.equal(judge(at(4, ev(0.7, 1.2)))[4].problem, undefined);
+  const used = new Set(), gives = { '2.Ng5': 'the gambit of this line', '3.Bc4': 'not one to excuse' };
+  const [,, given] = judge(at(2, ev(0.7)), { gives, used });
+  assert.deepEqual([given.problem, given.given, [...used]], [undefined, 'the gambit of this line', ['2.Ng5']]);
+  assert.match(judge(at(4, ev(0.7)), { gives })[4].problem, /gives too much away/);
+  const bad = at(3, ev(1)), task = { type: 'mistake', move: { fen: 'f', uci: 'Nc6' } };
+  assert.match(judge(bad)[3].problem, /no text says so/);
+  assert.equal(judge(bad)[3].mistake, true);
+  assert.match(judge(bad, { tasks: [{ text: 'The knight comes out.', task }] })[3].problem, /no text says so/);
+  assert.equal(judge(bad, { tasks: [{ text: 'A mistake.', task }] })[3].problem, undefined);
+  assert.equal(judge(bad, { tasks: [{ text: 'Black does better with 2...d6.', task: { type: 'improves', than: { fen: 'f', uci: 'Nc6' }, move: {} } }] })[3].problem, undefined);
 });
 
 /** The Danish with one text (and its claims) as given. */

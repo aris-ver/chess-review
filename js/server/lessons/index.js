@@ -22,4 +22,9 @@ export function loadLessons(id) {
   return loaded.get(id);
 }
 
-export const allLessons = () => Promise.all(LESSONS.map(loadLessons));
+/** Every opening's lessons, without one whose file can't be read (it has Practice alone meanwhile): `failed` hears of it. */
+export async function allLessons(ids = LESSONS, failed = () => {}) {
+  const all = await Promise.allSettled(ids.map(loadLessons));
+  all.forEach((r, i) => { if (r.status === 'rejected') failed(ids[i], r.reason); });
+  return all.filter(r => r.status === 'fulfilled').map(r => r.value);
+}
