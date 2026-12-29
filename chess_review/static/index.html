@@ -2149,7 +2149,7 @@ async function route() {
   const om = h.match(/^#\/p\/([A-Za-z0-9_.-]+)\/openings(?:\?(.*))?$/);
   if (!om) document.body.classList.remove('openings');
   const otm = h.match(/^#\/openings\/train(?:\?(.*))?$/);
-  if (!otm) { document.body.classList.remove('otrain', 'otsetup', 'otrun'); if (state.game && state.game.otrain) { ot.gen++; ot.started = false; ot.busy = false; state.exploring = false; otLeave(); } }
+  if (!otm) { document.body.classList.remove('otrain', 'otsetup', 'otlisting', 'otrun'); if (state.game && state.game.otrain) { ot.gen++; ot.started = false; ot.busy = false; state.exploring = false; otLeave(); } }
   leaveDrill(h);       // a drill left half played counts as given up
   if (state.game && state.game.puzzle) state.exploring = false;   // a puzzle's pending timer would leave the next board locked
   // leaving a review: remember the move and which way up the board was, so coming back lands there (not the
