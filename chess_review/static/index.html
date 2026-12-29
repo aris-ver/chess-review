@@ -507,10 +507,7 @@ body.otlisting .review .boardwrap, body.otlisting .review .evalbar, body.otlisti
 body.otlisting .review { display: block; max-width: 1100px; margin: 0 auto; }
 body.openings.otlisting .review .panel { height: auto; background: none; border: 0; box-shadow: none; overflow: visible; }
 body.otrain.otlisting .panel > .otbox { padding: 0; overflow: visible; }
-.ottop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ottabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 0 1 420px; }
-.otspeed { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; color: var(--muted); }
-@media (max-width: 480px) { .otspeed span { display: none; } .otbox .otspeed select { width: 62px; padding: 6px 2px; } }
+.ottabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 420px; }
 .ottabs button { min-height: 44px; font-size: 16px; font-weight: 700; }
 .ottabs button.on { border-color: var(--accent); background: var(--panel2); }
 .ottabs button:not(.on) { color: var(--muted); }
@@ -1167,7 +1164,7 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
 .bubble .livehint a { color: #1d6fb0; font-weight: 600; }
 .empty { padding: 30px; text-align: center; color: var(--muted); }
 
-/* settings: pieces, board and sounds, previewed on a board before Apply */
+/* settings: a preview board beside one page of rows */
 .themes { display: grid; grid-template-columns: minmax(260px, 460px) minmax(300px, 1fr); gap: 22px; max-width: 1120px; margin: 24px auto 0; align-items: start; }
 .tpreview { position: sticky; top: 70px; display: flex; flex-direction: column; gap: 10px; }
 .pv-board { position: relative; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--board-img) center / 100% 100%; container-type: inline-size; }
@@ -1177,9 +1174,30 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
 .pv-board .co.f { align-items: flex-end; justify-content: flex-end; } .pv-board .co.onlight { color: var(--dark); } .pv-board .co.ondark { color: var(--light); }
 .tcredit { color: var(--muted); font-size: 12px; line-height: 1.6; } .tcredit b { color: var(--text); font-weight: 600; }
 .tcredit a { color: var(--muted); text-decoration: underline; }
-.tpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.ttabs { display: flex; flex-wrap: wrap; gap: 6px; } .ttabs button { flex: 1; }
-.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; max-height: 58vh; overflow: auto; padding: 2px; }
+.tpanel { display: flex; flex-direction: column; gap: 14px; min-width: 0; } .setcard { background: var(--panel); }
+.tgrid .tile { aspect-ratio: auto; }
+#setrows h3 { margin: 18px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); } #setrows h3:first-child { margin-top: 0; }
+.setcard { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.setcard > * + * { border-top: 1px solid var(--line); }
+.setrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 9px 14px; text-align: left; font-size: 14px; }
+button.setrow { background: none; border-width: 0; border-radius: 0; } .setcard > button.setrow + *, .setcard > * + button.setrow { border-top: 1px solid var(--line); }
+@media (hover: hover) { button.setrow:hover { background: var(--panel2); } }
+button.setrow:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
+.setname { font-weight: 600; } .settext { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; } .settext small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.setnow { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.setnow .tp { display: flex; background: var(--board-img) 0 0 / 256px 256px; border-radius: 3px; } .setnow .tp img { width: 32px; height: 32px; display: block; }
+.setnow .tb { width: 34px; height: 34px; border-radius: 4px; background: center / cover; }
+.setrow .chev { color: var(--muted); font-size: 20px; line-height: 1; transition: transform .15s; } .setrow[aria-expanded=true] .chev { transform: rotate(90deg); }
+.setopen { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.setseg { display: inline-flex; flex: none; padding: 3px; gap: 2px; background: var(--panel2); border-radius: 8px; }
+.setseg button { border: 0; background: none; color: var(--muted); padding: 7px 11px; font-size: 13px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+.setseg button.on { background: var(--accent); color: #10202e; font-weight: 700; }
+.setseg button:focus-visible, .switch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.switch { flex: none; width: 48px; height: 28px; padding: 3px; border: 0; border-radius: 14px; background: var(--line); }
+.switch i { display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch[aria-checked=true] { background: var(--accent); } .switch[aria-checked=true] i { transform: translateX(20px); }
+@media (max-width: 640px) { .setrow:not(.inline):not(button) { flex-direction: column; align-items: stretch; gap: 9px; } .setseg { display: flex; } .setseg button { flex: 1; padding: 9px 2px; } }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; max-height: 46vh; overflow: auto; padding: 2px; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; background: var(--panel2); border: 2px solid transparent; border-radius: 8px; }
 @media (hover: hover) { .tile:hover { background: #38424f; } } .tile.on { border-color: var(--accent); }
 .tile .tp { display: flex; background: var(--board-img) 0 0 / 256px 256px; border-radius: 3px; }   /* three squares of the chosen board */
@@ -1191,13 +1209,10 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
 .tsounds .row button { padding: 2px 9px; } .tsounds .row small { color: var(--muted); font-size: 11px; margin-left: auto; text-align: right; }
 .tsounds .all { grid-column: 1 / -1; justify-self: start; }
 .tactions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
-.tactions .pending { color: var(--muted); font-size: 12px; }
-.tgrid.modes { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-content: start; }     /* Analysis: Fast and Full, said in a line each */
-.tgrid.modes .tile { aspect-ratio: auto; padding: 12px 10px; } .tgrid.modes .tn { font-size: 14px; font-weight: 600; }
 @media (max-width: 760px) {
   .themes { grid-template-columns: 1fr; margin-top: 8px; }
-  .tpreview { position: static; max-width: 420px; width: 100%; margin: 0 auto; }
-  .tgrid { max-height: none; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }     /* three a row: the tiles are square */
+  .tpreview { position: static; max-width: 230px; width: 100%; margin: 0 auto; }
+  .tgrid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }     /* three a row */
 }
 </style>
 </head>
@@ -1324,20 +1339,11 @@ svg.graph { width: 100%; height: 52px; display: block; cursor: pointer; backgrou
   </section>
   <section id="settings" class="hidden">
     <div class="themes">
-      <div class="tpreview">
-        <div class="pv-board" id="pvboard"></div>
-        <div class="tcredit" id="tcredit"></div>
-      </div>
+      <div class="tpreview"><div class="pv-board" id="pvboard"></div></div>
       <div class="tpanel">
-        <div class="ttabs" id="ttabs"><button data-tab="pieces" class="active">Pieces</button><button data-tab="board">Board</button><button data-tab="sound">Sounds</button><button data-tab="ratings">Ratings</button><button data-tab="review">Review</button><button data-tab="speed">Animation</button><button data-tab="analysis" id="ttab-analysis" class="hidden">Analysis</button></div>
-        <div class="tgrid" id="tgrid"></div>
-        <div class="tsounds hidden" id="tsounds"></div>
-        <div class="tactions" id="tactions">
-          <button id="t-reset" title="Back to the defaults (applied when you press Apply)">Reset to defaults</button>
-          <span class="pending" id="t-pending"></span>
-          <span style="margin-left:auto"></span>
-          <button class="primary" id="t-apply" disabled>Apply</button>
-        </div>
+        <div id="setrows"></div>
+        <div class="tactions"><button id="t-reset">Reset to defaults</button></div>
+        <div class="tcredit" id="tcredit"></div>
       </div>
     </div>
   </section>
@@ -1490,7 +1496,7 @@ const LABEL_NAME = { brilliant:'Brilliant', great:'Great', best:'Best', excellen
 const LABEL_ORDER = ['brilliant','great','best','excellent','good','book','forced','inaccuracy','mistake','miss','blunder'];
 const COLOR = { brilliant:'#c58bff', great:'#6fa9ff', best:'#36bcd8', excellent:'#62d2c0', good:'#8fb4bf', book:'#b7a3d6', forced:'#8795a8',
                 inaccuracy:'#eacb5a', mistake:'#f2944e', miss:'#f0718a', blunder:'#e0355e' };
-// ---------- how fast the app moves pieces (Settings > Animation, and the opening trainer): the slide itself, the trainer's
+// ---------- how fast the app moves pieces (Settings > Animation speed): the slide itself, the trainer's
 // replies and arrows, its tiles, puzzle replies, shown lines and a review's autoplay. Not the endgame defender's
 // replies, which run against your clock, nor a live preview, which goes at the analysis's pace ----------
 const ANIM_SPEEDS = [0.5, 0.75, 1, 1.5, 2, 3];
@@ -2409,8 +2415,9 @@ for (const a of document.querySelectorAll('#editor a.pbtn[href="#/"], #imgpage a
   a.onclick = e => { e.preventDefault(); goBack(); };
 }
 
-// ---------- settings: pick pieces, board and sounds; the preview shows the pick, Apply makes it the app's ----------
-const settings = { tab: 'pieces', pend: null };
+// ---------- settings: one page. Pieces, Board and Sounds are rows that fold open into their gallery (one at a time);
+// the rest are a switch or a few buttons on a row. A pick is saved and used at once ----------
+const settings = { open: null };
 // every piece type of both colours, Bf1-c4 just played so the highlight shows on the board too
 const PREVIEW_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 1', PREVIEW_LAST = ['f1', 'c4'];
 const SOUND_ROWS = [['self', 'Move'], ['capture', 'Capture'], ['castle', 'Castle'], ['check', 'Check'], ['mate', 'Checkmate'],
@@ -2422,100 +2429,87 @@ async function showSettings() {
   document.body.classList.remove('sandbox', 'puzzle'); stopSandboxStream();
   state.game = null; state.profile = null; state.games = null; dropVariation(); stopPolling(); stopPlay();
   setContext(false); $('crumb').textContent = 'Settings';
-  settings.pend = { pieces: theme.pieces, board: theme.board, sound: theme.sound };
   renderSettings();
 }
-const changed = () => Object.keys(THEME_DEFAULT).some(k => settings.pend[k] !== theme[k]);
-const ANALYSIS_TILES = [['fast', 'Fast', 'About twice as quick, slightly less deep'], ['full', 'Full', 'The deepest analysis, about twice as long']];
-const SPEED_NOTES = { 0.5: 'Half speed', 0.75: 'A little slower', 1: 'Normal', 1.5: 'A little faster', 2: 'Twice as fast', 3: 'Three times as fast' };
-const RATING_TILES = [['chesscom', 'chess.com', "The trainer's data is Lichess games; chess.com ratings are a rough conversion"],
-                      ['lichess', 'Lichess', "The scale the trainer's data uses, with no conversion"]];
-const REVIEW_TILES = [['manual', 'Step through', 'The moves fill in as they are analysed; you go through them yourself'],
-                      ['live', 'Live preview', 'The board plays the game as the analysis reaches each move']];
+const LOOKS = [['pieces', 'Pieces', 'pieces'], ['board', 'Board', 'boards'], ['sound', 'Sounds', 'sounds']];   // theme key, its row, its list
+// the choices on a row: options (a switch when they are off and on), what's picked now, and saving a pick
+const SETTING_ROWS = [
+  { key: 'speed', name: 'Animation speed', what: 'How fast pieces move when the app plays them', options: () => ANIM_SPEEDS.map(x => [String(x), `×${x}`]),
+    get: () => String(animSpeed()), set: v => setAnimSpeed(+v), def: '1' },
+  { key: 'analysis', name: 'Analysis', what: 'Fast takes about half the time and looks slightly less deep', options: () => [['full', 'Full'], ['fast', 'Fast']],
+    get: () => analysisDefault(), set: v => setAnalysisDefault(v), def: 'full', when: () => fastOffered() },     // not the phones' lite engine
+  { key: 'live', name: 'Live preview', what: 'While a game is analysed, the board plays along by itself',
+    get: () => livePreview() ? 'on' : 'off', set: v => { try { localStorage.setItem('livePreview', v); } catch (e) {} }, def: 'off' },
+  { key: 'ratings', name: 'Rating scale', what: "For opponent levels in the opening trainer. chess.com's are a rough conversion", options: () => [['chesscom', 'chess.com'], ['lichess', 'Lichess']],
+    get: () => ratingScale(), set: v => { try { localStorage.setItem('ratingScale', v); } catch (e) {} }, def: 'chesscom' }];
+async function setLook(pick) {
+  Object.assign(theme, pick);
+  try { localStorage.setItem('theme', JSON.stringify({ pieces: theme.pieces, board: theme.board, sound: theme.sound })); } catch (e) {}
+  paintBoard(theme.board);
+  if (pick.pieces) {
+    for (const c of PIECE_CODES) new Image().src = pieceUrl(c);
+    pieceTemplates = null;              // the screenshot reader matches against the pieces in use
+    $('pieces').innerHTML = '';         // the review board rebuilds its pieces in the new set next time it draws
+  }
+  if (pick.sound) warmSounds();
+}
+function soundRows() {
+  const first = {}, distinct = [];     // file -> the first row that plays it: later rows say "same as" that one
+  const rows = SOUND_ROWS.map(([ev, label]) => {
+    const f = soundFile(ev, theme.sound);
+    const note = !f ? 'none in this pack' : f in first ? `same as ${first[f]}` : '';
+    if (f && !(f in first)) { first[f] = label; distinct.push(ev); }
+    return `<div class="row"><button data-ev="${ev}" ${f ? '' : 'disabled'} title="Play">▶</button>${label}${note ? `<small>${note}</small>` : ''}</div>`;
+  }).join('');
+  return { distinct, html: `<div class="tsounds"><button class="all" id="t-playall">▶ Play them all</button>${rows}</div>` };
+}
 function renderSettings() {
-  const p = settings.pend;
-  // Analysis: only where the engine offers a fast analysis (not the phones' lite one)
-  $('ttab-analysis').classList.toggle('hidden', !fastOffered());
-  if (settings.tab === 'analysis' && !fastOffered()) settings.tab = 'pieces';
-  paintBoard(p.board, $('settings'));    // the preview and the piece tiles sit on the board being tried
-  document.querySelectorAll('#ttabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === settings.tab));
+  const box = $('setrows'), was = document.activeElement, focus = box.contains(was) ? was.dataset.f : null;
+  const grid = box.querySelector('.tgrid'), top = grid && grid.dataset.look === settings.open ? grid.scrollTop : 0;     // a pick leaves the gallery where it was
   renderPreview();
-  const tile = (id, on, inner) => `<button class="tile${on ? ' on' : ''}" data-id="${id}">${inner}</button>`;
-  let html = '';
-  if (settings.tab === 'pieces')
-    html = THEMES.pieces.map(t => tile(t.id, t.id === p.pieces,
-      `<span class="tp">${['wk', 'wn', 'bq'].map(c => `<img src="${pieceUrl(c, t.id)}" alt="" loading="lazy">`).join('')}</span><span class="tn">${esc(t.name)}</span>`)).join('');
-  else if (settings.tab === 'board')
-    html = THEMES.boards.map(t => tile(t.id, t.id === p.board,
-      `<span class="tb" style="background-image:url('themes/boards/${t.thumb}')"></span><span class="tn">${esc(t.name)}</span>`)).join('');
-  else if (settings.tab === 'analysis')
-    html = ANALYSIS_TILES.map(([id, name, what]) => tile(id, id === analysisDefault(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
-  else if (settings.tab === 'review')
-    html = REVIEW_TILES.map(([id, name, what]) => tile(id, (id === 'live') === livePreview(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
-  else if (settings.tab === 'ratings')
-    html = RATING_TILES.map(([id, name, what]) => tile(id, id === ratingScale(), `<span class="tn">${name}</span><span class="ta">${what}</span>`)).join('');
-  else if (settings.tab === 'speed')
-    html = ANIM_SPEEDS.map(x => tile(x, x === animSpeed(), `<span class="tn">×${x}</span><span class="ta">${SPEED_NOTES[x]}</span>`)).join('');
-  else
-    html = THEMES.sounds.map(t => tile(t.id, t.id === p.sound, `<span class="tn">${esc(t.name)}</span><span class="ta">${esc(t.author)}</span>`)).join('');
-  $('tgrid').innerHTML = html;
-  const instant = settings.tab === 'analysis' || settings.tab === 'ratings' || settings.tab === 'review' || settings.tab === 'speed';
-  $('tgrid').classList.toggle('modes', instant);
-  $('tactions').classList.toggle('hidden', instant);     // saved as it is picked: nothing to apply
-  $('tgrid').querySelectorAll('.tile').forEach(b => b.onclick = () => {
-    if (settings.tab === 'ratings') {
-      try { localStorage.setItem('ratingScale', b.dataset.id); } catch (e) {}
-      toast(`Ratings shown on the ${b.dataset.id === 'lichess' ? 'Lichess' : 'chess.com'} scale`);
-      renderSettings();
-      return;
-    }
-    if (settings.tab === 'speed') {
-      setAnimSpeed(+b.dataset.id);
-      toast(`Moves play at ×${b.dataset.id}`);
-      renderSettings();
-      return;
-    }
-    if (settings.tab === 'review') {
-      try { localStorage.setItem('livePreview', b.dataset.id === 'live' ? 'on' : 'off'); } catch (e) {}
-      toast(b.dataset.id === 'live' ? 'Reviews play out live as they are analysed' : 'Reviews load while you step through them yourself');
-      renderSettings();
-      return;
-    }
-    if (settings.tab === 'analysis') {
-      setAnalysisDefault(b.dataset.id);
-      toast(`New reviews: ${b.dataset.id === 'fast' ? 'Fast' : 'Full'} analysis`);
-      renderSettings();
-      return;
-    }
-    p[settings.tab] = b.dataset.id;      // the tabs are named after the choices
-    if (settings.tab === 'sound') { warmSounds(p.sound); play('self', 0, p.sound); }   // a taste of the pack straight away
+  const trio = id => `<span class="tp">${['wk', 'wn', 'bq'].map(c => `<img src="${pieceUrl(c, id)}" alt="" loading="lazy">`).join('')}</span>`;
+  const face = { pieces: t => trio(t.id), board: t => `<span class="tb" style="background-image:url('themes/boards/${t.thumb}')"></span>`, sound: () => '' };
+  const snd = settings.open === 'sound' ? soundRows() : null;
+  const looks = LOOKS.map(([k, name, list]) => {
+    const now = themeInfo(list, theme[k]), open = settings.open === k;
+    return `<button class="setrow" data-look="${k}" data-f="look-${k}" aria-expanded="${open}"><span class="setname">${name}</span><span class="setnow">${now ? face[k](now) + `<span>${esc(now.name)}</span>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>` +
+      (open ? `<div class="setopen"><div class="tgrid" data-look="${k}">${THEMES[list].map(t => `<button class="tile${t.id === theme[k] ? ' on' : ''}" data-id="${t.id}" data-f="${k}-${t.id}" aria-pressed="${t.id === theme[k]}">${face[k](t)}<span class="tn">${esc(t.name)}</span>${k === 'sound' ? `<span class="ta">${esc(t.author)}</span>` : ''}</button>`).join('')}</div>${snd ? snd.html : ''}</div>` : '');
+  }).join('');
+  const rows = SETTING_ROWS.filter(x => !x.when || x.when()).map(x => {
+    const v = x.get(), id = 'set-' + x.key;
+    const control = x.options ? `<span class="setseg" role="group" aria-labelledby="${id}">${x.options().map(([o, t]) => `<button data-set="${x.key}" data-v="${o}" data-f="${x.key}-${o}" aria-pressed="${o === v}"${o === v ? ' class="on"' : ''}>${t}</button>`).join('')}</span>`
+      : `<button class="switch" role="switch" data-set="${x.key}" data-v="${v === 'on' ? 'off' : 'on'}" data-f="${x.key}" aria-checked="${v === 'on'}" aria-labelledby="${id}"><i></i></button>`;
+    return `<div class="setrow${x.options ? '' : ' inline'}"><span class="settext"><span class="setname" id="${id}">${x.name}</span><small>${esc(x.what)}</small></span>${control}</div>`;
+  }).join('');
+  box.innerHTML = `<h3>Look and sound</h3><div class="setcard">${looks}</div><h3>How it plays</h3><div class="setcard">${rows}</div>`;
+  if (top) box.querySelector('.tgrid').scrollTop = top;
+  if (focus) { const f = box.querySelector(`[data-f="${focus}"]`); if (f) f.focus({ preventScroll: true }); }
+  box.querySelectorAll('[data-look].setrow').forEach(b => b.onclick = () => { settings.open = settings.open === b.dataset.look ? null : b.dataset.look; renderSettings(); });
+  box.querySelectorAll('.tile').forEach(b => b.onclick = () => {
+    setLook({ [settings.open]: b.dataset.id });
+    if (settings.open === 'sound') play('self', 0, theme.sound);      // a taste of the pack straight away
     renderSettings();
   });
-  const snd = $('tsounds');
-  snd.classList.toggle('hidden', settings.tab !== 'sound');
-  if (settings.tab === 'sound') {
-    const first = {}, distinct = [];     // file -> the first row that plays it: later rows say "same as" that one
-    snd.innerHTML = `<button class="all" id="t-playall">▶ Play them all</button>` + SOUND_ROWS.map(([ev, label]) => {
-      const f = soundFile(ev, p.sound);
-      const note = !f ? 'none in this pack' : f in first ? `same as ${first[f]}` : '';
-      if (f && !(f in first)) { first[f] = label; distinct.push(ev); }
-      return `<div class="row"><button data-ev="${ev}" ${f ? '' : 'disabled'} title="Play">▶</button>${label}${note ? `<small>${note}</small>` : ''}</div>`;
-    }).join('');
-    snd.querySelectorAll('.row button').forEach(b => b.onclick = () => play(b.dataset.ev, 0, p.sound));
-    $('t-playall').onclick = () => distinct.forEach((ev, i) => play(ev, i * 1100, p.sound));
+  box.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { SETTING_ROWS.find(x => x.key === b.dataset.set).set(b.dataset.v); renderSettings(); if (b.dataset.set === 'speed') showSpeed(); });
+  if (snd) {
+    box.querySelectorAll('.tsounds .row button').forEach(b => b.onclick = () => play(b.dataset.ev, 0, theme.sound));
+    $('t-playall').onclick = () => snd.distinct.forEach((ev, i) => play(ev, i * 1100, theme.sound));
   }
   const credit = (what, kind, id) => {
     const t = themeInfo(kind, id); if (!t) return '';
     const lic = t.license_url ? `<a href="${t.license_url}" target="_blank" rel="noopener">${esc(t.license)}</a>` : esc(t.license);
     return `<div>${what}: <b>${esc(t.name)}</b> by ${esc(t.author)} · ${lic}</div>`;
   };
-  $('tcredit').innerHTML = credit('Pieces', 'pieces', p.pieces) + credit('Board', 'boards', p.board) + credit('Sounds', 'sounds', p.sound) +
+  $('tcredit').innerHTML = credit('Pieces', 'pieces', theme.pieces) + credit('Board', 'boards', theme.board) + credit('Sounds', 'sounds', theme.sound) +
     `<div>From <a href="https://github.com/lichess-org/lila" target="_blank" rel="noopener">Lichess</a>, under each one's own licence.</div>`;
-  $('t-apply').disabled = !changed();
-  $('t-pending').textContent = changed() ? 'Not applied yet' : '';
+}
+// the speed just picked, on the preview: its last move (Bc4) played again
+function showSpeed() {
+  const el = $('pvboard').querySelector('.last');
+  if (el && !reducedMotion()) el.animate([{ transform: 'translate(300%, 300%)' }, { transform: 'none' }], { duration: animMs(180), easing: 'ease-out' });
 }
 function renderPreview() {
-  const p = settings.pend, pieces = parseFen(PREVIEW_FEN);
+  const pieces = parseFen(PREVIEW_FEN);
   const at = (sq, cls, inner = '') => { const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
     return `<div class="${cls}" style="left:${f * 12.5}%;top:${(7 - r) * 12.5}%">${inner}</div>`; };
   let html = PREVIEW_LAST.map(sq => at(sq, 'hl')).join('');
@@ -2526,22 +2520,17 @@ function renderPreview() {
   }
   for (const [sq, ch] of Object.entries(pieces)) {
     const code = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toLowerCase();
-    html += at(sq, 'pp', `<img src="${pieceUrl(code, p.pieces)}" alt="" style="width:100%;height:100%;display:block">`);
+    html += at(sq, sq === PREVIEW_LAST[1] ? 'pp last' : 'pp', `<img src="${pieceUrl(code)}" alt="" style="width:100%;height:100%;display:block">`);
   }
   $('pvboard').innerHTML = html;
 }
-$('ttabs').querySelectorAll('button').forEach(b => b.onclick = () => { settings.tab = b.dataset.tab; renderSettings(); });
-$('t-reset').onclick = () => { settings.pend = { ...THEME_DEFAULT }; renderSettings(); };
-$('t-apply').onclick = async () => {
-  Object.assign(theme, settings.pend);
-  try { localStorage.setItem('theme', JSON.stringify({ pieces: theme.pieces, board: theme.board, sound: theme.sound })); } catch (e) {}
-  await paintBoard(theme.board);
-  for (const c of PIECE_CODES) new Image().src = pieceUrl(c);
-  warmSounds();
-  pieceTemplates = null;              // the screenshot reader matches against the pieces in use
-  $('pieces').innerHTML = '';         // the review board rebuilds its pieces in the new set next time it draws
+// everything back to how it came; the toast takes it back
+$('t-reset').onclick = () => {
+  const look = { pieces: theme.pieces, board: theme.board, sound: theme.sound }, rows = SETTING_ROWS.map(x => [x, x.get()]);
+  setLook({ ...THEME_DEFAULT }); for (const [x] of rows) if (x.get() !== x.def) x.set(x.def);
   renderSettings();
-  toast('Applied');
+  toast('Back to the defaults. Tap to undo.', 7000);
+  $('toast').onclick = () => { setLook(look); for (const [x, v] of rows) if (x.get() !== v) x.set(v); $('toast').classList.add('hidden'); if (!$('settings').classList.contains('hidden')) renderSettings(); };
 };
 function showImagePage() {
   showSection('imgpage');
@@ -3015,7 +3004,7 @@ const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null,
 try { const s = JSON.parse(localStorage.getItem('otSetup') || 'null'); if (s) Object.assign(ot, { band: s.band ?? ot.band, tab: s.tab === 'black' ? 'black' : 'white' }); } catch (e) {}
 const otLive = () => !!state.game && !!state.game.otrain;
 const otBand = () => OT_BANDS.find(b => b[0] === ot.band) || OT_BANDS[1];
-// The rating scale the levels are shown on (Settings > Ratings): chess.com by default, or Lichess. The data and the
+// The rating scale the levels are shown on (Settings > Rating scale): chess.com by default, or Lichess. The data and the
 // band sent to the server are Lichess's either way.
 const ratingScale = () => { try { return localStorage.getItem('ratingScale') === 'lichess' ? 'lichess' : 'chesscom'; } catch (e) { return 'chesscom'; } };
 const otBandText = (b = otBand()) => ratingScale() === 'lichess' ? b[1] : b[2];                       // 1000–1199 | ~700–900
@@ -3831,7 +3820,7 @@ function renderOgBox(box) {
   box._otHtml = null;
   box.innerHTML = `<div class="otchips"><span class="otchip">${learn ? 'Learn' : 'Replay'}</span><b>${esc(L.name)}</b><span class="otprog">Learned ${ogKnown(G.set.lines)}</span></div>
     <div class="otrow otacts">${learn ? `<button id="ot-back" title="Take back your last move"${canBack ? '' : ' disabled'}>Take back</button>` : ''}<button id="ot-restart" title="Start the line again">Restart line</button>${learn
-      ? `<button id="ot-hint" title="${ot.hinted ? 'Show the move to play' : 'What their move does, and the piece to move'} (h)"${canHint ? '' : ' disabled'}>${ot.hinted && canHint ? 'Show answer' : 'Hint'}<span class="otkey"> (h)</span></button>` : ''}${otSpeedHtml()}</div>${otSideHtml()}`;
+      ? `<button id="ot-hint" title="${ot.hinted ? 'Show the move to play' : 'What their move does, and the piece to move'} (h)"${canHint ? '' : ' disabled'}>${ot.hinted && canHint ? 'Show answer' : 'Hint'}<span class="otkey"> (h)</span></button>` : ''}</div>${otSideHtml()}`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('ot-restart', otRestart); on('ot-back', otTakeBack); on('ot-hint', otHint);
   otSideWire(box);
@@ -3857,7 +3846,7 @@ function otListHtml(tokenBox, tokenLine) {
     return mine.length ? `<h2>${title}</h2><div class="cards otcards">${mine.map(o => card(o, otOpenings().indexOf(o))).join('')}</div>` : '';
   };
   const lists = [['Gambits', ot.gambits], ['Openings', ot.list]].sort((a, b) => b[1].some(o => o.side === ot.tab && ogFor(o)) - a[1].some(o => o.side === ot.tab && ogFor(o)));
-  return `<div class="otlists"><div class="ottop"><div class="ottabs" role="tablist">${[['white', 'White'], ['black', 'Black']].map(([v, t]) => `<button role="tab" data-tab="${v}" aria-selected="${v === ot.tab}"${v === ot.tab ? ' class="on"' : ''}>${t}</button>`).join('')}</div>${otSpeedHtml()}</div>
+  return `<div class="otlists"><div class="ottabs" role="tablist">${[['white', 'White'], ['black', 'Black']].map(([v, t]) => `<button role="tab" data-tab="${v}" aria-selected="${v === ot.tab}"${v === ot.tab ? ' class="on"' : ''}>${t}</button>`).join('')}</div>
     ${ot.list.length ? lists.map(l => group(...l)).join('') : '<p class="opnote">Loading…</p>'}
     <details class="otmore" id="ot-more"${ot.query || ot.tokenEdit ? ' open' : ''}><summary>More openings</summary>
       <p class="opnote">Any named opening, played as ${ot.tab === 'white' ? 'White' : 'Black'}. Most need a Lichess token.</p>
@@ -3865,7 +3854,6 @@ function otListHtml(tokenBox, tokenLine) {
       <div class="otlist" id="ot-found"></div>${tokenBox}${tokenLine}</details></div>`;
 }
 function otListWire(box) {
-  otSpeedWire();
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ot.tab = b.dataset.tab; ot.query = ''; ot.found = []; otSetup(); renderOtBox(); });
   box.querySelectorAll('.otcard').forEach(a => {
     a.addEventListener('click', () => { ot.listY = scrollY; });
@@ -3888,9 +3876,6 @@ function renderOtFound() {
 const OT_RATINGS = [['aggressive', 'Aggressive'], ['difficulty', 'Difficulty']];
 // the line Learn starts: the one picked, else the next not learned, else the first
 const ogSel = g => { const d = ogDone(); return g.lines.find(l => l.id === ot.sel) || g.lines.find(l => !d[l.id]) || g.lines[0]; };
-// the animation speed at hand: going to Settings would leave the lesson
-const otSpeedHtml = () => `<label class="otspeed" title="Animation speed"><span>Speed</span><select id="ot-speed" aria-label="Animation speed">${ANIM_SPEEDS.map(x => `<option value="${x}"${x === animSpeed() ? ' selected' : ''}>×${x}</option>`).join('')}</select></label>`;
-const otSpeedWire = () => { const el = $('ot-speed'); if (el) el.onchange = () => setAnimSpeed(+el.value); };
 const otBandSelect = () => `<select id="ot-band" aria-label="Opponent level" title="${esc(ot.bandNote || 'How strong the players are whose replies you meet')}">${OT_BANDS.map(b => `<option value="${b[0]}"${b[0] === ot.band ? ' selected' : ''}>${ratingScale() === 'lichess' ? 'Lichess' : 'chess.com'} ${otBandText(b)}</option>`).join('')}</select>`;
 // beside a running drill, quietly: the opening's lessons (a click starts one), Practice, and its plan
 function otSideHtml() {
@@ -3903,7 +3888,6 @@ function otSideHtml() {
   return `<div class="otside">${lines}${i ? `<p class="opnote">${esc(i.plan)}${g ? '' : ' Lessons for this opening are coming.'}</p>` : ''}</div>`;
 }
 function otSideWire(box) {
-  otSpeedWire();
   box.querySelectorAll('[data-line]').forEach(b => b.onclick = () => { ot.sel = b.dataset.line; otStart('learn'); });
   if ($('og-practice')) $('og-practice').onclick = () => otStart('test');
   // another level: the drill starts over against it
@@ -4002,7 +3986,7 @@ function renderOtBox() {
     const canHint = !!p && p.mine && !p.end && !ot.busy && !ot.reveal && !ot.wrong;     // your mistake on the board: the bubble has it
     box.innerHTML = `<div class="otchips"><span class="otchip">${learn ? 'Learn' : 'Practice'}</span><span>against</span>${otBandSelect()}<span class="otprog">${prog}</span></div>
       <div class="otrow otacts"><button id="ot-back" title="Take back your last move"${canBack ? '' : ' disabled'}>Take back</button><button id="ot-restart" title="Start the line again">Restart line</button>${learn ? ''
-        : `<button id="ot-hint" title="${ot.hinted ? 'Show the move to play' : 'Show the piece to move'} (h)"${canHint ? '' : ' disabled'}>${ot.hinted ? 'Show answer' : 'Hint'}<span class="otkey"> (h)</span></button>`}${otSpeedHtml()}</div>` + replies +
+        : `<button id="ot-hint" title="${ot.hinted ? 'Show the move to play' : 'Show the piece to move'} (h)"${canHint ? '' : ' disabled'}>${ot.hinted ? 'Show answer' : 'Hint'}<span class="otkey"> (h)</span></button>`}</div>` + replies +
       `<div class="otstats">${learn ? '' : `<span title="Right on the first try, without a Hint">Right first time <b>${s.ok}</b></span>`}<span>Missed <b>${s.miss}</b></span><span>Punished <b>${s.punished}</b></span><span>Lines <b>${s.lines}</b></span></div>` + otSideHtml() + tokenBox;
     const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
     on('ot-restart', otRestart); on('ot-back', otTakeBack); on('ot-hint', otHint);
@@ -6394,12 +6378,12 @@ function renderAnalyseBox(job) {
   const [done, total] = jobProgress(job);
   prog.firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + '%';
 }
-// How deep a review goes: Fast (the engine at half its nodes, about twice as quick) or Full. Settings' Analysis tab
+// How deep a review goes: Fast (the engine at half its nodes, about twice as quick) or Full. Settings' Analysis
 // sets the default (kept in settings.json too, for the batch jobs that start without a page to ask); the overview's
 // Fast | Full changes it for one review. Only where the engine offers a fast analysis (api/engine's fast_nodes).
 const analysisDefault = () => { try { return localStorage.getItem('analysis') === 'fast' ? 'fast' : 'full'; } catch (e) { return 'full'; } };
 const fastOffered = () => !!(state.engine && state.engine.fast_nodes);
-// Live preview (Settings' Review tab, off by default): the board plays the game on its own as the analysis reaches each
+// Live preview (in Settings, off by default): the board plays the game on its own as the analysis reaches each
 // move. Off, the moves fill in while the board stays put; Play (or the coach's "Follow the analysis") follows it on demand.
 const livePreview = () => { try { return localStorage.getItem('livePreview') === 'on'; } catch (e) { return false; } };
 const MODE_HINT = { fast: 'About twice as quick, slightly less deep. You can re-analyse at full depth later.',

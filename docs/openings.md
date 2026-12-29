@@ -368,13 +368,13 @@ the endgame drills).
   browser (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a
   Test-mode answer right first time without a Hint ("Right first time") takes it off: following Learn's arrow
   isn't remembering.
-- **Animation speed**: ×0.5 to ×3 (`localStorage.animSpeed`, `animMs`), in Settings > Animation for the whole app and
-  beside the drill and the list, as Settings would leave the lesson. It scales the slide, their replies, the arrows'
+- **Animation speed**: ×0.5 to ×3 (`localStorage.animSpeed`, `animMs`), in Settings > Animation speed, for the whole app. It
+  scales the slide, their replies, the arrows'
   pause, the tiles, puzzle replies, shown lines and a review's autoplay; not the endgame defender's replies or a live
   preview.
 - **Levels**: Lichess bands with a rough chess.com equivalent; the default comes from a profile's rapid (else blitz)
   rating, a lichess rating taken as it is. Levels are shown on the chess.com scale by default (chess.com is the more
-  common rating); Settings > Ratings switches them to Lichess's (`localStorage.ratingScale`, `chesscom` or
+  common rating); Settings > Rating scale switches them to Lichess's (`localStorage.ratingScale`, `chesscom` or
   `lichess`). It changes only the text: the band the page sends, and the data, are Lichess's either way, and the
   server's messages say "players at this level" without a number.
 
