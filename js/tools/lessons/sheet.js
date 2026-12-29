@@ -173,7 +173,7 @@ export async function moveSheet(P, n, u, { ply, book = false, from = null, habit
   if (n.ours) {
     out.strong = played;
     const c = n.choice;
-    if (!book && c) out.choice = { source: c.source, ...(c.theory ? { theory: true } : {}), ...(c.covered ? { covered: true } : {}), ...(c.practice ? { practice: P.san(n, c.practice) } : {}),
+    if (!book && c) out.choice = { source: c.source, ...(c.theory ? { theory: true } : {}), ...(c.covered ? { covered: true } : {}),
                                    also: c.also.map(x => P.san(n, x)), ...(c.system ? { system: { ...c.system, instead_of: P.san(n, c.system.instead_of) } } : {}) };
   } else out.level = played;
   out.facts = moveFacts(n.board, u, replyPv, prev);

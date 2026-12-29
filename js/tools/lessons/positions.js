@@ -9,16 +9,13 @@ import { boardFromFen, copy, fen, givesCheck, isCapture, isCheck, isCheckmate, i
 import { fenKey } from '../../core/fen.js';
 import { START_KEY } from '../../core/opening-tree.js';
 import { povWinPct } from '../../core/pov.js';
-import { ALSO_OK, BOOK_MAX, BOOK_SHARE, MIN_GAMES, POPULAR_OK, PUNISH, STRONG } from '../../server/opening-trainer.js';
+import { ALSO_OK, BOOK_MAX, MIN_GAMES, POPULAR_OK, PUNISH, STRONG, THEORY_SHARE } from '../../server/opening-trainer.js';
 
 export const LEVELS = [1000, 1200, 1400];  // the opponents' bands, their games added up
 export const MULTIPV = 3;                  // as Practice searches (config.js MULTIPV_N): `also` comes from these lines
 export const NODES = 500_000;
 export const HABIT_NODES = 150_000;        // for the question coverage asks most, whether a move from habit is still good
                                            // (good()): nothing taught or written comes from these searches
-// A move strong players choose though the engine prefers another by more than POPULAR_OK is taught as theory only when
-// most of them choose it. Practice takes it from BOOK_SHARE (15%) on, which past the first moves lets losing ones in.
-export const THEORY_SHARE = 0.5;
 
 /** The opening's built files as the finder reads them. src: OpeningTrees.for(line, side).
  *   theirs(fen)  the replies of the LEVELS' players, their games added up
@@ -174,7 +171,6 @@ export class Positions {
    *     also     the moves within ALSO_OK of the best, which Practice counts as right too
    *     strong   how many strong players' games the position has
    *     theory   strong players' choice though the engine prefers another by more than POPULAR_OK
- *     practice the move Practice shows here, where it isn't this one (THEORY_SHARE); it counts this one right too
    * One move per position: the first ask decides, from the reply it was reached by (`from`, `reply`). */
   choose(n, from = null, reply = null) {
     return this.load(n, 'choice', async () => {
@@ -184,12 +180,9 @@ export class Positions {
       if (from && await this.loss(from, reply) >= PUNISH) out.source = 'punish';
       else if (s.total >= MIN_GAMES) {
         const top = s.moves[0], l = await this.loss(n, top.uci);
-        if (l <= POPULAR_OK || (top.share >= BOOK_SHARE && l < BOOK_MAX)) {
-          if (l > POPULAR_OK && top.share < THEORY_SHARE) out.practice = top.uci;
-          else {
-            [out.uci, out.source] = [top.uci, 'popular'];
-            if (l > POPULAR_OK) out.theory = true;
-          }
+        if (l <= POPULAR_OK || (top.share >= THEORY_SHARE && l < BOOK_MAX)) {
+          [out.uci, out.source] = [top.uci, 'popular'];
+          if (l > POPULAR_OK) out.theory = true;
         }
       }
       const good = ranks.filter(r => ranks[0].win - r.win <= ALSO_OK).map(r => r.uci);

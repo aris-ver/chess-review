@@ -125,13 +125,13 @@ test('positions reached by two move orders are counted together', async () => {
 test('our move: the strong players\' unless it gives too much away, theory only when most play it, a mistake punished', async () => {
   const at = async (games, evals, from = null, reply = null) => {
     const P = fake({ games: { 'e4 e5': games }, evals }), n = P.walk(toUci('e4 e5')), c = await P.choose(n, from && P.walk(toUci(from)), reply);
-    return { ...c, uci: P.san(n, c.uci), also: c.also.map(u => P.san(n, u)), ...(c.practice ? { practice: P.san(n, c.practice) } : {}) };
+    return { ...c, uci: P.san(n, c.uci), also: c.also.map(u => P.san(n, u)) };
   };
   const lines = [['Nf3', 60], ['Bc4', 50], ['f4', -30]];
   assert.deepEqual(await at({ Nf3: 50, Bc4: 30 }, { 'e4 e5': lines }), { uci: 'Nf3', source: 'popular', strong: 80, also: ['Bc4'] });
-  // the King's Gambit costs about 8 win %: theory when it is most of the games, else Practice's move only
+  // the King's Gambit costs about 8 win %: theory only when it is most of the games
   assert.deepEqual(await at({ f4: 60, Nf3: 40 }, { 'e4 e5': lines }), { uci: 'f4', source: 'popular', theory: true, strong: 100, also: ['Nf3', 'Bc4'] });
-  assert.deepEqual(await at({ f4: 40, Nf3: 35, Bc4: 25 }, { 'e4 e5': lines }), { uci: 'Nf3', source: 'engine', practice: 'f4', strong: 100, also: ['Bc4'] });
+  assert.deepEqual(await at({ f4: 40, Nf3: 35, Bc4: 25 }, { 'e4 e5': lines }), { uci: 'Nf3', source: 'engine', strong: 100, also: ['Bc4'] });
   assert.equal((await at({ Bc4: 10 }, { 'e4 e5': lines })).source, 'engine');
   // their move lost 2 pawns: the engine's answer, whatever strong players do
   assert.equal((await at({ Bc4: 50 }, { e4: [['c5', 0]], 'e4 e5': [['Nf3', 250], ['Bc4', 100]] }, 'e4', 'e7e5')).source, 'punish');

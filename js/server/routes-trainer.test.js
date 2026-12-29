@@ -18,7 +18,8 @@ import { nodeSqlite } from './db-node.js';
 import { Store } from './db.js';
 import { NoEvalError } from './explore.js';
 import { LichessExplorer, NoToken, ExplorerError, shape } from './lichess-explorer.js';
-import { GAMBITS, STRONG, TREE_OPENINGS, TREE_VARIANTS, Trainer, costText, openings, replay, resetNamed } from './opening-trainer.js';
+import { GAMBITS, POPULAR_OK, STRONG, TREE_OPENINGS, TREE_VARIANTS, Trainer, costText, openings, replay, resetNamed } from './opening-trainer.js';
+import { DEEP_MISTAKES } from './opening-mistakes.js';
 import { OpeningTrees, TreeMissing } from './opening-trees.js';
 import { memoryFiles } from './profiles-files.js';
 import { Profiles } from './profiles.js';
@@ -562,6 +563,45 @@ test("past the line, a book move (strong players' choice) is taught and judged r
   // on a line that plays 4.Bc4, the book 4.Nxc3 the engine dislikes is no mistake either: fine, but not the line's
   const onLine = await new Trainer(lichess, fakeEngine({ [keyAfter([...D3, 'b1c3'])]: 150 })).judge({ line: THREE, side: 'white', history: D3, move: 'b1c3' });
   assert.deepEqual([onLine.ok, onLine.line_move_ok, onLine.label, onLine.book, onLine.punish], [false, true, 'good', true, null]);
+});
+
+test('a move the engine dislikes is taught only when most strong players choose it', async () => {
+  const D3 = [...DANISH, 'd4c3'], k = keyAfter(D3), strong = STRONG.join(',');
+  const eng = fakeEngine({ [keyAfter([...D3, 'f1c4'])]: 150 }, { [k]: 'b1c3' });
+  const at = async share => {
+    const t = new Trainer(fakeLichess({ [`${k}|${strong}`]: [['Bc4', 'f1c4', share], ['Nxc3', 'b1c3', 100 - share]] }), eng);
+    return [await t.position({ line: DANISH, side: 'white', band: 1000, history: D3, stayInBook: false }), await t.judge({ line: DANISH, side: 'white', history: D3, move: 'f1c4' })];
+  };
+  const [p, j] = await at(48);
+  assert.deepEqual([p.expected.san, p.expected.source], ['Nxc3', 'engine']);
+  assert.deepEqual([j.ok, j.book], [true, true]);          // still a book move: no mistake to play it
+  assert.equal((await at(50))[0].expected.san, 'Bc4');
+});
+
+test('a move only a deep search sees through is neither taught nor judged right (Fried Liver, 4...Bc5 5.Nxf7: 9.c3)', async () => {
+  const FRIED = 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5'.split(' ');
+  const hist = [...FRIED, ...'f8c5 g5f7 c5f2 e1f1 d8e7 f7h8 d7d5 e4d5 c6d4'.split(' ')], k = keyAfter(hist);
+  // the games there, and the trainer's own search: 9.d6 +1.34, 9.c3 +0.41. With 5M nodes 9.c3 is -4.8
+  const lichess = fakeLichess({ [`${k}|${STRONG.join(',')}`]: [['c3', 'c2c3', 51], ['d6', 'd5d6', 17], ['h3', 'h2h3', 38]] });
+  const live = best => new Trainer(lichess, fakeEngine({ [k]: 134, [keyAfter(hist.slice(0, -1))]: -134, [keyAfter([...hist, 'c2c3'])]: -41, [keyAfter([...hist, 'd5d6'])]: -134 }, { [k]: best }));
+  // whichever of them a search happens to put first
+  for (const best of ['d5d6', 'c2c3']) {
+    const p = await live(best).position({ line: FRIED, side: 'white', band: 1200, history: hist, stayInBook: false });
+    assert.deepEqual([p.expected.san, p.expected.source, (p.expected.also ?? []).map(x => x.san)], ['d6', 'engine', []]);
+  }
+  const j = await live('d5d6').judge({ line: FRIED, side: 'white', history: hist, move: 'c2c3' });
+  assert.deepEqual([j.ok, j.label, j.book], [false, 'blunder', undefined]);
+  assert.equal((await live('c2c3').judge({ line: FRIED, side: 'white', history: hist, move: 'd5d6' })).ok, true);
+});
+
+test('the list of deep mistakes: legal moves, each with a better one, and small', () => {
+  for (const [key, { best, loses }] of Object.entries(DEEP_MISTAKES)) {
+    const ucis = legalMoves(boardFromFen(key + ' 0 1')).map(uciOf);
+    assert.equal(fenKey(fen(boardFromFen(key + ' 0 1'))), key);
+    for (const u of [best, ...Object.keys(loses)]) assert.ok(ucis.includes(u), `${u} in ${key}`);
+    assert.ok(!loses[best] && Object.values(loses).every(l => l >= POPULAR_OK && l <= 100), key);
+  }
+  assert.ok(JSON.stringify(DEEP_MISTAKES).length < 50_000);
 });
 
 test("Learn's declines: the band's replies off the line at each of their moves on it, from the data with no token", async () => {

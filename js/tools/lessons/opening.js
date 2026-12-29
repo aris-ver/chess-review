@@ -64,8 +64,6 @@ export async function findLessons(P, opening, opts = {}) {
       return { share: r3(m.mass), reply_no: m.level, ...(e ? { reply: P.san(e.x, e.reply) } : {}), fen: m.node.fen };
     }),
     dangers: (await dangers(P, taught, picked.lines, all, shadow)).slice(0, 20),
-    // where Practice shows another move (positions.js THEORY_SHARE); it counts the lesson's right too
-    practice_differs: [...own.values()].filter(y => y.choice.practice).map(y => ({ fen: y.fen, taught: P.san(y, y.choice.uci), practice: P.san(y, y.choice.practice) })),
     systems: [...own.values()].filter(y => y.choice.system).length,
   };
 }

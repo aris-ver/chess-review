@@ -252,12 +252,14 @@ the endgame drills).
   `resources/opening-trees`, an extraResource beside app.asar, and leaves `js/tools/` out of the app.
 - **Your moves**: the opening's line while on it, always right in both modes whatever the engine thinks of it (a
   gambit's sacrifices are the line: `judge()` returns the line's own move `ok` with no search); after it, the move 2000+ players make most unless the engine says
-  it gives away over 5 win %, or, when it's book (15%+ of their games, `BOOK_SHARE`), unless it's a blunder (20+ win
+  it gives away over 5 win %, or, when most of them choose it (50%+, `THEORY_SHARE`), unless it's a blunder (20+ win
   %), else the engine's; after an opponent's mistake (8+ win %), the engine's refutation.
   Off the line, any move the search's MultiPV lines put within 2 win % of the best counts as right too (`also`), so
   an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer;
   so does a book move (15%+ of the strong players' games, short of a blunder: `judge()` says `book`), whatever the
   engine thinks of it: past the plain Danish's 3.c3, 4.Bc4 (70% of strong players) is right, not an inaccuracy.
+  Moves that only a deep search sees through (5M nodes; the trainer's has 200,000) are listed with what they give away
+  in `js/server/opening-mistakes.js`: they are neither taught nor, when they are blunders, right.
 - **Guided lines** (2026-12-29, the Danish first): Learn, for an opening with a file in `js/server/lessons/` (listed in
   its `index.js`; either side's openings), is a set of written lines, listed beside the drill under the file's own
   groups. `GET /api/trainer/guided` gives the tiles a light list (ids, names, gains, groups), `?id=w-danish` one
@@ -286,9 +288,8 @@ the endgame drills).
     from the built data and the engine, the lines worth writing, with a fact sheet per move. It writes
     `data/lessons/<id>.json` (what the writer works from), `<id>.md` (to read) and `summary.md`; the engine's answers
     are kept in `data/lessons/engine.jsonl`, so a stopped run goes on and a rerun gives the same lines.
-    - **Our move** is Practice's (`Trainer.myMove` with no token), one per position however it is reached. Two
-      differences, both moves Practice counts as right: a book move the engine dislikes needs most of the strong
-      players' games (`THEORY_SHARE`), not 15%, and of moves about as good the one that is also right after the
+    - **Our move** is Practice's (`Trainer.myMove` with no token), one per position however it is reached. One
+      difference, a move Practice counts as right too: of moves about as good the one that is also right after the
       opponent's other replies is taken (`system`).
     - **Coverage**: over the opponent's first 4 replies (Lichess 1000-1599), the share of games where the player knows
       a good move every time: the position is on a line, or the move they would play from habit is good there too
