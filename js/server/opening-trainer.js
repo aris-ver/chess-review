@@ -39,6 +39,7 @@ import { START_KEY, bookMoves, nameOf } from '../core/opening-tree.js';
 import { povWinPct } from '../core/pov.js';
 import { pyRound } from '../core/py.js';
 import { NoEvalError, afterFromLine } from './explore.js';
+import { guidedTree } from './guided-lines.js';
 import { BadRequest } from './http.js';
 import { BANDS, ExplorerError, NoToken, bandLabel } from './lichess-explorer.js';
 import { TreeMissing } from './opening-trees.js';
@@ -125,10 +126,11 @@ export const TREE_VARIANTS = [
  *  to 5.Bxb2 stands in for it). */
 export const OFFERED_GAMBITS = [...TREE_VARIANTS, ...GAMBITS.filter(g => g.name !== 'Danish Gambit')];
 
-/** The line whose tree serves (uci, side): a variant's base line when it is exactly a variant, else uci itself. */
+/** The line whose tree serves (uci, side): a variant's base line when it is exactly a variant, the opening's for one
+ * of its guided lines (guided-lines.js), else uci itself. */
 export function treeLine(uci, side) {
   const line = uci.join(' ');
-  return TREE_VARIANTS.find(v => v.side === side && v.uci.join(' ') === line)?.base ?? uci;
+  return TREE_VARIANTS.find(v => v.side === side && v.uci.join(' ') === line)?.base ?? guidedTree(uci, side) ?? uci;
 }
 
 export function labelFor(loss) {

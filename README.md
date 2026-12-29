@@ -22,8 +22,7 @@ bash scripts/fetch_book.sh      # the opening book, once
 npm run desktop                 # the Electron app on the checkout's data/ (Stockfish from bin/ or $STOCKFISH)
 ```
 
-The home screen opens with a **Continue** strip (the one next thing to do: a daily streak at stake, reviews due,
-the drill played last), then the **profile list** (one per chess.com or lichess user; **+ Add profile** in its
+The home screen opens with the **profile list** (one per chess.com or lichess user; **+ Add profile** in its
 heading opens the username form, ✕ removes one, a badge says how many of its puzzles are due), pinnable (★) so
 favourites stay on top in the order they were pinned. Below it, **Train**: the puzzle of the day, **Puzzles** and
 **Endgame drills**. Last, **Analyse a game or position** folds open on three ways in: **Paste a PGN**

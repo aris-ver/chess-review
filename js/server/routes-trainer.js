@@ -5,6 +5,10 @@
 //                                     the named openings matching q (no gambits group; 503 {reason: 'no_tree'} when
 //                                     a search has no tree). tree: the opening has built-in data (opening-trees.js),
 //                                     so it runs without a Lichess token
+//                                     info: what the page says about an offered opening (opening-info.js; not on a
+//                                     search's results)
+//   GET  /api/trainer/guided          {guided: [{uci, side, branches, lines}]}: the lines Learn teaches step by step
+//                                     (guided-lines.js), by the opening they belong to
 //   GET  /api/trainer/token           {set: bool}: whether a Lichess API token is saved (the explorer needs one)
 //   POST /api/trainer/token           {token}: checked with Lichess, then saved (TOKEN_FILE); {token: ''} forgets it
 //   POST /api/trainer/position        {line, side, band, history, stay_in_book?, extra?}: the trainer's view of the
@@ -21,9 +25,11 @@
 import { fen } from '../core/chess.js';
 import { fenKey } from '../core/fen.js';
 import { NoEvalError, robustMultipv } from './explore.js';
+import { GUIDED } from './guided-lines.js';
 import { BadRequest, badInput, json, jsonBody } from './http.js';
 import { ExplorerError, LichessExplorer, NoToken } from './lichess-explorer.js';
 import { MAX_PLIES, OFFERED_GAMBITS, Trainer, openings, replay } from './opening-trainer.js';
+import { openingInfo } from './opening-info.js';
 import { OpeningTrees } from './opening-trees.js';
 import { TreeMissing, ensureTree } from './openings.js';
 import { Ahead, noLichess } from './trainer-ahead.js';
@@ -121,10 +127,12 @@ export async function handle(router, method, url, body) {
     // the gambits the built-in data has (the build drops some): their own group under the popular list
     const gambits = [];
     if (!q && trees) {
-      for (const { name, uci, side } of OFFERED_GAMBITS) if (await trees.has(uci, side)) gambits.push({ name, uci, side, san: replay(uci).sans });
+      for (const { name, uci, side } of OFFERED_GAMBITS) if (await trees.has(uci, side)) gambits.push({ name, uci, side, san: replay(uci).sans, info: openingInfo(name) });
     }
-    return json({ openings: await tagged(openings(q)), gambits: await tagged(gambits) });
+    const list = openings(q).map(o => (q ? o : { ...o, info: openingInfo(o.name) }));
+    return json({ openings: await tagged(list), gambits: await tagged(gambits) });
   }
+  if (method === 'GET' && what === 'guided') return json({ guided: GUIDED });
   if (method === 'GET' && what === 'token') return json({ set: !!(await readToken(env.files)) });
   if (method === 'POST' && what === 'token') {
     const token = String(jsonBody(body).token ?? '').trim();

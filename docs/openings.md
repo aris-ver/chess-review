@@ -23,6 +23,7 @@ it stays part of the review product.
   opening-explorer API at runtime: it would leak what the user studies, and it fails offline.
 - **No theory prose.** Names, moves, engine evals and your own results only. Written explanations would have to be
   correct and original, and that's a content job, not a code job. Out of scope.
+  Exception since 2026-12-29: the trainer's guided lines (below), whose reasons are written by hand.
 - **The record is the state**, as with puzzles and drills: what's due and how well a line is known are worked out
   from the attempts, never stored separately.
 - **One page for both apps**, in the shared page.
@@ -257,8 +258,28 @@ the endgame drills).
   an equally good move isn't a miss and the engine's choice drifting between searches doesn't fail a known answer;
   so does a book move (15%+ of the strong players' games, short of a blunder: `judge()` says `book`), whatever the
   engine thinks of it: past the plain Danish's 3.c3, 4.Bc4 (70% of strong players) is right, not an inaccuracy.
-- **Learn, "Declines it"** (the setup's "Their moves": Follows the line | Declines it, remembered; Learn only, Test
-  plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players
+- **Guided lines** (2026-12-29, the Danish only until the format has been tried): Learn, for an opening in `GUIDED`
+  (`js/server/guided-lines.js`, `GET /api/trainer/guided`), is a set of written lines, listed beside the drill
+  under Accepted and Declined. The Danish has six: three pawns taken (5...Bb4+, 5...Nf6, 5...d5), two (4...d6),
+  declined (3...Nc6, 3...d5). White always plays 4.Bc4, so there is one system to learn.
+  - **Learn**: up to the line's `show` plies each move has its arrow (cyan), a reason, what it threatens (violet) and
+    what they threaten (red). After that you find the moves. A right one says why, with its arrows, for
+    `OG_READ_MS`; then their reply comes by itself and the reason stays in the bubble through your next turn. A
+    mistake (judged as below, with the line's own moves as the line) shows what it costs, the right move and why, then
+    the right move drawn. Hint: what their last move does and the piece to move, then the answer.
+  - **Replay**: the same line from memory, no arrows, no Hint, no Take back. Any mistake shows the reason and starts the
+    replay again. Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A clean
+    replay is a line learned (`localStorage.otGuided`, by line id), then Next line: the same variation, then the same
+    answer to the gambit, then any.
+  - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge.
+  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ Complete" and
+    a click on it starts Practice.
+  - **Adding lines**: write the words ourselves (guides are for ideas, most are copyrighted), pick replies players make
+    from the opening's data, end where the idea pays off, name the better defence in `end` when theirs is a mistake.
+    Then `node scripts/check_guided_lines.js` (engine: about 30 s) and the tests (legal, explained, arrows possible).
+- **The plain Learn and its "Declines it"**: not reachable from the page since 2026-12-29: an
+  opening has guided lines, or Practice alone. The code is kept until Practice is rebuilt in stages. "Declines it"
+  (Learn only, Test plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players
   at your level make there instead (`POST /api/trainer/declines`, `Trainer.declines`: at each of their moves on
   the line but neither side's first, the band's replies other than the line's move with 5%+ of the games, the top 3,
   where the position has `MIN_GAMES`; from the built-in data, or Lichess with a token), plus the engine's best
@@ -271,9 +292,11 @@ the endgame drills).
   on about 4 moves past it (`extra`), the same mistake flow. The panel counts "Declines covered: 3 of 7". The Danish
   at 1000-1199: 2...Nc6, 2...d6, 2...f6, 3...Nc6, 4...Nf6, 4...Nc6, 4...d6.
 - **Their moves**: the band's replies (3%+ of games, up to 5, covering 92%), each with its share and its win % loss;
-  the line's move is always among them. **Learn** keeps the opponent on the line, then walks the band's replies in
-  turn, most common first, so successive lines cover each branch once. **Test** lets the opponent leave the line from
-  move one, as players at that level do (that's where the non-theory moves to punish come from): a reply at random,
+  the line's move is always among them. In both modes they play the opening's own moves first (`otOwnPlies`, sent as
+  `stay_in_book`; since 2026-12-29 in Test too: the French could start 1.c4), in Test for an opening with guided lines
+  only up to where those part (the Danish: 3.c3, so it can still be declined). **Learn** keeps the opponent on the line, then walks the band's replies in
+  turn, most common first, so successive lines cover each branch once. **Test**, once those
+  moves are played, has them reply as players at that level do (the non-theory moves to punish): one at random,
   weighted by share (the line's move at least 10%, mistakes x1.5, replies into a position you missed x3).
 - **Engine**: its own 200k-node budget (`TRAINER_NODES`), reusing any deeper cached eval; on the web Stockfish is
   single-threaded WASM (one lite engine on a phone) and an opponent's turn takes two or three searches. A position
@@ -314,11 +337,24 @@ the endgame drills).
   Take back, Restart line, Stop and Next line. Not while a mistake is on the board or being judged.
 - **Keep playing**: a line ending `extra` plies past the opening's line (`end_kind: 'extra'`) can go on by another
   10 at a time, the same game and rules, up to `MAX_PLIES` (60, move 30: `end_kind: 'cap'`, said so).
-- **Page**: the review board in the explorer's layout (`body.openings.otrain`), the setup and the replies table in
-  `#otbox`. The setup (`body.otsetup`) is one screen: a sentence, the list (scrolling in its own box), side,
-  level, mode, and Start at the foot; on a phone the board hides until the drill starts. A drill (`body.otrun`) has
-  Stop in the panel's header; Stop, Back and Esc go to the setup with the choices kept, Back again goes Home (or to
-  the explorer). The coach bubble says what to do now, its left edge coloured by state (your move, right in green,
+- **Names**: Test mode is called **Practice** on the page since 2026-12-29 (`ot.mode` is still `test`, and these notes say
+  Test).
+- **Page**: the review board in the explorer's layout (`body.openings.otrain`), the screens and the replies table in
+  `#otbox`. No drill running is `body.otsetup`:
+  - **The list** (`#/openings/train`, `body.otlisting`, no board): White | Black, a tile per opening: its position, its
+    style, two ratings out of 5, Aggressive and Difficulty (green at 1, red at 5), and the lines learned
+    (`js/server/opening-info.js`, by hand, all 23 offered openings). Pointed at or focused (a touch screen: the tile in the upper third), its board plays the
+    opening and a usual continuation (`demo`), then goes back to the still; not with reduced motion. "More openings" at
+    the foot holds the search (any named opening, as the tab's side) and the Lichess token.
+  - **A click starts it** (`?o=<ucis>&c=<side>`, `otBegin`; the explorer's Train ▸ sends `?m=`, a line of your own): the
+    next lesson, or Practice when every line is learned or the opening has none. Only a line with no built-in data and no
+    token stops at a page, which asks for one.
+  - **Beside the drill** (`otSideHtml`), kept quiet: the lessons under Accepted and Declined, Practice (open at any time,
+    "Best after the lines") and the plan. Practice picks its level in the panel; another level starts the drill over.
+
+  A drill (`body.otrun`) has
+  Stop in the panel's header; Stop, Back and Esc go to the list, where you left it (or to the explorer a
+  line came from), then Home. The coach bubble says what to do now, its left edge coloured by state (your move, right in green,
   your mistake red, their mistake to punish amber, line done), with its buttons inside (the mistake's, Next line and
   Keep playing at the end, Retry on an error). Under it: chips (side, level, mode) and where the drill is ("Line: move
   3 of 5", "Past the line +2"), then Take back (greyed with nothing to take back), Restart line and, in Test, "Hint
@@ -331,7 +367,11 @@ the endgame drills).
   above the move bar. Learn mode shows the move as an arrow, Test hides it until it's shown. A miss is kept in the
   browser (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a
   Test-mode answer right first time without a Hint ("Right first time") takes it off: following Learn's arrow
-  isn't remembering. A saved setup with the plain Danish chosen preselects the three-pawn line.
+  isn't remembering.
+- **Animation speed**: ×0.5 to ×3 (`localStorage.animSpeed`, `animMs`), in Settings > Animation for the whole app and
+  beside the drill and the list, as Settings would leave the lesson. It scales the slide, their replies, the arrows'
+  pause, the tiles, puzzle replies, shown lines and a review's autoplay; not the endgame defender's replies or a live
+  preview.
 - **Levels**: Lichess bands with a rough chess.com equivalent; the default comes from a profile's rapid (else blitz)
   rating, a lichess rating taken as it is. Levels are shown on the chess.com scale by default (chess.com is the more
   common rating); Settings > Ratings switches them to Lichess's (`localStorage.ratingScale`, `chesscom` or
@@ -344,6 +384,8 @@ the endgame drills).
 |------|------|
 | `js/desktop/book.js`, `scripts/build_web.js`, `js/desktop/build.js` | `book_tree.json` |
 | `js/core/opening-tree.js` (+ test) | names, book moves, deviations, cost, target; the Leitner schedule (phase 3) |
+| `js/server/guided-lines.js` (+ test), `scripts/check_guided_lines.js` | the trainer's guided lines, and their engine check |
+| `js/server/opening-info.js` | the trainer's openings: a style, the plan, two ratings and the moves its tile plays |
 | `js/server/openings.js`, `routes-openings.js` (+ tests) | explorer counts, lines, record, due; modelled on drills.js |
 | `js/server/db.js`, `sync.js` | `opening_attempts`, schema 6 |
 | `chess_review/static/index.html` | "Openings" card in Train, explorer, trainer, "Open in explorer" in the review |

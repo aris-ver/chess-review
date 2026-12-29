@@ -432,7 +432,8 @@ test('the list says which openings have built-in data, and offers the gambits th
     // offered
     assert.deepEqual(r.body.gambits.map(o => [o.name, o.side, o.tree]), [['Danish Gambit', 'white', true]], 'only the gambits in the index');
     assert.deepEqual(r.body.gambits[0].san, ['e4', 'e5', 'd4', 'exd4', 'c3', 'dxc3', 'Bc4', 'cxb2', 'Bxb2']);
-    assert.deepEqual(Object.keys(r.body.gambits[0]).sort(), ['name', 'san', 'side', 'tree', 'uci']);
+    assert.deepEqual(Object.keys(r.body.gambits[0]).sort(), ['info', 'name', 'san', 'side', 'tree', 'uci']);
+    assert.equal(r.body.openings.every(o => o.info && o.info.style), true, 'each says what it is');
     r = await ask('GET', '/api/trainer/openings?q=italian');
     assert.deepEqual(r.body.openings.map(o => [o.name, o.tree]), [['Italian Game', true], ['Italian Game: Two Knights Defense, Fried Liver Attack', false]]);
     assert.deepEqual(r.body.gambits, []);
