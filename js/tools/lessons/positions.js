@@ -67,7 +67,10 @@ export class Positions {
     const f = fen(board), key = fenKey(f);
     let n = this.byKey.get(key);
     if (!n) {
-      n = { key, fen: f, board: copy(board), ours: board.turn === this.side, over: isGameOver(board), children: new Map(),
+      // the halfmove clock is dropped: it depends on the move order, and which order comes first on the engines' timing
+      const own = copy(board);
+      own.halfmoves = 0;
+      n = { key, fen: fen(own), board: own, ours: board.turn === this.side, over: isGameOver(board), children: new Map(),
             within: new Map(), losses: new Map() };
       this.byKey.set(key, n);
     }

@@ -117,6 +117,9 @@ test('positions reached by two move orders are counted together', async () => {
   const y = all.find(e => e.node === P.walk(toUci('e4 e5 Nf3 Nc6')));
   assert.ok(Math.abs(y.mass - 0.5) < 1e-9);
   assert.equal(P.san(y.x, y.reply), 'Nc6');
+  // the same position whichever order came first, its FEN included
+  const by = first => { const Q = fake(TREE); return first.map(l => Q.walk(toUci(l)).fen)[0]; };
+  assert.equal(by(['e4 e5 Nf3 Nc6']), by(['e4 Nc6 Nf3 e5']));
 });
 
 test('our move: the strong players\' unless it gives too much away, theory only when most play it, a mistake punished', async () => {
