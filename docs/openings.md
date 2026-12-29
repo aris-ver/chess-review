@@ -287,8 +287,9 @@ the endgame drills).
       opponent's other replies is taken (`system`).
     - **Coverage**: over the opponent's first 4 replies (Lichess 1000-1599), the share of games where the player knows
       a good move every time: the position is on a line, or the move they would play from habit is good there too
-      (the `shadow`), or the game is already won (+3 with 2 pawns' worth of it on the board). What can't be told (too
-      few games, replies under 1%) is reported, never counted as covered.
+      (the `shadow`; checked with 150,000 nodes, all else has 500,000), or the game is already won (+3 with 2 pawns'
+      worth of it on the board). What can't be told (too few games, replies under 1%) is reported, never counted as
+      covered.
     - **Choosing**: the line that adds most each time, a move known only by habit counting half; until 85%, or a line
       adds under 1%, or 20 lines. Replies met in 15% of games in the first two get their
       lines first; one met in 5% gets a line anyway, unless habit handles it.

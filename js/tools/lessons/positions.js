@@ -14,6 +14,8 @@ import { ALSO_OK, BOOK_MAX, BOOK_SHARE, MIN_GAMES, POPULAR_OK, PUNISH, STRONG } 
 export const LEVELS = [1000, 1200, 1400];  // the opponents' bands, their games added up
 export const MULTIPV = 3;                  // as Practice searches (config.js MULTIPV_N): `also` comes from these lines
 export const NODES = 500_000;
+export const HABIT_NODES = 150_000;        // for the question coverage asks most, whether a move from habit is still good
+                                           // (good()): nothing taught or written comes from these searches
 // A move strong players choose though the engine prefers another by more than POPULAR_OK is taught as theory only when
 // most of them choose it. Practice takes it from BOOK_SHARE (15%) on, which past the first moves lets losing ones in.
 export const THEORY_SHARE = 0.5;
@@ -50,10 +52,12 @@ export function fits(ys, y, u) {
   }
 }
 
+const winOf = r => povWinPct(r.eval_cp, r.mate_in, 'white', 'white');
+
 export class Positions {
   /** data: treeData()'s shape; engine: search(fen, nodes, multipv) as engine.js's; side: the side trained. */
-  constructor({ data, engine, side, nodes = NODES }) {
-    Object.assign(this, { data, engine, side, nodes });
+  constructor({ data, engine, side, nodes = NODES, habitNodes = Math.min(nodes, HABIT_NODES) }) {
+    Object.assign(this, { data, engine, side, nodes, habitNodes });
     this.byKey = new Map();
     this.wanted = new Map();             // what a reader missed → the function that gets it
     this.start = this.at(boardFromFen(START_KEY + ' 0 1'));
@@ -116,8 +120,7 @@ export class Positions {
   /** The engine's best moves: [{uci, win, eval_cp, mate_in, pv}], `win` the mover's win %. */
   ranks(n) {
     return this.load(n, 'lines', async () => n.over ? [] : (await this.engine.search(n.fen, this.nodes, MULTIPV))
-      .map(r => ({ uci: uciOf(parseUci(n.board, r.move)), win: povWinPct(r.eval_cp, r.mate_in, 'white', 'white'),
-                   eval_cp: r.eval_cp, mate_in: r.mate_in, pv: r.pv })));
+      .map(r => ({ uci: uciOf(parseUci(n.board, r.move)), win: winOf(r), eval_cp: r.eval_cp, mate_in: r.mate_in, pv: r.pv })));
   }
 
   /** The position from the trained side's view: {win, pawns, mate}; `mate` signed, 0 when mated now. */
@@ -148,10 +151,13 @@ export class Positions {
   /** Whether `u` is as good as the best (within `tol` win %). A move the engine's lines leave out is worse than the
    * last of them: when that one is already too far behind, nothing is searched. */
   async good(n, u, tol = ALSO_OK) {
-    if (!this.child(n, u)) return false;
+    const c = this.child(n, u);
+    if (!c) return false;
     const ranks = await this.ranks(n), last = ranks.at(-1);
-    if (ranks.length === MULTIPV && !ranks.some(r => r.uci === u) && ranks[0].win - last.win > tol) return false;
-    return await this.loss(n, u) <= tol;
+    if (!ranks.length || c.over || ranks.some(r => r.uci === u)) return await this.loss(n, u) <= tol;
+    if (ranks.length === MULTIPV && ranks[0].win - last.win > tol) return false;
+    const [r] = await this.engine.search(c.fen, this.habitNodes, 1);
+    return !!r && ranks[0].win - (100 - winOf(r)) <= tol;
   }
 
   /** Whether players' games go on after `u` (Trainer.covered). */

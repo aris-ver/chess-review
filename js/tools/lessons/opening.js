@@ -53,7 +53,7 @@ export async function findLessons(P, opening, opts = {}) {
   const own = new Map(picked.lines.flatMap(l => l.steps.slice(0, opts.replies ?? 4)).map(s => [s.y.key, s.y]));
   return {
     id: opening.id, name: opening.name, side: opening.side, uci: opening.uci, games: (await P.stats(root)).total,
-    settings: { nodes: P.nodes, ...opts }, lines,
+    settings: { nodes: P.nodes, habit_nodes: P.habitNodes, ...opts }, lines,
     coverage: { curve: lines.map(l => l.coverage), at6: at(6), at8: at(8), at12: at(12), ...split(picked.left), stop: picked.stop,
                 more: picked.more.map(r3),
                 // of the games the data can follow, not the ones it loses sight of
