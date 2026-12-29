@@ -99,7 +99,7 @@ export default {
         ['exd4', 'Taking is a mistake, because it opens the e-file for your rook: 10...Qf6 is better.', ['d4c3'],
           ['mistake', 'open file e', 'improves 10...Qf6']],
         ['Re1+', 'Check, down the file Black has just opened.', ['e1e6'], ['open file e']],
-        ['Kd6', 'The king steps off the file.'],
+        ['Kd6', 'The king steps off the file, but 11...Kd7 is better, because then 12.Bf4 is no check.', [], ['improves 11...Kd7', 'if 11...Kd7 12.Bf4: not check']],
         ['Bf4+', 'Another check, with a new piece. Keep the king running.', ['f4d6']],
         ['Kd7', 'Stepping back is a blunder: 12...Kc5 lasts longer.', [], ['mistake', 'improves 12...Kc5']],
         ['Qg4#', 'Checkmate. Your rook guards the e-file, and your bishop guards c7 and d6. Qh3 is mate as well.', ['g4d7'],
@@ -216,7 +216,7 @@ export default {
         ['Bd7', 'Black breaks the pin, but that is a mistake: 8...h6 is better, because it chases the knight that attacks f7.', ['d7b5'],
           ['not pins Bb5 c6 e8', 'mistake', 'improves 8...h6', 'if 8...h6: attacks h6 g5', 'attacks Ng5 f7']],
         ['Bc4', 'The pin is gone, so go back to c4. Bishop and knight both attack f7 again.', ['c4f7', 'g5f7'], ['before: not pins Bb5 c6 e8', 'attacked f7 2', 'attacks Bc4 f7']],
-        ['Be6', 'Black blocks your bishop, but that is a mistake too: 9...Bg4 is better.', [], ['blocks Be6 c4 f7', 'mistake', 'improves 9...Bg4']],
+        ['Be6', 'Black blocks your bishop, but 9...Bg4 is better.', [], ['blocks Be6 c4 f7', 'improves 9...Bg4']],
         ['Nxe6', 'Take the piece in the way.', ['c4e6'], ['before: blocks Be6 c4 f7']],
         ['fxe6', 'Black takes back, but nothing guards this pawn.', [], ['undefended e6']],
         ['Bxe6', 'Take the pawn. Your bishop also controls g8, where the king would like to go.', ['e6g8'], ['before: hangs e6', 'attacks Be6 g8']],
@@ -229,7 +229,7 @@ export default {
     },
     {
       id: 'fl-na5-bd7', branch: 'na5', name: 'Black blocks with the bishop: 6...Bd7', show: 13,
-      gain: 'Keep an extra pawn',
+      gain: 'Finish your development in a level game',
       moves: [
         ...NA5,
         ['Bd7', 'Black blocks the check and offers to trade bishops.', ['d7b5'], ['blocks Bd7 b5 e8']],
@@ -245,10 +245,10 @@ export default {
         ['Nxc6', 'The knight is back in play. It can jump to d4 and attack your queen.', ['c6d4', 'd4e2'], ['plan Nd4', 'if -- Nd4: attacks Nd4 e2']],
         ['d3', 'Let your last bishop out. If the knight jumps in, your queen simply steps back to d1.', [], ['opens Bc1 e3', 'if Nd4 Qd1: safe Qd1']],
       ],
-      end: 'You are a pawn up, and Black has quick pieces for it, so the game is about level. Remember 7...Nxd5: then the e5 pawn hangs, and you take it with check, 8.Qxe5+.',
+      end: 'Black\'s pieces are quick enough to make up for the pawn, so the game is about level. Remember 7...Nxd5: then the e5 pawn hangs, and you take it with check, 8.Qxe5+.',
       claims: {
-        gain: ['material +1 pawn'],
-        end: ['material +1 pawn', 'if 7...Nxd5: hangs e5', 'if 7...Nxd5: best 8.Qxe5+', 'if 7...Nxd5 8.Qxe5+: check Qe5'],
+        gain: ['equal'],
+        end: ['equal', 'if 7...Nxd5: hangs e5', 'if 7...Nxd5: best 8.Qxe5+', 'if 7...Nxd5 8.Qxe5+: check Qe5'],
       },
     },
     {
@@ -295,10 +295,10 @@ export default {
         ['exd4', 'Black takes a pawn, so material is level.', [], ['material even']],
         ['d3', 'Open the line of your bishop on c1, so that it attacks the queen. Now all your pieces can come out.', ['c1g5'], ['discovers Bc1 g5']],
       ],
-      end: 'Material is level, but Black can\'t castle. When the queen has moved away, bring out your knight with Nd2. If Black plays 11...Rb8 instead, take on e5 with 12.dxe5.',
+      end: 'Material is level, but Black can\'t castle. After 12...Qe5, bring out your knight with 13.Nd2. If Black plays 11...Rb8 instead, take on e5 with 12.dxe5.',
       claims: {
         gain: ['not castling black'],
-        end: ['material even', 'not castling black', 'if Qe5: alternative 13.Nd2', 'if Qf5: alternative 13.Nd2', 'alternative 11...Rb8 12.dxe5'],
+        end: ['material even', 'not castling black', 'if Qe5: alternative 13.Nd2', 'alternative 11...Rb8 12.dxe5'],
       },
     },
     {
