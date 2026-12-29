@@ -6770,13 +6770,14 @@ function pieceTf(name) {
 const ARROW = {
   best:   [54, 188, 216],   // cyan   - engine's preferred move
   threat: [240, 170, 70],   // orange - attack/defence overlay
-  punish: [224, 53, 94],    // red    - refutation of a blunder
+  punish: [232, 0, 28],     // red    - refutation of a blunder, a threat: always RED_A solid, whatever its weight
   blue:   [197, 139, 255],  // violet - the user's own punishing reply to the opponent's mistake
 };
+const RED_A = 0.65;
 // a filled square: a piece under attack / the square a move controls
 function squareMark(sq, kind = 'punish') {
   const [x, y] = sqXY(sq), [r, g, b] = ARROW[kind];
-  return `<rect x="${x}" y="${y}" width="12.5" height="12.5" style="fill:rgba(${r}, ${g}, ${b}, 0.8)"/>`;
+  return `<rect x="${x}" y="${y}" width="12.5" height="12.5" style="fill:rgba(${r}, ${g}, ${b}, ${kind === 'punish' ? RED_A : 0.8})"/>`;
 }
 const ARROW_SW = 1.375, ARROW_HW = 3.25, ARROW_HL = 4.5, ARROW_GAP = 4.5;   // half shaft, half head, head length, gap at the tail (weight 1)
 // weight (0-1) scales an arrow's thickness and opacity -- used to rank a swarm of candidate moves by strength
@@ -6784,7 +6785,7 @@ function arrowStyle(kind, weight) {
   const [r, g, b] = ARROW[kind];
   // 1 -> .64 (0.8 fill x 0.8 element opacity), .68 -> .41, .45 -> .30 -- translucent,
   // so the pieces under an arrow stay readable
-  return `fill:rgba(${r}, ${g}, ${b}, ${(0.64 * (0.33 + 0.67 * weight * weight)).toFixed(2)})`;
+  return `fill:rgba(${r}, ${g}, ${b}, ${kind === 'punish' ? RED_A : (0.64 * (0.33 + 0.67 * weight * weight)).toFixed(2)})`;
 }
 function arrow(uci, kind, weight = 1) {
   const [x1, y1] = sqXY(uci.slice(0, 2)).map(v => v + 6.25), [x2, y2] = sqXY(uci.slice(2, 4)).map(v => v + 6.25);
@@ -6845,7 +6846,7 @@ function orangeSquare(mv) {
   if (mv.threat && !sideToMoveArrows(mv)) return mv.threat.slice(2, 4);
   return null;
 }
-// The 0.8 squares under the pieces: red on what my bad move left hanging, orange where the red arrow lands.
+// The squares under the pieces: red on what my bad move left hanging, orange where the red arrow lands.
 function squareOverlays(mv) {
   const out = {};
   hungSquares(mv).forEach(sq => { out[sq] = 'punish'; });
