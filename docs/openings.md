@@ -277,6 +277,24 @@ the endgame drills).
   - **Adding lines**: write the words ourselves (guides are for ideas, most are copyrighted), pick replies players make
     from the opening's data, end where the idea pays off, name the better defence in `end` when theirs is a mistake.
     Then `node scripts/check_guided_lines.js` (engine: about 30 s) and the tests (legal, explained, arrows possible).
+  - **Finding the lines** (`node scripts/find_lessons.js [opening ...]`, code in `js/tools/lessons`, not in the app):
+    from the built data and the engine, the lines worth writing, with a fact sheet per move. It writes
+    `data/lessons/<id>.json` (what the writer works from), `<id>.md` (to read) and `summary.md`; the engine's answers
+    are kept in `data/lessons/engine.jsonl`, so a stopped run goes on and a rerun gives the same lines.
+    - **Our move** is Practice's (`Trainer.myMove` with no token), one per position however it is reached. Two
+      differences, both moves Practice counts as right: a book move the engine dislikes needs most of the strong
+      players' games (`THEORY_SHARE`), not 15%, and of moves about as good the one that is also right after the
+      opponent's other replies is taken (`system`).
+    - **Coverage**: over the opponent's first 4 replies (Lichess 1000-1599), the share of games where the player knows
+      a good move every time: the position is on a line, or the move they would play from habit is good there too
+      (the `shadow`), or the game is already won (+3 with 2 pawns' worth of it on the board). What can't be told (too
+      few games, replies under 1%) is reported, never counted as covered.
+    - **Choosing**: the line that adds most each time, a move known only by habit counting half; until 85%, or a line
+      adds under 1%, or 20 lines. Replies met in 15% of games in the first two get their
+      lines first; one met in 5% gets a line anyway, unless habit handles it.
+    - **Ends**: past the 4th reply a line goes on while something is hanging, to a result or a quiet position, at most
+      24 plies. `check` in the JSON lists what to look at before writing (a move giving away a pawn, an end where we
+      are worse).
 - **The plain Learn and its "Declines it"**: not reachable from the page since 2026-12-29: an
   opening has guided lines, or Practice alone. The code is kept until Practice is rebuilt in stages. "Declines it"
   (Learn only, Test plays real replies anyway): each line the opponent leaves it once, at one of their moves on it, with a reply players
