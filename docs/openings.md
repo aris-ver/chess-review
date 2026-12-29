@@ -273,6 +273,10 @@ the endgame drills).
     replay again (its right move and the reason a press away). Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A clean
     replay is a line learned (`localStorage.otGuided`, by line id), then Next line: the same variation, then the same
     group, then any. A move that couldn't be judged (no connection, no engine) is not a mistake either.
+  - **The opening's own moves** (`otOpenAt`: your moves within the plies every line shares, `own`; the Danish's 1.e4, 2.d4, 3.c3)
+    have their arrows and reasons only in the opening's first lesson. With a line of it learned (`otGuided`), later lessons, and going through a
+    learned one again, ask for them by name ("Start the Danish Gambit"); the reason comes once the move is played. After them
+    the lesson shows its arrows as before.
   - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge
     (`line`: the lesson's moves; `opening`: whose data says what is book, as two openings may share a lesson's moves).
   - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 6 lines" and
@@ -350,6 +354,12 @@ the endgame drills).
   the trainer drops a mistake, a judgment and a premove, except for Settings (below). Try again isn't a
   new position: the tries and the miss stand, so a retried move can't count as right first time. In Test the
   replies' labels stay hidden until you've answered, and the prompt says "Your move" whatever the move to find.
+- **A wrong move among the opening's own moves** (`otStray`; lessons, replays, and Practice while the game is still on them): not judged, no
+  request, nothing about what it costs. It goes straight back: "a3 leaves the Danish Gambit. Try again." The same
+  position missed a second time lights the piece to move, a third time draws the arrow; the count starts again at the next move. No buttons: the board is
+  ready. Practice still counts the miss, and a replay still starts again once the right move is found. Another order of
+  the opening's moves is a wrong move too. Once the opponent has left the opening, moves are judged as above. The
+  work ahead isn't asked for while your next turn is one of these moves too.
 - **Nothing on their turn**: while their move comes the board shows only the last move; no arrows of their replies
   (in either mode). "How players replied" (Practice) is about the last reply you've answered, folded by default, open or
   shut as you last left it (`localStorage.otRepliesOpen`). Where the engine played for them the message says so, with

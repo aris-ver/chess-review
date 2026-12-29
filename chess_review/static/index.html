@@ -3336,6 +3336,24 @@ function otOwnPlies() {
   if (!g) return ot.opening.uci.length;
   return g.own;
 }
+// ---- the opening's own moves (the Danish: 1.e4, 2.d4, 3.c3): yours to know, so nothing is worked out about another move there
+const otOpenPlies = () => { const g = ogAt(); return g ? g.own : ot.opening.uci.length; };
+// whether your move n is one of them: the game has gone the opening's way so far
+const otOpenAt = n => n < otOpenPlies() && ogMine(n) && state.game.moves.slice(0, n).every((m, i) => m.uci === ot.opening.uci[i]);
+const otOpenName = () => ot.opening.name === 'Your line' ? 'your line' : `the ${ot.opening.name}`;
+// another move there: straight back, not judged, and a word to stay with the opening; the same one missed again, the piece
+// to move is lit, a third time the arrow. In Practice still a miss, and in a replay from memory still a mistake (it
+// starts again once the right move is found)
+function otStray(uci) {
+  const n = state.game.moves.length, prov = applyMove(currentFen(), uci), san = prov ? prov.san : uci, shown = () => ot.g ? ogShown(n) : ot.reveal;
+  ot.tries++;
+  if (ot.g) { if (ot.g.phase === 'replay') ot.g.failed = true; } else { otMiss(); ot.lineMisses.push(san); }
+  if (!ot.slips.some(x => x.n === n && x.san === san)) ot.slips.push({ n, san });
+  if (!shown() && ot.tries >= 2) { if (ot.tries >= 3) { if (ot.g) ot.reveal = true; else otReveal(); } else ot.hinted = true; }
+  play('illegal');
+  otSay('', `<b>${esc(san)}</b> leaves ${esc(otOpenName())}. ${shown() ? `It goes <b>${esc(ot.pos.expected.san)}</b> here: follow the arrow.` : ot.hinted ? 'Move the lit piece.' : 'Try again.'}`, 'Stay with the opening', [], { they: ot.they });
+  renderBoard(); renderOtBox(); renderArrows();
+}
 const otBody = (hist, more = {}) => JSON.stringify({ line: ot.opening.uci, side: ot.side, band: ot.band, history: hist,
   stay_in_book: hist.length < otOwnPlies(), extra: ot.extra, ...more });
 const otPost = (what, body) => fetch('api/trainer/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
@@ -3343,6 +3361,7 @@ const otPost = (what, body) => fetch('api/trainer/' + what, { method: 'POST', he
 // your turn after their likeliest replies), so the answer comes at once (js/server/trainer-ahead.js). null: stop it.
 function otAhead(hist) {
   if (hist === null) { ot.aheadAt = null; return; }
+  if (hist.length + 2 < otOpenPlies() && otOpenAt(hist.length)) return;      // the next turn is the opening's too: nothing to work out
   const k = hist.join(' ');
   if (ot.aheadAt === k) return;
   ot.aheadAt = k;
@@ -3581,6 +3600,7 @@ async function otMove(uci) {
   const e = ot.pos.expected, learn = ot.mode === 'learn';
   // the move to play, or one the engine rates as good (off the line); auto-queening: the right squares are the right move
   const same = m => uci === m.uci || uci.slice(0, 4) === m.uci.slice(0, 4);
+  if (!learn && otOpenAt(g.moves.length) && e.source === 'book' && !same(e)) { otStray(uci); return; }
   const hit = same(e) ? e : (e.also || []).find(same);
   if (hit) { otAccept(hit); return; }
   const prov = applyMove(currentFen(), uci), san = prov ? prov.san : uci, b = s => `<b>${esc(s)}</b>`;
@@ -3772,8 +3792,9 @@ function otPremoveDown(e, sq) {
 // find the moves; a mistake shows what it costs, the right move and why. 'replay': the same line from memory, no
 // arrows or hints; any mistake shows the reason and starts the replay again. A clean replay is a line learned (kept
 // in this browser, localStorage.otGuided), and the next one follows.
-// ot.g: {set, line, phase, failed: a mistake was made in this replay, pause: the move you just found is on the board
-// with its arrows, their reply about to come, why: what your last found move does, said until your next one}
+// ot.g: {set, line, phase, failed: a mistake was made in this replay, known: a line of this opening was learned before
+// this one began, pause: the move you just found is on the board with its arrows, their reply about to come, why: what
+// your last found move does, said until your next one}
 const ogAt = () => ot.opening ? ot.guided.find(x => x.side === ot.side && x.uci.join(' ') === ot.opening.uci.join(' ')) || null : null;
 const ogSet = () => ot.mode === 'learn' ? ogAt() : null;
 function ogDone() { try { return JSON.parse(localStorage.getItem('otGuided') || '{}'); } catch (e) { return {}; } }
@@ -3797,7 +3818,8 @@ async function ogLoad(set) {
 }
 function ogBegin(line, phase) {
   const g = state.game;
-  ot.g = { set: ogSet(), line, phase, failed: false, pause: false, why: '' };
+  const set = ogSet(), d = ogDone();
+  ot.g = { set, line, phase, failed: false, pause: false, why: '', known: set.lines.some(l => d[l.id]) };
   otNewLine();
   ot.wrong = null; ot.judging = false; ot.replies = null; ot.flash = ''; ot.moveAt = 0; otPremoveClear(false);
   g.moves = []; state.ply = 0;
@@ -3832,15 +3854,17 @@ async function ogAdvance() {
   otPush(m.uci, m.san, false);
   ogAdvance();
 }
-// whether the move to play is drawn and explained: the setup, and one you missed or asked for
-const ogShown = n => ot.reveal || (ot.g.phase === 'learn' && n < ot.g.line.show);
+// whether the move to play is drawn and explained: the setup, and one you missed or asked for. The opening's own moves
+// only in its first lesson: with a line of it learned (known) they're yours to remember
+const ogShown = n => ot.reveal || (ot.g.phase === 'learn' && n < ot.g.line.show && !(ot.g.known && otOpenAt(n)));
 // your turn's message: what they played (what it does, with the move shown or a Hint), then the move and its reason, or
 // yours to find, with what your last found move did under it
 function ogTurn() {
   const G = ot.g, n = state.game.moves.length, m = G.line.moves[n], last = G.line.moves[n - 1];
   const shown = ogShown(n), replay = G.phase === 'replay';
   const more = { they: last ? `${otThem()} played <b>${esc(last.san)}</b>.${shown || ot.hinted ? ` ${esc(last.note)}` : ''}` : '', why: ot.hinted || shown ? '' : G.why };
-  if (replay && G.failed) otSay('', esc(m.note), `The move is ${m.san}`, [['og-again', 'Start the replay again', true, otRestart]], more);
+  if (!shown && !replay && otOpenAt(n)) otSay('', ot.hinted ? 'Move the lit piece.' : n > 1 ? '' : 'You know its first moves, so no arrows for them.', n > 1 ? 'What comes next in the opening?' : `Start ${otOpenName()}`, [], more);
+  else if (replay && G.failed) otSay('', esc(m.note), `The move is ${m.san}`, [['og-again', 'Start the replay again', true, otRestart]], more);
   else if (shown) otSay('', esc(m.note), `Play ${m.san}`, [], more);
   // your first move (as Black, after theirs): what a replay is
   else if (replay) otSay('', n > 1 ? '' : 'The same line from memory: no arrows and no hints. One mistake and it starts again.', n > 1 ? 'Your move' : 'Replay the line', [], { ...more, why: n > 1 ? otFlash() : '' });
@@ -3865,7 +3889,7 @@ async function ogMove(uci) {
   const n = g.moves.length, m = G.line.moves[n], replay = G.phase === 'replay';
   if (uci.slice(0, 4) === m.uci.slice(0, 4)) {
     if (G.failed) { ogBegin(G.line, 'replay'); return; }     // the right move after a miss: the replay from the start
-    const found = !replay && !ogShown(n);
+    const found = !replay && (!ogShown(n) || (G.known && otOpenAt(n)));     // (the opening's own: the reason only now)
     otPush(m.uci, m.san, true);
     ot.flash = `✓ ${esc(m.san)}.`;
     G.why = found ? `<span class="otflash">✓ ${esc(m.san)}.</span> ${esc(m.note)}` : '';
@@ -3880,6 +3904,7 @@ async function ogMove(uci) {
     ogAdvance();
     return;
   }
+  if (otOpenAt(n)) { otStray(uci); return; }
   // anything else is judged: a mistake, or a good move that isn't this line's
   const prov = applyMove(currentFen(), uci), san = prov ? prov.san : uci, gen = ot.gen, hist = otHistory(), b = s => `<b>${esc(s)}</b>`;
   ot.busy = true; ot.judging = true; state.exploring = true;
