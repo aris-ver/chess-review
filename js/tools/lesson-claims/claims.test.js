@@ -384,6 +384,20 @@ test('a move that gives too much away fails, shown or to find; a mistake of thei
   assert.equal(judge(bad, { tasks: [{ text: 'Black does better with 2...d6.', task: { type: 'improves', than: { fen: 'f', uci: 'Nc6' }, move: {} } }] })[3].problem, undefined);
 });
 
+test('a move that makes the opening may cost up to 2.0, if the file says why; the moves after it 1.5', () => {
+  const l = { show: 5, moves: ['e4', 'e5', 'Ng5', 'Nc6', 'Bc4'].map(s => ({ san: s, uci: s })) };
+  const gives = { '2.Ng5': 'the gambit itself', '3.Bc4': 'a reason all the same' };
+  const problem = (i, loss, set = {}) => checkMoves({ side: 'white', gives, uci: ['e4', 'e5', 'Ng5'], ...set }, l,
+    l.moves.map((_, k) => ({ fen: 'f', v: 0, top: 0, loss: k === i ? loss : 0, best: 'Nf3' })), [])[i].problem;
+  assert.equal(problem(2, 1.71), undefined);
+  assert.equal(problem(2, 2), undefined);
+  assert.match(problem(2, 2.01), /gives too much away$/);
+  assert.match(problem(2, 1.71, { gives: {} }), /or say why/);
+  assert.equal(problem(4, 1.5), undefined);
+  assert.match(problem(4, 1.71), /gives too much away$/);                                  // after the defining moves
+  assert.match(problem(2, 1.71, { uci: ['d4', 'e5', 'Ng5'] }), /gives too much away$/);    // not reached by them
+});
+
 /** The Danish with one text (and its claims) as given. */
 const danish = (id, change) => {
   const raw = structuredClone(DANISH);

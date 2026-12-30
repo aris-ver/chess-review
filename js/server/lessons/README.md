@@ -33,6 +33,7 @@ finds a file that isn't listed yet.
   threatens. `[]` when there are claims but no arrows.
 - `gives: { '4.Bc4': 'the gambit: a third pawn' }` (beside `uci`): a shown move of yours that gives away more than 0.6 on
   purpose, and why. Above 1.5 it's a blunder, whatever the reason. It counts for that move in every line, and is listed. A move to find can't be excused.
+  One of the opening's own moves (in `uci`) may cost up to 2.0: the Stafford's 3...Nc6. Say in the text what it costs.
 - `gain`: a few words beside the name. `end`: said at the end. A line ends on your move.
 
 ## The voice
