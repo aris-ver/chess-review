@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { ROOT, bundled, stockfishPath } from '../js/desktop/paths.js';
-import { GUIDED } from '../js/server/guided-lines.js';
+import { allLessons } from '../js/server/lessons/index.js';
 import { GAMBITS, POPULAR } from '../js/server/opening-trainer.js';
 import { OpeningTrees } from '../js/server/opening-trees.js';
 import { Engines } from '../js/tools/lessons/engine.js';
@@ -45,12 +45,13 @@ const asked = positionals.map(a => {
   return o;
 });
 
+const guided = await allLessons();
 const engine = new Engines({ path: stockfishPath({ packaged: false }), jobs, cache: join(OUT, 'engine.jsonl') });
 for (const o of asked.length ? asked : offered) {
   const t = Date.now(), before = engine.asked;
   const P = new Positions({ data: treeData(await trees.for(o.uci, o.side)), engine, side: o.side, nodes });
   const r = await findLessons(P, o, opts);
-  const written = GUIDED.find(g => g.side === o.side && g.tree.join() === o.uci.join());
+  const written = guided.find(g => g.id === o.id);
   if (written) r.written = await compareWritten(P, o, written.lines, r);
   writeFileSync(join(OUT, `${o.id}.json`), JSON.stringify(r, null, 1) + '\n');
   writeFileSync(join(OUT, `${o.id}.md`), openingText(r));
