@@ -2030,6 +2030,7 @@ function upTo(h = location.hash || '#/') {
   const last = ok => visited.slice(0, -1).reverse().find(ok);
   let m;
   if (h === '#/') return null;
+  if (ot.kept && /^#\/(sandbox\/|setup)/.test(h)) return ot.kept.at;     // a lesson's position being analysed: back to the lesson
   if (h === '#/settings' || h.startsWith('#/sandbox/')) return last(v => v !== h && v !== '#/settings') || '#/';
   if (h === '#/daily') return last(v => v === '#/' || v === '#/packs') || '#/';
   if (h === '#/setup' || h === '#/image') return '#/analyse';     // Analyse's ways in (a position set up from a review: back to it)
@@ -2052,6 +2053,7 @@ function upTo(h = location.hash || '#/') {
 }
 function upLabel(to) {
   let m;
+  if (ot.kept && to === ot.kept.at) return ot.kept.ot.g ? 'Lesson' : 'Practice';
   if (to === '#/packs') return 'Puzzles';
   if (to === '#/drills') return 'Endings';
   if (to.startsWith('#/openings/train')) return /[?&]o=/.test(to) && ot.opening ? ot.opening.name : 'Openings';
@@ -2251,7 +2253,7 @@ async function route() {
   const om = h.match(/^#\/p\/([A-Za-z0-9_.-]+)\/openings(?:\?(.*))?$/);
   if (!om) document.body.classList.remove('openings');
   const otm = h.match(/^#\/openings\/train(?:\?(.*))?$/);
-  if (!otm) { if (h === '#/settings') otKeep(); else ot.kept = null;
+  if (!otm) { if (/^#\/(settings$|sandbox\/|setup)/.test(h)) otKeep(); else ot.kept = null; updateBack();
     document.body.classList.remove('otrain', 'otlisting', 'otrun'); if (state.game && state.game.otrain) { ot.gen++; ot.started = false; ot.busy = false; state.exploring = false; otLeave(); } }
   leaveDrill(h);       // a drill left half played counts as given up
   if (state.game && state.game.puzzle) state.exploring = false;   // a puzzle's pending timer would leave the next board locked
@@ -2904,7 +2906,7 @@ async function showSandbox(fen) {
   sandboxEval = {}; stopSandboxStream();
   stopPolling(); stopPlay();
   state.profile = null; state.games = null; state.game = sandboxGame(fen);
-  state.ply = 0; state.flipped = false; dropVariation(); state.sel = null; state.step = null; $('pieces').innerHTML = '';
+  state.ply = 0; state.flipped = !!ot.kept && ot.kept.flipped; dropVariation(); state.sel = null; state.step = null; $('pieces').innerHTML = '';
   showSection('review');
   document.body.classList.remove('puzzle'); document.body.classList.add('sandbox');
   setContext(false); $('crumb').textContent = 'Sandbox';
@@ -3102,7 +3104,7 @@ const OT_EXTRA = 10;             // plies played past the line's end; Keep playi
 // message's buttons [id, text, main, onclick]; lineMisses: your wrong moves this line (said at its end). For the player
 // (otView): they, why: what they played, and what your last move did; slips: your wrong moves by where ({n, san});
 // notes: Practice's words on each move; seen: the replies to show, once answered; menu, unfold: the menu, and all the
-// moves, are open; at: the address it runs under; kept: a lesson left for Settings, to come back to (otKeep)
+// moves, are open; at: the address it runs under; kept: a lesson left for Settings or the sandbox, to come back to (otKeep)
 const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null, side: 'white', band: 1000, mode: 'learn', extra: OT_EXTRA, bandNote: '', walked: new Map(),
              started: false, pos: null, busy: false, reveal: false, missed: false, tries: 0, answered: false, flash: '', replies: null, msg: '', kind: '', head: '', btns: [],
              they: '', why: '', slips: [], notes: [], seen: null, menu: false, unfold: false, at: '', kept: null,
@@ -3228,7 +3230,7 @@ function otGo(l) {
   ot.at = otHash(ot.opening, l);
   if (location.hash !== ot.at) replaceHash(ot.at);
 }
-// a lesson left for Settings, as it stands; back at the same address it goes on from there. A move being judged is
+// a lesson or Practice left for Settings, or to analyse its position, as it stands; back at the same address it goes on from there. A move being judged is
 // taken back; their move on its way is played again
 const OT_KEEP = ['mode', 'extra', 'pos', 'busy', 'reveal', 'hinted', 'missed', 'tries', 'answered', 'flash', 'replies', 'seen', 'msg', 'kind', 'head', 'btns', 'they', 'why', 'lineDone', 'wrong',
                  'lineMisses', 'slips', 'notes', 'opp', 'declines', 'decline', 'declined', 'g', 'sel', 'stats', 'nagged', 'unfold', 'started'];
@@ -3236,7 +3238,7 @@ function otKeep() {
   if (!otLive() || !ot.started || !(ot.g || ot.mode === 'test')) return;
   const n = otAt(), g = state.game;
   if (ot.judging) g.moves = g.moves.slice(0, n);
-  ot.kept = { at: ot.at, judging: ot.judging, game: g, ply: Math.min(state.ply, g.moves.length), flipped: state.flipped, ot: Object.fromEntries(OT_KEEP.map(k => [k, ot[k]])) };
+  ot.kept = { at: ot.at, judging: ot.judging, game: g, ply: ot.peek ? g.moves.length : Math.min(state.ply, g.moves.length), flipped: state.flipped, ot: Object.fromEntries(OT_KEEP.map(k => [k, ot[k]])) };
 }
 function otResume(here) {
   const k = ot.kept; ot.kept = null;
@@ -4104,7 +4106,7 @@ function otHeadHtml() {
 function otMenuHtml() {
   const lay = otLayout(), again = ot.g && ot.g.phase === 'replay' ? 'Start the replay again' : 'Restart line';
   const item = (act, t, on) => `<button data-do="${act}" data-f="m-${act}"${on === undefined ? '' : ` aria-pressed="${on}"`}>${t}${on ? '<span aria-hidden="true">✓</span>' : ''}</button>`;
-  return `<div class="otmenu" role="group" aria-label="Lesson menu">${ot.g || ot.mode === 'test' ? item('restart', again) : ''}${item('moves', 'All moves', ot.unfold)}${item('lines', ogAt() ? 'All lines' : 'About this opening')}${item('flip', 'Flip board')}
+  return `<div class="otmenu" role="group" aria-label="Lesson menu">${ot.g || ot.mode === 'test' ? item('restart', again) : ''}${item('moves', 'All moves', ot.unfold)}${item('analyse', 'Analyse this position')}${item('lines', ogAt() ? 'All lines' : 'About this opening')}${item('flip', 'Flip board')}
     <div class="otset col"><span id="otm-lay">Layout</span><span class="setseg" role="group" aria-labelledby="otm-lay">${OT_LAYOUTS.map(([v, t]) => `<button data-do="layout" data-v="${v}" data-f="lay-${v}" aria-pressed="${v === lay}"${v === lay ? ' class="on"' : ''}>${t}</button>`).join('')}</span></div>
     ${ot.mode === 'test' ? `<label class="otset col">Opponent level ${otBandSelect()}</label>` : ''}
     <label class="otset">Sound <input type="range" id="ot-vol" data-f="vol" min="0" max="100" step="1" value="${state.sound ? state.volume : 0}"></label>${item('settings', 'Settings')}</div>`;
@@ -4211,6 +4213,8 @@ const OT_DO = {
   lines: () => { ot.menu = false; if (/[?&]m=/.test(location.hash)) location.hash = otHash(ot.opening); else goBack(); },
   flip: () => { ot.menu = false; $('b-flip').onclick(); renderOtPlayer(); },
   layout: b => setOtLayout(b.dataset.v),
+  // the position on the board (a move back, or in Show me why, that one); Back returns to the lesson (otKeep)
+  analyse: () => { ot.menu = false; location.hash = '#/sandbox/' + encodeURIComponent(currentFen()); },
   settings: () => { ot.menu = false; location.hash = '#/settings'; },
   token: () => { ot.tokenEdit = true; renderOtPlayer(); },
   ply: b => go(+b.dataset.ply),
@@ -4222,7 +4226,7 @@ const OT_DO = {
 $('otbox').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
   if (b.tagName === 'A') e.preventDefault();
-  if (ot.peek && !['btn', 'menu', 'layout', 'flip'].includes(b.dataset.do)) otPeekEnd();
+  if (ot.peek && !['btn', 'menu', 'layout', 'flip', 'analyse'].includes(b.dataset.do)) otPeekEnd();
   OT_DO[b.dataset.do](b);
 });
 const otMenuShut = focus => { if (!ot.menu) return false; ot.menu = false; renderOtPlayer(); if (focus) { const b = $('otbox').querySelector('.otdots'); if (b) b.focus(); } return true; };

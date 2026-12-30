@@ -419,8 +419,9 @@ the endgame drills).
     again from there (not in a replay).
   - **The end** of a lesson: Replay it from memory | See it again; after a flawless replay Next line | All lines, after one with mistakes Replay for flawless | Next line; every line
     learned, Practice | All lines. Of a line in Practice: how it went ("Line done: 2 misses (Nf3, Ba6)"), the stats, Next line | Keep playing.
-  - **⋯**: Restart line, All moves (with Play through), All lines, Flip board, Layout, the opponent level (Practice), Sound, Settings. Going to
-    Settings keeps the lesson as it stands (`otKeep`), and Back returns to it.
+  - **⋯**: Restart line, All moves (with Play through), Analyse this position, All lines, Flip board, Layout, the opponent level (Practice), Sound, Settings. Going to
+    Settings keeps the lesson as it stands (`otKeep`), and Back returns to it. So does Analyse this position, in a lesson
+    or Practice: the position on the board opens in the sandbox, the same way up, and Back (Lesson, or Practice) returns.
   - **Hint** (button or h) is two steps: first only the piece to move, its square lit, and in a lesson what their move
     does; in Practice the position is then no longer right first time, but it isn't a miss. Then "Show me the move": drawn and
     named, in Practice a miss. None in a replay.

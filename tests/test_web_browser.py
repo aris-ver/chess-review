@@ -967,6 +967,52 @@ def test_a_mistake_in_a_replay_is_taken_back_and_a_flawless_one_gets_a_star(site
         ctx.close()
 
 
+def test_a_position_is_analysed_and_the_lesson_goes_on_where_it_was(site, browser):
+    """The menu's Analyse this position, mid-lesson, at a mistake and in Practice: the sandbox has the position on the board,
+    moves played there and a visit to Settings change nothing, and Back returns to the same move of the same line."""
+    ctx, page = lesson(browser, site, "danish-3-nf6-d5")
+    was = "JSON.stringify([location.hash, state.game.moves.map(m => m.uci), state.ply, state.flipped, ot.mode, ot.g && ot.g.phase, ot.slips.length, !!ot.wrong, ot.msg])"
+
+    def there_and_back(label, move=None):
+        before, fen = page.evaluate(was), page.evaluate("currentFen()")
+        page.click("#otbox .otdots")
+        page.click("#otbox .otmenu button:has-text('Analyse this position')")
+        page.wait_for_function("state.game && state.game.sandbox")
+        assert page.evaluate("currentFen()") == fen
+        assert page.text_content("#back-t").strip() == label
+        if move:
+            click_move(page, move)
+            page.wait_for_function("f => currentFen() !== f", arg=fen)
+            page.evaluate("location.hash = '#/settings'")
+            page.wait_for_selector("#settings:not(.hidden)")
+            page.click("#b-back")
+            page.wait_for_function("state.game && state.game.sandbox")
+        page.click("#b-back")
+        page.wait_for_function("state.game && state.game.otrain && ot.started")
+        assert page.evaluate(was) == before
+
+    try:
+        play_line(page, until="d1d8")
+        n = page.evaluate("state.game.moves.length")
+        there_and_back("Lesson", "a2a3")
+        click_move(page, "a2a3")
+        page.wait_for_function("ot.wrong", timeout=60_000)
+        there_and_back("Lesson")
+        page.click("#otbox button:has-text('Try again')")
+        page.wait_for_function("n => !ot.wrong && state.game.moves.length === n && ot.pos.mine", arg=n)
+        play_line(page)
+        assert "End of the line" in page.text_content("#otbox")
+        there_and_back("Lesson")
+        page.evaluate("location.hash = otHash(ot.opening, 'practice')")
+        page.wait_for_function("ot.started && ot.mode === 'test' && ot.pos && ot.pos.mine && !ot.busy", timeout=60_000)
+        there_and_back("Practice", "a2a3")
+        # left for good: nothing is kept
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_function("!ot.kept")
+    finally:
+        ctx.close()
+
+
 ARROWS = "document.querySelectorAll('#arrows > *').length"
 
 
