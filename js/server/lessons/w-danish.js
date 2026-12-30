@@ -501,7 +501,7 @@ export default {
         ['Be7', 'Black gets ready to castle.'],
         ['O-O', 'Castle first.'],
       ],
-      end: 'Material is level and you are better: your pieces are out, and Black\'s queen\'s side isn\'t. Put a rook on d1. After the better 7...Qc8, play 8.Nf3 and 9.Ng5, against the pawn on e6.',
+      end: 'Material is level and you are better: you have castled, and both your knights are out. Put a rook on d1. After the better 7...Qc8, play 8.Nf3 and 9.Ng5, against the pawn on e6.',
       claims: { gain: ['wins pawn since 8.Qxe6+', 'at 8.Qxe6+: check Qe6'], end: ['material even', 'better you 1', 'if -- Rd1: attacks Rd1 d6', 'improves 7...Qc8', 'alternative 7...Qc8 8.Nf3 Nc6 9.Ng5', 'if 7...Qc8 8.Nf3 Nc6 9.Ng5: attacks Ng5 e6'] },
     },
     {

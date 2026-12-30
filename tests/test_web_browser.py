@@ -962,7 +962,7 @@ def test_a_mistake_in_a_replay_is_taken_back_and_a_flawless_one_gets_a_star(site
         assert page.evaluate("localStorage.otGuided") == '{"danish-3-nf6-d5":1}'
         page.click("#otbox button:has-text('All lines')")
         page.wait_for_selector(".ogline .ogtick .star", state="attached", timeout=30_000)
-        assert "1 of 30" in page.evaluate("otMeter(ogAt())")
+        assert page.evaluate("`1 of ${ogAt().lines.length}`") in page.evaluate("otMeter(ogAt())")
     finally:
         ctx.close()
 
