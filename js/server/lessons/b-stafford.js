@@ -1,4 +1,4 @@
-// The Stafford Gambit, for Black: eighteen lines. First the traps after 5.d3 and 5.Nc3, with White's best defences beside
+// The Stafford Gambit, for Black: twenty-one lines. First the traps after 5.d3 and 5.Nc3, with White's best defences beside
 // them, then 5.e5, the rarer fifth moves, and what to do when White doesn't take on c6. One idea runs through them: a
 // bishop on c5, a knight on g4 and a queen on h4 against f2 and h2. The format is in README.md.
 
@@ -29,10 +29,16 @@ const NC3 = [
   ['Nc3', 'White brings out a knight and guards the e4 pawn.', ['c3e4'], ['guards Nc3 e4']],
   BC5,
 ];
+const BC4 = [
+  ...NC3,
+  ['Bc4', 'White aims at f7 and forgets about ...Ng4. It is a mistake: 6.h3 is better.', ['c4f7'], ['attacks Bc4 f7', 'mistake', 'improves 6.h3']],
+  ['Ng4', 'Attack f2 a second time. Only the king guards it.', ['g4f2', 'c5f2'], ['attacked f2 2', 'only Ke1 guards f2']],
+];
 const E5 = [
   ...TAKES,
   ['e5', 'White pushes the pawn at your knight, but 5.d3 is better.', ['e5f6'], ['attacks e5 f6', 'improves 5.d3']],
-  ['Nd5', 'The knight is safe in the middle, and your queen can now go to h4.', ['d8h4'], ['safe Nd5', 'opens Qd8 h4']],
+  ['Nd5', 'The knight is safe in the middle, and your queen can now go to h4. Leave the famous 5...Ne4 alone: it wins after 6.d3 Bc5, but 6.d4 leaves you much worse.', ['d8h4'],
+    ['safe Nd5', 'opens Qd8 h4', 'if 5...Ne4 6.d3 Bc5: winning you', 'if 5...Ne4 6.d4: better they 1.7']],
 ];
 
 // 5.d3 Bc5
@@ -66,6 +72,7 @@ export default {
     { id: 'd3-be2', group: 'White plays 5.d3', name: '6.Be2' },
     { id: 'd3-h3', group: 'White plays 5.d3', name: '6.h3' },
     { id: 'd3-be3', group: 'White plays 5.d3', name: '6.Be3' },
+    { id: 'd3-c3', group: 'White plays 5.d3', name: '6.c3' },
     { id: 'nc3-bc4', group: 'White plays 5.Nc3', name: '6.Bc4' },
     { id: 'nc3-d3', group: 'White plays 5.Nc3', name: '6.d3' },
     { id: 'nc3-h3', group: 'White plays 5.Nc3', name: '6.h3' },
@@ -134,6 +141,42 @@ export default {
       claims: { gain: ['mate'], end: ['if 10.Re1 Qh2+ 11.Kf1 Qh1+: mate', 'if 9.e5 Nxe5: equal'] },
     },
     {
+      id: 'stafford-d3-be2-bxg4', branch: 'd3-be2', name: 'White castles, then takes on g4', show: 20,
+      gain: 'Give a rook, give checkmate',
+      moves: [
+        ...BE2,
+        ['O-O', 'White castles and brings the rook to guard f2. It is a mistake: 7.Bxg4 is better.', [], ['guards Rf1 f2', 'mistake', 'improves 7.Bxg4']],
+        ['h5', 'Guard the knight. If White takes it, your h-pawn takes back and the h-file opens for your rook.', ['h5g4', 'h8h2'],
+          ['guards h5 g4', 'if Bxg4 hxg4: opens Rh8 h2']],
+        ['Bxg4', 'White takes the knight.'],
+        ['hxg4', 'Take back with the pawn, not with the bishop. Your rook attacks h2 now.', ['h8h2'], ['opens Rh8 h2', 'attacks Rh8 h2', 'best']],
+        ['Nc3', 'White brings out a knight, but this is a mistake. 9.Bf4 is better, as it guards h2.', [], ['mistake', 'improves 9.Bf4', 'if 9.Bf4: guards Bf4 h2']],
+        ['Rxh2', 'Take on h2. If White takes the rook, your queen comes to h4 with check and the g-pawn follows.', ['d8h4', 'g4g3'],
+          ['best', 'if Kxh2 Qh4+: check Qh4', 'if Kxh2 Qh4+ Kg1 g3: threat mate Qh2']],
+        ['Kxh2', 'White takes the rook and gets mated. 10.g3 is better.', [], ['mistake', 'improves 10.g3']],
+        ['Qh4+', 'Check. The king has to go back to g1.', ['h4h2'], ['check Qh4', 'if Kg1: forced']],
+        ['Kg1', 'The only legal move.', [], ['forced']],
+        ['g3', 'Threaten mate on h2. The f2 pawn can\'t take, because your bishop pins it to the king.', ['h4h2', 'c5g1'],
+          ['threat mate Qh2', 'cannot f2 g3', 'pins Bc5 f2 g1']],
+        ['Re1', 'The rook clears f1, so the king can step there.', [], ['if Qh2+: legal Kf1']],
+        ['gxf2+', 'Check. Your bishop guards the pawn, so the king can\'t take it.', ['c5f2'], ['check f2', 'guards Bc5 f2', 'cannot Kg1 f2']],
+        ['Kf1', 'The only legal move.', [], ['forced']],
+        ['Qh1+', 'Keep checking. The king has to come out to e2.', ['h1f1'], ['check Qh1', 'if Ke2: forced']],
+        ['Ke2', 'The only legal move.', [], ['forced']],
+        ['Bg4+', 'Your other bishop joins in, with check.', ['g4e2'], ['check Bg4']],
+        ['Kd2', 'The only legal move.', [], ['forced']],
+        ['Qh6+', 'Check from the other side. White can only put the rook in the way.', ['h6d2'], ['check Qh6', 'if Re3: forced', 'if Re3: blocks Re3 h6 d2']],
+        ['Re3', 'The only legal move.', [], ['forced']],
+        ['Qxe3#', 'Checkmate. Your bishop on c5 guards the queen, and the other one guards e2.', ['c5e3', 'g4e2'], ['mate', 'guards Bc5 e3', 'guards Bg4 e2']],
+      ],
+      end: 'After 10.g3 step back with 10...Rh3: material is level and you are better. After 9.Be3 trade bishops, and 10...Qh4 is winning. White should play 9.Bf4 and is then a little better. Go on with 9...Be6 and ...Qd7, and castle long.',
+      claims: {
+        name: ['at 8.Bxg4: attacks Bg4 h5'], gain: ['mate'],
+        end: ['alternative 10.g3 Rh3', 'if 10.g3 Rh3: material even', 'if 10.g3 Rh3: better you 1', 'if 9.Be3 Bxe3 10.fxe3 Qh4: winning you',
+          'improves 9.Bf4', 'if 9.Bf4: better they 0.3', 'alternative 9.Bf4 Be6', 'if 9.Bf4 Be6 -- Qd7 --: legal O-O-O'],
+      },
+    },
+    {
       id: 'stafford-d3-be2-best', branch: 'd3-be2', name: 'White\'s best defence: 7.Bxg4', show: 14,
       gain: 'Get the piece back and play on',
       moves: [
@@ -150,8 +193,8 @@ export default {
         ['Nc3', 'White brings out the knight and guards e4 once more.', ['c3e4'], ['guards Nc3 e4', 'guards d3 e4']],
         ['O-O-O', 'Castle long, which puts a rook on the d-file. Next comes ...f5 against the e4 pawn: your bishops want fewer pawns in the middle.', ['f7f5'], ['plan f5', 'if -- f5: attacks f5 e4']],
       ],
-      end: 'White is a pawn up and clearly better. You have two bishops and can play on, but this is the honest price of the gambit. If White plays 8.O-O, take with 8...Bxg4, which attacks the queen on d1 and keeps your own on the board.',
-      claims: { name: ['best 7.Bxg4'], end: ['material -1 pawn', 'better they 1.5', 'if 8.O-O: best 8...Bxg4', 'if 8.O-O Bxg4: attacks Bg4 d1'] },
+      end: 'White is a pawn up and clearly better. You have two bishops and can play on, but this is the honest price of the gambit. If White plays 12.Be3, take the bishop: nothing guards it. If White plays 8.O-O, take with 8...Bxg4, which attacks the queen on d1 and keeps your own on the board.',
+      claims: { name: ['best 7.Bxg4'], end: ['material -1 pawn', 'better they 1.5', 'if 12.Be3: undefended Be3', 'if 12.Be3: hangs Be3', 'if 8.O-O: best 8...Bxg4', 'if 8.O-O Bxg4: attacks Bg4 d1'] },
     },
     {
       id: 'stafford-d3-h3', branch: 'd3-h3', name: 'White plays 6.h3 and castles', show: 14,
@@ -172,8 +215,8 @@ export default {
         ['g5', 'Now go. Next comes ...g4: it attacks the h3 pawn, and the trade there opens the g-file for your rook.', ['g5g4', 'g4h3'],
           ['plan g4', 'if -- g4: attacks g4 h3', 'if -- g4 -- gxh3: opens Rg8 g2']],
       ],
-      end: 'You are a pawn down and White is a little better, but your attack is easy to play: pawns first, rooks behind them. White does much better with 8.c3, which prepares d4 against your bishop. Then step back with 8...Bb6.',
-      claims: { end: ['material -1 pawn', 'better they 0.3', 'improves 8.c3', 'if 8.c3 -- d4: attacks d4 c5', 'alternative 8.c3 Bb6'] },
+      end: 'You are a pawn down and White is a little better, but you have a clear plan: ...g4. If White plays 12.Qe1, play 12...Rg6 first, because 12...g4 13.Qh4 attacks your knight on f6. White does much better with 8.c3, which prepares d4 against your bishop. Then step back with 8...Bb6.',
+      claims: { end: ['material -1 pawn', 'better they 0.3', 'plan g4', 'alternative 12.Qe1 Rg6', 'if 12.Qe1 g4 13.Qh4: attacks Qh4 f6', 'if 12.Qe1 g4 13.Qh4: better they 1.7', 'improves 8.c3', 'if 8.c3 -- d4: attacks d4 c5', 'alternative 8.c3 Bb6'] },
     },
     {
       id: 'stafford-d3-be3', branch: 'd3-be3', name: 'White offers a bishop trade', show: 14,
@@ -186,7 +229,7 @@ export default {
         ['fxe3', 'White takes back. The king has no pawn on f2 any more.'],
         ['Ng4', 'Attack the e3 pawn, which nothing guards, and open your queen\'s way to h4.', ['g4e3', 'd8h4'], ['attacks Ng4 e3', 'undefended e3', 'opens Qd8 h4']],
         ['Qf3', 'White guards the pawn and aims at f7.', ['f3e3', 'f3f7'], ['guards Qf3 e3', 'attacks Qf3 f7']],
-        ['Qh4+', 'Check first, so that White has to weaken the king side with 9.g3.', ['h4e1']],
+        ['Qh4+', 'Check first. The natural block, 9.g3, weakens White\'s king side.', ['h4e1'], ['check Qh4', 'if g3: blocks g3 h4 e1']],
         ['g3', 'White blocks the check and attacks your queen.', ['g3h4'], ['blocks g3 h4 e1', 'attacks g3 h4']],
         ['Qg5', 'Attack the e3 pawn a second time.', ['g5e3', 'g4e3'], ['attacked e3 2', 'attacks Qg5 e3']],
         ['Kd2', 'The king guards the pawn, but it can no longer castle.', ['d2e3'], ['guards Kd2 e3', 'not castling white']],
@@ -196,12 +239,37 @@ export default {
       claims: { end: ['material -1 pawn', 'better they 0.3', 'not castling white', 'improves 6.Be2'] },
     },
     {
+      id: 'stafford-d3-c3', branch: 'd3-c3', name: 'White prepares d4', show: 12,
+      gain: 'Win the queen',
+      moves: [
+        ...D3,
+        ['c3', 'White prepares d4, which would attack your bishop. It is a mistake: 6.Be2 is better.', ['d3d4', 'd4c5'], ['if -- d4: attacks d4 c5', 'mistake', 'improves 6.Be2']],
+        ['Nxe4', 'Take your pawn back at once. If White takes the knight, the d-file opens and your queen looks at White\'s.', ['d8d1'],
+          ['material even', 'if dxe4: open file d', 'if dxe4: attacks Qd8 d1']],
+        ['dxe4', 'White takes the knight. It is a mistake: 7.Qe2 is better.', [], ['mistake', 'improves 7.Qe2']],
+        ['Bxf2+', 'Only the king guards White\'s queen, so pull it away with check.', ['f2e1', 'd8d1'], ['check Bf2', 'only Ke1 guards d1', 'if 8.Kxf2: undefended Qd1']],
+        ['Kxf2', 'The king takes the bishop and leaves the queen alone.', [], ['undefended Qd1']],
+        ['Qxd1', 'Take the queen. Nothing guards it.', [], ['before: undefended Qd1', 'wins queen']],
+        ['Nd2', 'White brings out the knight. Now Be2 would attack your queen.', ['f1e2', 'e2d1'], ['if -- Be2: attacks Be2 d1']],
+        ['Bg4', 'Your bishop attacks e2 as well, so Be2 would just lose a bishop. You can castle long next.', ['g4e2', 'e8c8'],
+          ['attacks Bg4 e2', 'if Be2: hangs Be2', 'if --: legal O-O-O']],
+        ['h3', 'The pawn attacks your bishop.', ['h3g4'], ['attacks h3 g4']],
+        ['Be6', 'Step back, and castle next. If White plays Be2 now, your queen takes the rook on h1.', ['e8c8', 'd1h1'],
+          ['safe Be6', 'if --: legal O-O-O', 'if Be2: attacks Qd1 h1', 'if Be2: hangs Rh1']],
+      ],
+      end: 'You have a queen and a pawn for a bishop and a knight. After 8.Ke2 you win it with 8...Bg4+. 7.Qe2 is better: check with 7...Bxf2+, and after 8.Kd1 play 8...f5. Your queen pins the d3 pawn, so it can\'t take on e4 yet. When the king steps to c2, castle and give up the knight: you have two pawns for it and an equal game.',
+      claims: {
+        name: ['at 6.c3: if -- d4: attacks d4 c5'], gain: ['wins queen, pawn for bishop, knight since 7.dxe4'],
+        end: ['material +queen +pawn -knight -bishop', 'if 8.Ke2 Bg4+ 9.Kxf2: undefended Qd1', 'if 8.Ke2: best 8...Bg4+', 'if 8.Ke2 Bg4+: winning you', 'improves 7.Qe2', 'if 7.Qe2 Bxf2+: check Bf2',
+          'alternative 7.Qe2 Bxf2+ 8.Kd1 f5', 'if 7.Qe2 Bxf2+ 8.Kd1 f5: pins Qd8 d3 d1', 'if 7.Qe2 Bxf2+ 8.Kd1 f5: cannot d3 e4',
+          'if 7.Qe2 Bxf2+ 8.Kd1 f5 9.Kc2: legal O-O', 'if 7.Qe2 Bxf2+ 8.Kd1 f5 9.Kc2 O-O 10.dxe4 fxe4: material -knight +2 pawns', 'if 7.Qe2 Bxf2+ 8.Kd1 f5 9.Kc2 O-O 10.dxe4 fxe4: equal'],
+      },
+    },
+    {
       id: 'stafford-nc3-bc4', branch: 'nc3-bc4', name: 'White castles into the attack', show: 14,
       gain: 'Checkmate with the queen on h1',
       moves: [
-        ...NC3,
-        ['Bc4', 'White aims at f7 and forgets about ...Ng4. It is a mistake: 6.h3 is better.', ['c4f7'], ['attacks Bc4 f7', 'mistake', 'improves 6.h3']],
-        ['Ng4', 'Attack f2 a second time. Only the king guards it.', ['g4f2', 'c5f2'], ['attacked f2 2', 'only Ke1 guards f2']],
+        ...BC4,
         ['O-O', 'The rook now guards f2 as well, but this is a mistake: 7.Qf3 is better.', ['f1f2'], ['guards Rf1 f2', 'mistake', 'improves 7.Qf3']],
         ['Qh4', 'Threaten mate on h2. Your queen also attacks f2, so three pieces aim at it.', ['h4h2', 'h4f2'], ['threat mate Qxh2', 'attacks Qh4 f2', 'attacked f2 3']],
         ['h3', 'White stops the mate and attacks your knight.', ['h3g4'], ['stops mate Qxh2', 'attacks h3 g4']],
@@ -215,10 +283,39 @@ export default {
         ['Kg1', 'The only legal move.', [], ['forced']],
         ['Qh1#', 'Checkmate. The knight guards your queen, and the bishop guards the knight.', ['f2h1', 'c5f2'], ['mate', 'guards Nf2 h1', 'guards Bc5 f2']],
       ],
-      end: 'If White meets 7...Qh4 with 8.g3, then 8...Qxh2 is mate. The better defence is 7.Qf3, which guards f2. Then 7...Ne5 attacks the queen and the bishop on c4.',
+      end: 'If White meets 7...Qh4 with 8.g3, then 8...Qxh2 is mate. The better defence is 7.Qf3, which guards f2. Then 7...Ne5 attacks the queen and the bishop on c4. If White plays Bxf7+ on move 8 or 9, don\'t take the bishop: step to d8, and you are still winning.',
       claims: {
         gain: ['mate'],
-        end: ['if 8.g3 Qxh2: mate', 'improves 7.Qf3', 'if 7.Qf3: guards Qf3 f2', 'alternative 7.Qf3 Ne5', 'if 7.Qf3 Ne5: attacks Ne5 f3 c4'],
+        end: ['if 8.g3 Qxh2: mate', 'improves 7.Qf3', 'if 7.Qf3: guards Qf3 f2', 'alternative 7.Qf3 Ne5', 'if 7.Qf3 Ne5: attacks Ne5 f3 c4',
+          'if 8.Bxf7+ Kd8: winning you', 'if 9.Bxf7+ Kd8: winning you', 'alternative 9.Bxf7+ Kd8'],
+      },
+    },
+    {
+      id: 'stafford-nc3-bc4-d4', branch: 'nc3-bc4', name: 'White pushes 7.d4', show: 14,
+      gain: 'Win a rook for a bishop',
+      moves: [
+        ...BC4,
+        ['d4', 'White attacks your bishop, and the pawn blocks its way to f2. It is a mistake: 7.Qf3 is better.', ['d4c5'],
+          ['attacks d4 c5', 'blocks d4 c5 f2', 'mistake', 'improves 7.Qf3']],
+        ['Bxd4', 'Take the pawn, and your bishop attacks f2 again. Don\'t play 7...Qh4 yet: 8.Qf3 guards f2, and White is much better.', ['d4f2'],
+          ['attacks Bd4 f2', 'material even', 'if 7...Qh4 8.Qf3: guards Qf3 f2', 'if 7...Qh4 8.Qf3: better they 1.7']],
+        ['O-O', 'White castles, and the rook guards f2.', ['f1f2'], ['guards Rf1 f2']],
+        ['Qh4', 'Now the queen comes. You threaten mate on h2, and three pieces attack f2.', ['h4h2', 'h4f2'], ['threat mate Qxh2', 'attacked f2 3']],
+        ['h3', 'White stops the mate and attacks your knight, but 9.Bf4 is better.', ['h3g4'], ['stops mate Qxh2', 'attacks h3 g4', 'mistake', 'improves 9.Bf4']],
+        ['Bxf2+', 'Most of the time the knight takes here. But now White\'s queen attacks the bishop on d4, so take with the bishop, and with check.', ['f2g1'],
+          ['before: attacks Qd1 d4', 'check Bf2', 'forced']],
+        ['Rxf2', 'White takes the bishop with the rook.'],
+        ['Qxf2+', 'Take the rook, again with check. You have a rook and a pawn for a bishop.', ['f2g1'], ['check Qf2', 'material +rook +pawn -bishop']],
+        ['Kh1', 'The king steps aside, and the h3 pawn still attacks your knight.', ['h3g4'], ['attacks h3 g4']],
+        ['Ne5', 'Move the knight to safety and attack the bishop.', ['e5c4'], ['safe Ne5', 'attacks Ne5 c4']],
+        ['Be2', 'The bishop steps back.'],
+        ['O-O', 'Castle. Your bishop on c8 comes out next.', ['c8e6']],
+      ],
+      end: 'You have a rook and a pawn for a bishop, and you are winning. If White plays 10.Kh1, then 10...Qg3 threatens mate on h2. After the better 9.Bf4, take on f2 with 9...Bxf2+ as well, and after 10.Kh1 bring out the other bishop with 10...Be6. You are still clearly better.',
+      claims: {
+        name: ['at 7.d4: attacks d4 c5'], gain: ['wins rook, 2 pawns for bishop since 7.d4'],
+        end: ['material +rook +pawn -bishop', 'winning you', 'if 10.Kh1 Qg3: threat mate Qh2', 'if 10.Kh1: best 10...Qg3', 'improves 9.Bf4',
+          'alternative 9.Bf4 Bxf2+ 10.Kh1 Be6', 'if 9.Bf4 Bxf2+ 10.Kh1 Be6: better you 1.5'],
       },
     },
     {
@@ -264,10 +361,10 @@ export default {
         ['Be2', 'White gets ready to castle.'],
         ['h5', 'Keep going. Next is ...h4, which attacks the bishop again.', ['h5h4', 'h4g3'], ['plan h4', 'if -- h4: attacks h4 g3']],
       ],
-      end: 'You are a pawn down, but your attack makes up for it: the game is about equal. White does better with 8.g3 and a bishop on g2. Then White is clearly better, and you castle long and push the g-pawn just the same.',
+      end: 'You are a pawn down, but your attack makes up for it: the game is about equal. White does better with 8.g3 and a bishop on g2. Then White is clearly better. Castle long and play ...Rhg8 before you push the g-pawn: at once, White\'s bishop on c1 takes it.',
       claims: {
         name: ['at 8.Bg5: pins Bg5 f6 e7'], gain: ['at 9...g5: attacks g5 h4'],
-        end: ['material -1 pawn', 'equal', 'if -- h4: attacks h4 g3', 'improves 8.g3', 'if 8.g3: better they 1', 'if 8.g3 O-O-O 9.Bg2: legal g5'],
+        end: ['material -1 pawn', 'equal', 'if -- h4: attacks h4 g3', 'improves 8.g3', 'if 8.g3: better they 1', 'alternative 8.g3 O-O-O', 'alternative 8.g3 O-O-O 9.Bg2 Rhg8', 'if 8.g3 O-O-O 9.Bg2 g5: hangs g5', 'if 8.g3 O-O-O 9.Bg2 g5: attacks Bc1 g5'],
       },
     },
     {
@@ -344,7 +441,7 @@ export default {
       moves: [
         ...E5,
         ['c4', 'White attacks the knight again. It is a mistake: 6.d4 is better.', ['c4d5'], ['attacks c4 d5', 'mistake', 'improves 6.d4']],
-        ['Nb4', 'Jump forward. The knight attacks c2 and d3, two squares right beside the king.', ['b4c2', 'b4d3'], ['attacks Nb4 c2 d3']],
+        ['Nb4', 'Jump forward. The knight attacks c2 and d3, two squares where it would give check.', ['b4c2', 'b4d3'], ['attacks Nb4 c2 d3', 'if -- Nc2+: check Nc2', 'if -- Nd3+: check Nd3']],
         ['d4', 'White guards the e5 pawn, and the queen on d1 guards this one.', ['d4e5', 'd1d4'], ['guards d4 e5', 'guards Qd1 d4']],
         ['Qxd4', 'Take it anyway. If White takes your queen, 8...Nc2+ is a fork.', ['d4d1', 'b4c2'], ['if 8.Qxd4 Nc2+: fork Nc2 e1 d4']],
         ['Qxd4', 'White takes the queen.'],
@@ -475,10 +572,10 @@ export default {
         ['Nc3', 'White brings out the knight.', ['c3d5'], ['attacks Nc3 d5']],
         ['Bb7', 'Put the bishop behind the queen on the long diagonal. You threaten mate on g2.', ['c6g2'], ['threat mate Qxg2']],
       ],
-      end: 'You are a piece up for two pawns and winning. Bring out the other pieces and trade when you can. If White plays 7.Bxb5, take the pawn with 7...Qxd5, and your queen attacks both the bishop and g2. White should play 4.Nxc6.',
+      end: 'You are a piece up for two pawns and winning. Bring out the other pieces and trade when you can. If White plays 7.Bxb5, take the pawn with 7...Qxd5, and your queen attacks both the bishop and g2. Against 5.d4, take the pawn with 5...Nxe4. White should play 4.Nxc6.',
       claims: {
         gain: ['material +bishop -2 pawns', 'winning you'],
-        end: ['material +bishop -2 pawns', 'winning you', 'alternative 7.Bxb5 Qxd5', 'if 7.Bxb5 Qxd5: attacks Qd5 b5 g2', 'improves 4.Nxc6'],
+        end: ['material +bishop -2 pawns', 'winning you', 'alternative 7.Bxb5 Qxd5', 'if 7.Bxb5 Qxd5: attacks Qd5 b5 g2', 'alternative 5.d4 Nxe4', 'improves 4.Nxc6'],
       },
     },
   ],
