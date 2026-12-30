@@ -132,8 +132,8 @@ export default {
         ['O-O', 'Black castles.'],
         ['Nbd2', 'Bring out the knight. It can go to b3.', ['d2b3'], ['attacks Nd2 b3']],
       ],
-      end: 'Material is level and you are clearly better: you have more room. Next a5 hits the queen. If Black stops that with ...a5, push b5 and hit the knight.',
-      claims: { gain: ['at 9.b4: attacks b4 c5'], end: ['material even', 'better you 1', 'plan a5', 'if -- a5: attacks a5 b6', 'if a5 b5: attacks b5 c6', 'if a5: alternative 13.b5'] },
+      end: 'Material is level and you are clearly better: you have more room. Next play Nb3. If Black plays 12...a5, push b5 and hit the knight.',
+      claims: { gain: ['at 9.b4: attacks b4 c5'], end: ['material even', 'better you 1', 'plan Nb3', 'if a5 b5: attacks b5 c6', 'if a5: alternative 13.b5'] },
     },
     {
       id: 'fradv-nge7-ng6', branch: 'nge7', name: 'The knight goes to the king side: 6...Ng6', show: 11,
