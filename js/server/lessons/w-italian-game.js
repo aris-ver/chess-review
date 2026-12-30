@@ -70,9 +70,9 @@ export default {
         ['Nh4', 'Your other knight can move again, so use it. It attacks the bishop, and f5 is a fine square for either knight.', ['h4g6', 'h4f5', 'g3f5'],
           ['attacks Nh4 g6 f5', 'attacks Ng3 f5']],
       ],
-      end: 'You are slightly better. Next come a knight on f5 and Qf3, with your pieces near Black\'s king. If Black tries 12...Nxe4 to open the queen\'s line to h4, take back with 13.Rxe4. Then 13...Bxe4 takes your rook, but don\'t take back at once, or your knight on h4 is lost. Play 14.Qg4: the queen guards the knight, and the bishop on e4 is still attacked.',
+      end: 'You are slightly better. Next come a knight on f5 and Qf3, with your pieces near Black\'s king. If Black tries 12...Nxe4 to open the queen\'s line to h4, take back with 13.Rxe4. Then 13...Bxe4 takes your rook, but don\'t take back at once, or your knight on h4 is lost. Play 14.Qg4: the queen guards the knight, and the bishop on e4 is still attacked. After 14...Bh7 take with 15.Bxh6, threatening mate on g7. After 14...Bg6 take with 15.Nxg6.',
       claims: { gain: ['at 11.Ng3: safe Ng3'], end: ['better you 0.4', 'if -- Nhf5: safe Nf5', 'if 12...Kh8: alternative 13.Qf3', 'if 12...Nxe4: discovers Qd8 h4', 'if 12...Nxe4: alternative 13.Rxe4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.dxe4: hangs Nh4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Nxe4: hangs Nh4',
-        'if 12...Nxe4 13.Rxe4 Bxe4: best 14.Qg4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4: guards Qg4 h4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4: attacks Ng3 e4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4: attacks Qg4 e4'] },
+        'if 12...Nxe4 13.Rxe4 Bxe4: best 14.Qg4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4: guards Qg4 h4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4: attacks Ng3 e4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4: attacks Qg4 e4', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4 Bh7: best 15.Bxh6', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4 Bh7 15.Bxh6: threat mate Qxg7', 'if 12...Nxe4 13.Rxe4 Bxe4 14.Qg4 Bg6: best 15.Nxg6'] },
     },
     {
       id: 'italian-nf6-be6', branch: 'castles', name: 'Black offers a trade: ...Be6', show: 13,
@@ -237,11 +237,11 @@ export default {
         ['Qxe5', 'Black takes the rook.'],
         ['Bxd5', 'And you take the knight. You have two pieces for the rook.', [], ['before: hangs Nd5', 'material +bishop +knight -rook']],
       ],
-      end: 'You are better, even if Black takes on h2: then hold your king side with 14.Qf2 and bring out your pieces. If Black chases your bishop with 13...c6, go back with 14.Bb3. Without the trick you are simply a pawn up: after 9...c6 play 10.Qf3.',
+      end: 'You are better, even if Black takes on h2: then play 14.Be3, and block 14...Qh1+ with 15.Bg1. If Black chases your bishop with 13...c6, go back with 14.Bb3, and answer 14...Qxh2 with 15.Be3. Without the trick you are simply a pawn up: after 9...c6 play 10.Qf3.',
       claims: {
         name: ['at 6...Bc5: attacks Bc5 f2'],
         gain: ['at 9...Bxf2+: attacks Bf2 g1'],
-        end: ['better you', 'if 13...Qxh2: better you', 'if 13...Qxh2: alternative 14.Qf2', 'if 13...c6: attacks c6 d5', 'if 13...c6: alternative 14.Bb3', 'if 9...c6: material +pawn', 'if 9...c6: alternative 10.Qf3'],
+        end: ['better you', 'if 13...Qxh2: better you', 'if 13...Qxh2: alternative 14.Be3', 'if 13...Qxh2 14.Be3 Qh1+: alternative 15.Bg1', 'if 13...Qxh2 14.Be3 Qh1+ 15.Bg1: blocks Bg1 h1 f1', 'if 13...c6 14.Bb3 Qxh2: alternative 15.Be3', 'if 13...c6: attacks c6 d5', 'if 13...c6: alternative 14.Bb3', 'if 9...c6: material +pawn', 'if 9...c6: alternative 10.Qf3'],
       },
     },
     {
@@ -435,8 +435,8 @@ export default {
         ['Nc6', 'The knight comes back from the edge.'],
         ['Nf1', 'And on it goes. From here g3 and e3 are both good squares.', ['f1g3', 'f1e3'], ['plan Ng3', 'plan Ne3']],
       ],
-      end: 'The game is level. You kept your bishop, and you know the plan: h3, the knight to g3, then push d4 with everything behind it. After 3...Nf6 4.d3 Black can also play 4...d6 or 4...Be7: 5.c3 brings you back to this set-up. Against 4...d6 there is a sharper move as well, 5.Ng5, which attacks f7 again.',
-      claims: { end: ['equal', 'alternative 11.Nbd2 Nc6 12.Nf1 h6 13.h3', 'if 12...h6 13.h3 Re8 14.Ng3: safe Ng3', 'if 12...h6 13.h3 Re8 14.Ng3: guards c3 d4', 'if 3...Nf6 4.d3 d6 5.c3 Be7: legal O-O', 'if 3...Nf6 4.d3 d6 5.c3 Be7: guards d3 e4', 'if 3...Nf6 4.d3 d6: best 5.Ng5', 'if 3...Nf6 4.d3 d6 5.Ng5: attacks Ng5 f7', 'if 3...Nf6 4.d3 Be7: alternative 5.c3'] },
+      end: 'The game is level. You kept your bishop, and you know the plan: h3, the knight to g3, then push d4 with everything behind it. After 3...Nf6 4.d3 Black can also play 4...d6 or 4...Be7: 5.c3 brings you back to this set-up. Against 4...d6 there is a sharper move as well, 5.Ng5, which attacks f7 again. After 5...d5 take with 6.exd5, and if 6...Na5, check with 7.Bb5+.',
+      claims: { end: ['equal', 'alternative 11.Nbd2 Nc6 12.Nf1 h6 13.h3', 'if 12...h6 13.h3 Re8 14.Ng3: safe Ng3', 'if 12...h6 13.h3 Re8 14.Ng3: guards c3 d4', 'if 3...Nf6 4.d3 d6 5.c3 Be7: legal O-O', 'if 3...Nf6 4.d3 d6 5.c3 Be7: guards d3 e4', 'if 3...Nf6 4.d3 d6: best 5.Ng5', 'if 3...Nf6 4.d3 d6 5.Ng5: attacks Ng5 f7', 'if 3...Nf6 4.d3 d6 5.Ng5 d5: alternative 6.exd5', 'if 3...Nf6 4.d3 d6 5.Ng5 d5 6.exd5 Na5: alternative 7.Bb5+', 'if 3...Nf6 4.d3 d6 5.Ng5 d5 6.exd5 Na5 7.Bb5+: check Bb5', 'if 3...Nf6 4.d3 Be7: alternative 5.c3'] },
     },
     {
       id: 'italian-nd4', branch: 'nd4', name: 'Black jumps in: 3...Nd4', show: 8,

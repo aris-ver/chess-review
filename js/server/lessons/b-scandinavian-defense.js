@@ -110,9 +110,9 @@ export default {
         ['O-O', 'White castles as well.'],
         ['Re8', 'Take the e-file with the rook.', ['e8e1'], ['attacks Re8 e1']],
       ],
-      end: 'White is slightly better, with an extra pawn on the queen side against your doubled f-pawns. Your pieces come out easily: ...Bg4 and ...Nd7 come next. The rule: when a knight move uncovers the bishop on d2, bring the queen home. The quiet 4.d3 changes nothing: play 4...Nf6 5.Bd2 c6, and the same rule holds.',
+      end: 'White is slightly better, with an extra pawn on the queen side against your doubled f-pawns. Your pieces come out easily: ...Bg4 and ...Nd7 come next. The rule: when a knight move uncovers the bishop on d2, bring the queen home. The quiet 4.d3 changes nothing: play 4...Nf6 5.Bd2 c6, and the same rule holds, unless your queen can simply take the knight, as after 6.Nd5 Qxd5.',
       claims: { gain: ['safe Kg8', 'open file e'],
-        end: ['better white 0.2', 'at 6.Ne4: discovers Bd2 a5', 'plan Bg4', 'plan Nd7', 'alternative 4.d3 Nf6 5.Bd2 c6', 'if 4.d3 Nf6 5.Bd2 c6 6.Ne4: discovers Bd2 a5'] },
+        end: ['better white 0.2', 'at 6.Ne4: discovers Bd2 a5', 'plan Bg4', 'plan Nd7', 'alternative 4.d3 Nf6 5.Bd2 c6', 'if 4.d3 Nf6 5.Bd2 c6 6.Ne4: discovers Bd2 a5', 'if 4.d3 Nf6 5.Bd2 c6 6.Nd5: best 6...Qxd5', 'if 4.d3 Nf6 5.Bd2 c6 6.Nd5: hangs Nd5'] },
     },
     {
       id: 'scandi-nc3-bc4', branch: 'nc3', name: 'White jumps in with the knight', show: 12,
@@ -449,8 +449,8 @@ export default {
         ['O-O', 'White castles.'],
         ['Nge7', 'Bring out the other knight, and you can castle.', [], ['if --: legal O-O']],
       ],
-      end: 'You are slightly better: you have more space, and White\'s pawns on the a-file are doubled. Next offer a trade of bishops with ...Be6, then castle.',
-      claims: { gain: ['at 3...a6: attacks a6 b5'], end: ['better you 0.3', 'if -- Be6: attacks Be6 c4', 'alternative 10.Bd2 Be6'] },
+      end: 'You are slightly better: you have more space, and White\'s pawns on the a-file are doubled. Next offer a trade of bishops with ...Be6, then castle. But if White attacks b7 with 10.Rb1, leave your bishop at home, where it guards the pawn, and castle first.',
+      claims: { gain: ['at 3...a6: attacks a6 b5'], end: ['better you 0.3', 'if -- Be6: attacks Be6 c4', 'alternative 10.Bd2 Be6', 'if 10.Rb1: attacks Rb1 b7', 'if 10.Rb1: only Bc8 guards b7', 'if 10.Rb1: alternative 10...O-O'] },
     },
     {
       id: 'scandi-bdg', branch: 'bdg', name: 'White gives a pawn: 2.d4', show: 10,
@@ -474,8 +474,8 @@ export default {
         ['Bg5', 'White pins your knight to the queen.', ['g5d8'], ['pins Bg5 f6 d8']],
         ['Be7', 'Break the pin and get ready to castle.', ['e7f6'], ['not pins Bg5 f6 d8', 'guards Be7 f6']],
       ],
-      end: 'You are a pawn up with a solid position. Play ...Nbd7, castle and trade pieces. If White takes back with 5.Qxf3, take another pawn with 5...Qxd4, and after 6.Be3 go to g4 with your queen. On b4 she runs into trouble: 6...Qb4 7.O-O-O Bg4 is a mistake because of 8.Nb5. The quiet 2.d3 is different: take twice, 2...dxe4 3.dxe4 Qxd1+, and White can\'t castle any more, though the game is about equal.',
-      claims: { gain: ['material +pawn'], end: ['material +pawn', 'plan Nbd7', 'if 5.Qxf3: alternative 5...Qxd4', 'if 5.Qxf3 Qxd4: material +2 pawns', 'if 5.Qxf3 Qxd4 6.Be3: alternative 6...Qg4', 'if 5.Qxf3 Qxd4 6.Be3 Qb4 7.O-O-O: mistake 7...Bg4', 'if 5.Qxf3 Qxd4 6.Be3 Qb4 7.O-O-O Bg4: best 8.Nb5', 'if 2.d3 dxe4 3.dxe4 Qxd1+ 4.Kxd1: not castling white', 'if 2.d3 dxe4 3.dxe4 Qxd1+ 4.Kxd1: equal'] },
+      end: 'You are a pawn up with a solid position. Play ...Nbd7, castle and trade pieces. If White takes back with 5.Qxf3, take another pawn with 5...Qxd4, and after 6.Be3 go to g4 with your queen. On b4 she runs into trouble: 6...Qb4 7.O-O-O Bg4 is a mistake because of 8.Nb5: the knight attacks c7, and your queen can\'t guard b7 any more. The quiet 2.d3 is different: take twice, 2...dxe4 3.dxe4 Qxd1+, and White can\'t castle any more, though the game is about equal.',
+      claims: { gain: ['material +pawn'], end: ['material +pawn', 'plan Nbd7', 'if 5.Qxf3: alternative 5...Qxd4', 'if 5.Qxf3 Qxd4: material +2 pawns', 'if 5.Qxf3 Qxd4 6.Be3: alternative 6...Qg4', 'if 5.Qxf3 Qxd4 6.Be3 Qb4 7.O-O-O: mistake 7...Bg4', 'if 5.Qxf3 Qxd4 6.Be3 Qb4 7.O-O-O Bg4: best 8.Nb5', 'if 5.Qxf3 Qxd4 6.Be3 Qb4 7.O-O-O Bg4 8.Nb5: attacks Nb5 c7', 'if 5.Qxf3 Qxd4 6.Be3 Qb4 7.O-O-O Bg4 8.Nb5: not guards Qb4 b7', 'if 2.d3 dxe4 3.dxe4 Qxd1+ 4.Kxd1: not castling white', 'if 2.d3 dxe4 3.dxe4 Qxd1+ 4.Kxd1: equal'] },
     },
   ],
 };

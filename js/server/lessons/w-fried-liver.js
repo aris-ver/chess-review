@@ -200,10 +200,10 @@ export default {
         ['f5', 'The pawn attacks your bishop.', ['f5e4'], ['attacks f5 e4']],
         ['Bf3', 'Step back, but stay on the long diagonal, where the bishop still attacks c6.', ['f3c6'], ['attacks Bf3 c6']],
       ],
-      end: 'You are a pawn up, but Black has more room and quicker pieces, so the game is about level. If Black pushes 13...e4, take it: 14.dxe4 fxe4 15.Bxe4. Otherwise put the bishop on g2 behind a pawn on g3, then bring out the knight. If Black plays 8...Nd5, the queen attacks your knight: go back with 9.Nf3.',
+      end: 'You are a pawn up, but Black has more room and quicker pieces, so the game is about level. If Black pushes 13...e4, step back with 14.Be2, and answer 14...Qc7 with 15.h3. Otherwise put the bishop on g2 behind a pawn on g3, then bring out the knight. If Black plays 8...Nd5, the queen attacks your knight: go back with 9.Nf3.',
       claims: {
         gain: ['material +1 pawn'],
-        end: ['material +1 pawn', 'plan g3', 'if -- g3 -- Bg2: safe Bg2', 'alternative 13...e4 14.dxe4 fxe4 15.Bxe4', 'if 8...Nd5: attacks Qd8 g5', 'alternative 8...Nd5 9.Nf3'],
+        end: ['material +1 pawn', 'plan g3', 'if -- g3 -- Bg2: safe Bg2', 'alternative 13...e4 14.Be2', 'if 13...e4 14.Be2 Qc7: alternative 15.h3', 'if 13...e4: attacks e4 f3', 'if 8...Nd5: attacks Qd8 g5', 'alternative 8...Nd5 9.Nf3'],
       },
     },
     {
@@ -319,8 +319,8 @@ export default {
         ['Be6', 'Another guard for the knight.', ['e6d5'], ['guards Be6 d5']],
         ['Qb3', 'Attack it a third time. Your queen looks at b7 too.', ['b3b7', 'c3d5', 'c4d5'], ['attacked Nd5 3', 'attacks Qb3 b7']],
       ],
-      end: 'You are a pawn up. Trade pieces on d5 next, and bring your last bishop to e3. If Black guards b7 with 12...Qd7, start with 13.Nxd5. Keep an eye on h2 as well: Black\'s rook looks at it down the h-file.',
-      claims: { gain: ['material +1 pawn'], end: ['material +1 pawn', 'if 12...Qd7: guards Qd7 b7', 'if 12...Qd7: best 13.Nxd5', 'if 12...Rb8: alternative 13.Be3', 'attacks Rh8 h2'] },
+      end: 'You are a pawn up. Trade pieces on d5 next, and bring your last bishop to e3. If Black guards b7 with 12...Qd7, start with 13.Nxd5. If Black hits your bishop with 12...b5, take with the bishop instead: 13.Bxd5. Black\'s rook looks at h2, so watch out if the queen joins it on the h-file.',
+      claims: { gain: ['material +1 pawn'], end: ['material +1 pawn', 'if 12...Qd7: guards Qd7 b7', 'if 12...Qd7: best 13.Nxd5', 'if 12...Rb8: alternative 13.Be3', 'attacks Rh8 h2', 'if 12...b5: attacks b5 c4', 'if 12...b5: best 13.Bxd5'] },
     },
     {
       id: 'fl-b5', branch: 'b5', name: 'Black hits your bishop at once: 5...b5', show: 15,
@@ -366,11 +366,11 @@ export default {
         ['dxe4', 'Black takes the knight and opens your bishop\'s line. That is a blunder: 9...g6 is better.', [], ['mistake', 'improves 9...g6', 'opens Bb3 f7']],
         ['Qf7#', 'Checkmate. The bishop guards the queen again.', ['h5f7', 'b3f7'], ['mate', 'guards Bb3 f7']],
       ],
-      end: 'If the knight checks from g4 instead, 7...Ng4+, take it with your queen, 8.Qxg4. Against 6...d6 play 7.d3, and after 6...d5 take with 7.exd5. After 6...h6, or 6...d6 7.d3 h6, your knight jumps to f7 and forks the queen and the rook.',
+      end: 'If the knight checks from g4 instead, 7...Ng4+, take it with your queen, 8.Qxg4. Against 6...d6 play 7.d3, and after 6...d5 take with 7.exd5. After 6...h6, or 6...d6 7.d3 h6, your knight jumps to f7 and forks the queen and the rook. Later, against 7...d5 take with 8.exd5, and against 9...g6 check with 10.Qh6+.',
       claims: {
         gain: ['mate'],
         end: ['if 7...Ng4+: check Ng4', 'if 7...Ng4+: best 8.Qxg4', 'if 7...Ng4+: attacks Qd1 g4',
-          'alternative 6...d6 7.d3', 'if 6...d5: alternative 7.exd5', 'if 6...h6 7.Nf7: fork Nf7 d8 h8', 'if 6...h6: attacks h6 g5', 'if 6...d6 7.d3 h6 8.Nf7: fork Nf7 d8 h8'],
+          'alternative 6...d6 7.d3', 'if 6...d5: alternative 7.exd5', 'if 6...h6 7.Nf7: fork Nf7 d8 h8', 'if 6...h6: attacks h6 g5', 'if 6...d6 7.d3 h6 8.Nf7: fork Nf7 d8 h8', 'if 7...d5: best 8.exd5', 'if 9...g6: alternative 10.Qh6+', 'if 9...g6 10.Qh6+: check Qh6'],
       },
     },
     {
