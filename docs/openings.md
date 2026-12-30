@@ -263,24 +263,28 @@ the endgame drills).
   Liver's 4...Bc5 the answer is 5.Bxf7+, not 5.Nxf7), and none counts as right for being a book move. The list
   covers our positions on the lines the finder found in the 23 openings, not every position a drill can reach.
 - **Guided lines** (2026-12-29, the Danish first): Learn, for an opening with a file in `js/server/lessons/` (listed in
-  its `index.js`; either side's openings), is a set of written lines, listed beside the drill under the file's own
+  its `index.js`; either side's openings), is a set of written lines, listed on the opening's page under the file's own
   groups. `GET /api/trainer/guided` gives the tiles a light list (ids, names, gains, groups), `?id=w-danish` one
   opening's lessons, asked for when it's opened; the files are read at the first of these, never at the app's start.
   The Danish has six, under Accepted and Declined: three pawns taken (5...Bb4+, 5...Nf6, 5...d5), two (4...d6),
   declined (3...Nc6, 3...d5). White always plays 4.Bc4, so there is one system to learn.
   - **Learn**: up to the line's `show` plies each move has its arrow (cyan), a reason, what it threatens (violet) and
     what they threaten (red). After that you find the moves. A right one says why, with its arrows, for
-    `OG_READ_MS`; then their reply comes by itself and the reason stays in the bubble through your next turn. A
-    mistake (judged as below, with the line's own moves as the line) shows what it costs, the right move and why, then
-    the right move drawn. Hint: what their last move does and the piece to move, then the answer.
-  - **Replay**: the same line from memory, no arrows, no Hint, no Take back. Any mistake shows the reason and starts the
-    replay again. Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A clean
+    `OG_READ_MS`; then their reply comes by itself and the reason stays under the message through your next turn. A
+    mistake (judged as below, with the line's own moves as the line) shows what it costs and their answer; the right move and why
+    come when asked for. Hint: what their last move does and the piece to move, then the answer.
+  - **Replay**: the same line from memory, no arrows, no Hint, no Play from here. Any mistake starts the
+    replay again (its right move and the reason a press away). Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A clean
     replay is a line learned (`localStorage.otGuided`, by line id), then Next line: the same variation, then the same
     group, then any. A move that couldn't be judged (no connection, no engine) is not a mistake either.
+  - **The opening's own moves** (`otOpenAt`: your moves within the plies every line shares, `own`; the Danish's 1.e4, 2.d4, 3.c3)
+    have their arrows and reasons only in the opening's first lesson. With a line of it learned (`otGuided`), later lessons, and going through a
+    learned one again, ask for them by name ("Start the Danish Gambit"); the reason comes once the move is played. After them
+    the lesson shows its arrows as before.
   - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge
     (`line`: the lesson's moves; `opening`: whose data says what is book, as two openings may share a lesson's moves).
-  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ Complete" and
-    a click on it starts Practice.
+  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 6 lines" and
+    its page's main button is Practice.
   - **What the texts say is proved**: each move, and a line's name, gain and end, carries claims (`attacks Nd5 e7`,
     `threat Qxe4`) that `js/tools/lesson-claims/` proves on the board (npm test) or with the engine
     (`scripts/check_guided_lines.js`), and a text with a word like "guards" or "best" and no claim for it fails. So
@@ -343,59 +347,79 @@ the endgame drills).
   `ALSO_OK`: right. A fine move that isn't the line's (under `INACCURACY`): straight back ("fine, but this line
   plays Bc4" in Learn, "...something else. Try again." in Test), not a try used up. An inaccuracy or worse **stays on
   the board**, marked as your mistake (the square coloured and the badge, as in a review), with their punishing reply
-  as a red arrow, until you take it back: Try again, Take back, or picking up one of your pieces (on its square now or
+  as a red arrow, until you take it back: Try again, or picking up one of your pieces (on its square now or
   before the mistake; their pieces can't be picked up); ← to just before it and another move is judged afresh, and a
-  press on the board stepped back further takes it back. Nothing plays by itself: "Show their punishment"
-  plays the engine's line (`punish`, up to 3 plies) a move per press ("Next"), the arrow showing the next one. The
-  bubble says what it costs ("**Ba6??** drops a bishop (4...cxb2)", from `cost`). Learn names the line's move at
-  once; Test after a second miss or "Show answer", and counts the miss at once. Its bubble offers Hint first. Its arrow shows once the mistake is
-  taken back (never from the position after it). A judgment that fails counts as a try ("Not Nf3.", the move named in
-  Learn, and in Test after a second). Leaving the trainer drops a mistake, a judgment and a premove. Try again isn't a
+  press on the board stepped back further takes it back. Nothing plays by itself: › (→, or "Play it out" in the written
+  game) plays the engine's line (`punish`, up to 3 plies) a move per press, the arrow showing the next one. The
+  message says what it costs ("Ba6 drops a bishop", from `cost`; a cost in win % is left out: "Ba6 is a blunder") and
+  their answer. The right move isn't named: **Try again** is the main button, **Show me the move** the quiet one, in
+  lessons and Practice alike (Practice counts the miss at once, and no longer names the move after a second one). A
+  judgment that fails (the connection, the engine) is never a miss: "couldn't be checked, so it doesn't count". Leaving
+  the trainer drops a mistake, a judgment and a premove, except for Settings (below). Try again isn't a
   new position: the tries and the miss stand, so a retried move can't count as right first time. In Test the
   replies' labels stay hidden until you've answered, and the prompt says "Your move" whatever the move to find.
+- **A wrong move among the opening's own moves** (`otStray`; lessons, replays, and Practice while the game is still on them): not judged, no
+  request, nothing about what it costs. It goes straight back: "a3 leaves the Danish Gambit. Try again." The same
+  position missed a second time lights the piece to move, a third time draws the arrow; the count starts again at the next move. No buttons: the board is
+  ready. Practice still counts the miss, and a replay still starts again once the right move is found. Another order of
+  the opening's moves is a wrong move too. Once the opponent has left the opening, moves are judged as above. The
+  work ahead isn't asked for while your next turn is one of these moves too.
 - **Nothing on their turn**: while their move comes the board shows only the last move; no arrows of their replies
-  (in either mode), and the replies table only once their move is on the board (Learn: "How players at this level
-  replied", folded by default, open or shut as you last left it, `localStorage.otRepliesOpen`; Test: once you've
-  answered). Where the engine played for them the bubble says so, with the token suggestion once a drill (no token).
+  (in either mode). "How players replied" (Practice) is about the last reply you've answered, folded by default, open or
+  shut as you last left it (`localStorage.otRepliesOpen`). Where the engine played for them the message says so, with
+  the token suggestion once a drill (no token).
 - **Premoves** (the trainer's board only): while their move comes, or your turn's answer is on its way, pick up any
   piece of yours (tap-tap or drag) and put it on any square it could reach on an empty board (`premoveDests`, as
   chessground does, so 5.Bxb2 can be set while b2 still has your pawn). The two squares are tinted and the piece
   stays put; the moment it's your turn it's played if legal (a pawn reaching the last rank queens) and judged like
   any move, else dropped quietly. Another tap, a right-click or Esc (before Esc stops the drill) cancels it, as do
-  Take back, Restart line, Stop and Next line. Not while a mistake is on the board or being judged.
+  Play from here, Restart line, Stop and Next line. Not while a mistake is on the board or being judged.
 - **Keep playing**: a line ending `extra` plies past the opening's line (`end_kind: 'extra'`) can go on by another
   10 at a time, the same game and rules, up to `MAX_PLIES` (60, move 30: `end_kind: 'cap'`, said so).
 - **Names**: Test mode is called **Practice** on the page since 2026-12-29 (`ot.mode` is still `test`, and these notes say
   Test).
-- **Page**: the review board in the explorer's layout (`body.openings.otrain`), the screens and the replies table in
-  `#otbox`. No drill running is `body.otsetup`:
-  - **The list** (`#/openings/train`, `body.otlisting`, no board): White | Black, a tile per opening: its position, its
-    style, two ratings out of 5, Aggressive and Difficulty (green at 1, red at 5), and the lines learned
-    (`js/server/opening-info.js`, by hand, all 23 offered openings). Pointed at or focused (a touch screen: the tile in the upper third), its board plays the
-    opening and a usual continuation (`demo`), then goes back to the still; not with reduced motion. "More openings" at
-    the foot holds the search (any named opening, as the tab's side) and the Lichess token.
-  - **A click starts it** (`?o=<ucis>&c=<side>`, `otBegin`; the explorer's Train ▸ sends `?m=`, a line of your own): the
-    next lesson, or Practice when every line is learned or the opening has none. Only a line with no built-in data and no
-    token stops at a page, which asks for one.
-  - **Beside the drill** (`otSideHtml`), kept quiet: the lessons under Accepted and Declined, Practice (open at any time,
-    "Best after the lines") and the plan. Practice picks its level in the panel; another level starts the drill over.
+- **Page** (since 2026-12-30): three levels, each with its own address, so Back goes lesson, opening, list, Home. On the
+  review screen (`body.openings.otrain`), everything drawn in `#otbox`. The body classes come off in `route()`.
+  - **The list** (`#/openings/train`, `body.otlisting`, no board): White | Black; **Carry on where you were**, the opening
+    last started (`localStorage.otLast`) at its next line; a tile per opening: its position, its style and the lines
+    learned, or "Practice only for now" (`js/server/opening-info.js`, by hand, all 23 offered openings). Pointed at or
+    focused (a touch screen: the tile in the upper third), its board plays the opening and a usual continuation
+    (`demo`), then goes back to the still; not with reduced motion. "More openings" at the foot holds the search (any
+    named opening, as the tab's side) and the Lichess token.
+  - **An opening's page** (`?o=<ucis>&c=<side>`, `otPageHtml`; also `otlisting`): what it is, its plan, the two ratings in words, the main
+    button (the next line, or Practice), the lines under groups that fold, and Practice with its opponent level. Up to 8
+    lines every group is open; with more, only the one with the next line. On a phone the main button sticks to the foot.
+    A line with no built-in data and no token gets the token form here.
+  - **A lesson or Practice** (`&l=<line id>` or `&l=practice`, `body.otrun`; the explorer's Train ▸ sends `?m=`, a line of your
+    own, which starts at once and goes back to the explorer). Next line rewrites the address in place (`otGo`).
+- **The player** (`renderOtPlayer`), in one of two layouts, picked in its ⋯ menu or in Settings > Lesson layout
+  (`localStorage.otLayout`, `quiet` or `written`; Settings' reset covers it). Both draw the same thing: `otView()`, made
+  from `ot` by `otSay(kind, message, head, buttons, {they, why})`, with at most one main and one quiet button. Neither
+  keeps anything of its own, so switching changes nothing but the look, and the board stays where it is.
+  - **Quiet**: one message, its buttons under it, ‹ › at the foot (only when there is somewhere to go).
+  - **Written game**: the moves written down with their reasons, the earlier ones folded, each a button that goes back to
+    it. A mistake is crossed out where it was played, and stays crossed out before the right move (`ot.slips`). The entry in question
+    is scrolled into view inside the panel, never the page.
+  - **Looking back** (‹, ←, or a written move): that move and its reason, **Carry on**, and **Play from here**, which takes the line up
+    again from there (not in a replay).
+  - **The end** of a lesson: Replay it from memory | See it again; after a clean replay Next line | All lines; every line
+    learned, Practice | All lines. Of a line in Practice: how it went ("Line done: 2 misses (Nf3, Ba6)"), the stats, Next line | Keep playing.
+  - **⋯**: Restart line, All moves (with Play through), All lines, Flip board, Layout, the opponent level (Practice), Sound, Settings. Going to
+    Settings keeps the lesson as it stands (`otKeep`), and Back returns to it.
+  - **Hint** (button or h) is two steps: first only the piece to move, its square lit, and in a lesson what their move
+    does; in Practice the position is then no longer right first time, but it isn't a miss. Then "Show me the move": drawn and
+    named, in Practice a miss. None in a replay.
+  - **Keys**: ← → step, Enter presses the main button, h Hint, f flips, p plays the moves through, Esc shuts the menu, else drops a premove, else goes up a level.
+    What's said is read out from one `role=status` line (`#otlive`).
+  - A phone upright shows a strip (✕, the line, ⋯) in place of the app's bar, and one screen that doesn't scroll: the
+    message scrolls inside it. The board is up to 312 px shorter than the screen, whichever the layout.
 
-  A drill (`body.otrun`) has
-  Stop in the panel's header; Stop, Back and Esc go to the list, where you left it (or to the explorer a
-  line came from), then Home. The coach bubble says what to do now, its left edge coloured by state (your move, right in green,
-  your mistake red, their mistake to punish amber, line done), with its buttons inside (the mistake's, Next line and
-  Keep playing at the end, Retry on an error). Under it: chips (side, level, mode) and where the drill is ("Line: move
-  3 of 5", "Past the line +2"), then Take back (greyed with nothing to take back), Restart line and, in Test, "Hint
-  (h)", then one line of stats. **Hint is two steps** (Test, button or h): first only the piece to move, its square
-  lit (no arrow, no destination, no move named: "Hint: move this piece."), which makes the position no longer right
-  first time but isn't a miss; then "Show answer": the move drawn and named, a miss. With a mistake on the board the
-  Hint takes it back first, so the piece is lit where it stands. Learn has no Hint: its arrow teaches the move (after
-  a decline too: what's taught there is the answer, so the arrow shows at once). The line's end says how it went ("Line done: 2 misses (Nf3, Ba6)"). On a
-  phone the bubble spans the panel and its buttons share rows, so it and the next thing to press sit under the board
-  above the move bar. Learn mode shows the move as an arrow, Test hides it until it's shown. A miss is kept in the
+  A miss is kept in the
   browser (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a
   Test-mode answer right first time without a Hint ("Right first time") takes it off: following Learn's arrow
   isn't remembering.
+- **Red** (`ARROW.punish`, `RED_A`): threats and punishing replies are #e8001c at 65%, whatever the arrow's weight, here
+  and in the review, puzzles and your own marks.
 - **Animation speed**: ×0.5 to ×3 (`localStorage.animSpeed`, `animMs`), in Settings > Animation speed, for the whole app. It
   scales the slide, their replies, the arrows'
   pause, the tiles, puzzle replies, shown lines and a review's autoplay; not the endgame defender's replies or a live
