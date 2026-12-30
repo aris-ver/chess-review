@@ -284,7 +284,7 @@ export default {
         ['hxg4', 'White takes the bishop. That is a mistake: 9.Nxd4 is better.', [], ['mistake', 'improves 9.Nxd4']],
         ['Nxg4', 'Take back with the knight. You threaten to trade on f3 and then mate on h2.', ['d4f3', 'h5h2'],
           ['if -- Nxf3+ Bxf3 Qh2#: mate', 'threat Nxf3+']],
-        ['Nh4', 'White closes the h-file with the knight.', ['h5h4'], ['blocks Nh4 h5 h1'], 'open'],
+        ['Nh4', 'White closes the h-file with the knight, because your queen was looking at h2.', ['h5h2'], ['blocks Nh4 h5 h1', 'before: attacks Qh5 h2'], 'open'],
         ['Nxe2+', 'Take the bishop with check first. Nothing guards the knight on h4, so it is next.', ['e2g1', 'h5h4'],
           ['check Ne2', 'undefended Nh4']],
         ['Qxe2', 'White takes back.'],

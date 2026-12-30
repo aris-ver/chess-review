@@ -279,7 +279,10 @@ the endgame drills).
     is finished, a tick (`otThrough`), and offers the replay again. Either counts as learned. Then Next line: the same variation, then the same
     group, then any. A move that couldn't be judged (no connection, no engine) is not a mistake either.
   - **Their strange moves** say why at once, without a Hint and in the replay too (a move marked `open` in the file): a
-    rook given for a bishop, a loose piece not taken. **Tips**: where a natural reply to your move loses a lot, that
+    rook given for a bishop, a loose piece not taken. When the reason is on the board, arrows show it as well while
+    learning (`otSided`: red from their pieces, violet from yours). When it is a move they didn't play, **Show me why**
+    (`why` in the file, `otPeek`) takes the board one move back, plays that move and what it runs into, and ends on its
+    arrows; Back to the lesson puts the line back. The line itself isn't touched: it is a variation on the board. **Tips**: where a natural reply to your move loses a lot, that
     move's text says what it runs into, with one arrow.
   - **The opening's own moves** (`otOpenAt`: your moves within the plies every line shares, `own`; the Danish's 1.e4, 2.d4, 3.c3)
     have their arrows and reasons only in the opening's first lesson. With a line of it learned (`otGuided`), later lessons, and going through a

@@ -90,6 +90,26 @@ test('every arrow is one its piece could draw, or the next step of a route', () 
   }
 });
 
+test('Show me why: on a move of theirs, with moves that are legal, end on yours and are not the line\'s, its arrows drawn on its last board', () => {
+  let seen = 0;
+  for (const l of lines) l.moves.forEach((m, i) => {
+    if (!m.why) return;
+    seen++;
+    const at = `${l.id} ${m.san}`, before = l.moves.slice(0, i).map(x => x.san), { board, uci } = playSans([...before, ...m.why.san]);
+    assert.ok(!mineAt(l.g.side, i) && mineAt(l.g.side, i + m.why.san.length - 1), at);
+    assert.deepEqual(uci.slice(i), m.why.uci, at);
+    assert.notEqual(m.why.uci[0], m.uci, at);
+    assert.ok(m.why.say && !/[—–]/.test(m.why.say), at);
+    for (const a of m.why.arrows) {
+      const from = parseSquare(a.slice(0, 2)), type = pieceTypeAt(board, from);
+      assert.ok(type && reaches(type, colorAt(board, from), from, parseSquare(a.slice(2, 4))), `${at}: ${a}`);
+    }
+    const sent = lessonsOf(l.g).lines.find(x => x.id === l.id).moves[i].why;
+    assert.deepEqual(Object.keys(sent).sort(), ['arrows', 'san', 'say', 'uci'], at);
+  });
+  assert.ok(seen >= 6);
+});
+
 test("a lesson's positions come from the data of the opening named, also when two openings share its moves", async () => {
   const engine = { evaluate: async b => [{ eval_cp: b.turn === 'white' ? 0 : 150, mate_in: null, nodes: 1, pv: [], best_move: null }, []] };
   const line = 'e2e4 e7e5 d2d4 e5d4 c2c3'.split(' '), asked = [];

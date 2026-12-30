@@ -235,6 +235,11 @@ export function checkSet(set) {
     l.moves.forEach((m, i) => {
       const r = checkText(m.note, m.claims, { ...base, at: i + 1, home: i }, [boards[i], boards[i + 1]], { ply: i });
       add(l.id, `${(i >> 1) + 1}${i % 2 ? '...' : '.'}${m.san}`, m.note, r, uci.slice(0, i + 1).join(' '));
+      if (m.why) {      // Show me why: read on its own last board, its moves in the place of the line's
+        const w = [...l.moves.slice(0, i), ...m.why.san.map((san, k) => ({ san, uci: m.why.uci[k] }))], b = boardsOf({ moves: w }), at = w.length;
+        const pt = { boards: b.boards, sans: b.sans, uci: w.map(x => x.uci), side: set.side, at, home: at - 1 };
+        add(l.id, `${(i >> 1) + 1}${i % 2 ? '...' : '.'}${m.san}, why`, m.why.say, checkText(m.why.say, m.why.claims, pt, b.boards.slice(i), { ply: at - 1 }), pt.uci.join(' '));
+      }
       more.push(...r.facts.filter(f => !KIND(f, ['best', 'equal', 'better', 'winning'])));
     });
     const last = { ...base, at: boards.length - 1, home: 0, result: true }, claims = l.claims ?? {};

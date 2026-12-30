@@ -600,7 +600,7 @@ body.otrun .panel > .otbox { flex: 1 1 0; min-height: 0; }
 .rwnow .otacts, .rwback .otacts { padding-top: 10px; } .rwback { padding: 0 10px 8px; }
 .written .otacts button { min-height: 44px; padding: 6px 18px; } .written .otacts button:not(.primary) { background: #ece6d8; border-color: #d3c9b4; color: #262019; }
 .written .otacts button.sub { padding: 6px 10px; background: none; border-color: transparent; color: #5d5342; }
-:is(.rwnow, .otsay) .step { min-height: 34px; margin-left: 4px; padding: 2px 9px; font-size: 14px; font-weight: 600; background: #ece6d8; border-color: #d3c9b4; color: #262019; }
+:is(.rwnow, .otsay, .rwback) .step { min-height: 34px; margin-left: 4px; padding: 2px 9px; font-size: 14px; font-weight: 600; background: #ece6d8; border-color: #d3c9b4; color: #262019; }
 .written .otextra { background: #ebe4d5; } .written .otextra summary, .written .otextra .opnote { color: #5f5443; } .written .otextra a { color: #1767a5; }
 .written .otbar { background: #d8cfbb; } .written .otrep tr.on td { background: #ded4bf; } .written .otlbl.inaccuracy, .written .otlbl.mistake, .written .otlbl.blunder { color: #a01022; }
 @media (max-width: 900px) { .otsay h3 { font-size: 19px; } .otsay p { font-size: 15.5px; } }
@@ -3699,12 +3699,13 @@ function renderOtNow() { if (ot.started) renderOtPlayer(); else $('now').innerHT
 // stays on its square, the two squares tinted. Another tap, a right-click or Esc cancels it
 function otPremoveOn() {
   const g = state.game, p = ot.pos;
-  if (!otLive() || !ot.started || !p || p.end || ot.wrong || ot.judging || state.ply !== g.moves.length) return false;
+  if (!otLive() || !ot.started || !p || p.end || ot.wrong || ot.peek || ot.judging || state.ply !== g.moves.length) return false;
   const turn = currentFen().split(' ')[1] === 'w' ? 'white' : 'black';
   return turn !== ot.side || ot.busy;
 }
 // off the drill (another screen, the trainer opened afresh): no mistake, judgment, premove or premove's piece left over
 function otLeave() {
+  if (ot.peek) { ot.peek = null; dropVariation(); state.exploring = false; }
   ot.wrong = null; ot.judging = false; ot.menu = false; otPremoveClear(false); $('otlive').textContent = '';
   if (drag && drag.premove) { drag = null; $('boardbox').classList.remove('dragging'); }
 }
@@ -3872,21 +3873,24 @@ function ogTurn() {
   else if (replay && G.missed.has(n)) otSay('', '', 'Find a better move', [], more);
   // your first move (as Black, after theirs): what a replay is
   else if (replay) otSay('', n > 1 ? '' : 'The same line from memory: no arrows and no hints. Without a mistake, it is flawless.', n > 1 ? 'Your move' : 'Replay the line', [], { ...more, why: n > 1 ? otFlash() : '' });
-  else otSay('', ot.hinted ? 'Move the lit piece.' : n === G.line.show || n === G.line.show + 1 ? 'No more arrows from here.' : '', 'What would you play?', [], more);
+  else otSay('', ot.hinted ? 'Move the lit piece.' : n === G.line.show || n === G.line.show + 1 ? 'No more arrows for your moves from here.' : '', 'What would you play?', [], more);
 }
 // the arrows: your move (cyan), what it threatens or prepares (violet), what they threaten (red)
 function ogArrows() {
   const G = ot.g, n = state.game.moves.length, L = G.line.moves, w = ot.wrong;
+  if (ot.peek) return ot.peek.k === ot.peek.why.uci.length ? otSided(ot.peek.why.arrows) : [];
   if (!ot.started || !ot.pos || state.ply !== n) return [];
-  const ideas = m => m.arrows.map(a => [a, 'blue', 0.8]), threats = m => m ? m.arrows.map(a => [a, 'punish', 0.8]) : [];
+  const ideas = m => m.arrows.map(a => [a, 'blue', 0.8]), threats = m => !m ? [] : m.open ? otSided(m.arrows) : m.arrows.map(a => [a, 'punish', 0.8]);
   if (w) { const p = w.d.punish[w.shown]; return p ? [[p.uci, w.shown % 2 ? 'threat' : 'punish', 1]] : []; }
   if (G.pause) return ideas(L[n - 1]);
   if (ot.busy || !ot.pos.mine || !L[n]) return [];
   if (ogShown(n)) return [...threats(L[n - 1]), ...ideas(L[n]).filter(a => a[0] !== L[n].uci), [L[n].uci, 'best', 1]];
-  return ot.hinted ? threats(L[n - 1]) : [];
+  // a strange move of theirs has its arrows at once, as it has its reason; from memory, the reason alone
+  return ot.hinted || (G.phase === 'learn' && n && L[n - 1].open) ? threats(L[n - 1]) : [];
 }
 async function ogMove(uci) {
   const g = state.game, G = ot.g;
+  if (ot.peek) { renderBoard(); return; }
   if (ot.wrong && state.ply === ot.wrong.n) otRetry();
   if (!ot.started || ot.busy || ot.wrong || !ot.pos || !ot.pos.mine) { renderBoard(); return; }   // the piece goes back
   if (state.ply !== g.moves.length) { go(g.moves.length); return; }
@@ -3944,9 +3948,51 @@ async function ogMove(uci) {
 // a Hint, while learning only: what their last move does and the piece to move; pressed again, the move
 function ogHint() {
   const n = state.game.moves.length;
-  if (!ot.started || ot.g.phase !== 'learn' || ot.busy || ot.wrong || !ot.pos || !ot.pos.mine || ogShown(n)) return;
+  if (ot.peek || !ot.started || ot.g.phase !== 'learn' || ot.busy || ot.wrong || !ot.pos || !ot.pos.mine || ogShown(n)) return;
   if (ot.hinted) ot.reveal = true; else ot.hinted = true;
   ogTurn(); renderBoard(); renderOtBox();
+}
+// Show me why: the move they didn't play, and what it runs into (the lesson's `why`), played on the board from one move
+// back, its arrows on the last position. A variation, so the line itself stays as it is; the board is only looked at till
+// it's over (state.exploring). The move it is about: their last one, once something on the page speaks of it
+function otWhy() {
+  if (!ot.g || ot.peek || ot.busy || ot.wrong || !ot.pos || !ot.pos.mine || state.ply !== state.game.moves.length) return null;
+  const n = state.game.moves.length, m = ot.g.line.moves[n - 1];
+  return m && m.why && (m.open || ot.hinted || ogShown(n) || ot.g.why) ? m : null;
+}
+// whether the text that speaks of it is your last move's (a tip), not theirs
+const otWhyMine = m => !!m && !m.open && !ot.hinted && !ogShown(state.game.moves.length);
+const otWhyBtn = () => ' <button class="step" data-do="why" data-f="why">Show me why ▸</button>';
+const OT_PEEK_MS = 1100;
+async function otPeek() {
+  const m = otWhy(); if (!m) return;
+  const g = state.game, n = g.moves.length - 1, p = ot.peek = { n, why: m.why, k: 0 };
+  otPremoveClear(false); deselect(); state.exploring = true;
+  go(n);
+  let fen = currentFen();
+  const moves = p.why.uci.map((uci, i) => { fen = applyMove(fen, uci).fen; return Object.assign(puzzlePly({ san: p.why.san[i], uci, fen }, n + i, null), { is_mine: ogMine(n + i) }); });
+  renderOtPlayer(); renderArrows();
+  for (const mv of moves) {
+    await otSleep(animMs(OT_PEEK_MS));
+    if (ot.peek !== p || state.game !== g) return;
+    if (!p.k++) state.variation = { basePly: n, moves };
+    go(n + p.k);
+  }
+  renderOtPlayer(); renderArrows();
+}
+// over (or left halfway): the line again, where it stood
+function otPeekEnd() {
+  if (!ot.peek) return;
+  ot.peek = null; dropVariation(); state.exploring = false;
+  state.ply = state.game.moves.length; update(false);
+}
+// an arrow of theirs is red, of yours violet: by the piece it starts from, or the arrow it goes on from
+function otSided(arrows) {
+  const pieces = parseFen(currentFen()), kind = sq => {
+    const c = pieces[sq], from = arrows.find(a => a.slice(2, 4) === sq);
+    return c ? ((c === c.toUpperCase()) === (ot.side === 'white') ? 'blue' : 'punish') : from ? kind(from.slice(0, 2)) : 'punish';
+  };
+  return arrows.map(a => [a, kind(a.slice(0, 2)), 0.8]);
 }
 function ogEnd() {
   const G = ot.g, L = G.line;
@@ -3997,13 +4043,19 @@ function otNote(i) {
 }
 const otHintOn = () => {
   const p = ot.pos;
-  if (ot.wrong || !p || p.end) return false;
+  if (ot.wrong || ot.peek || !p || p.end) return false;
   if (ot.g) return ot.g.phase === 'learn' && !ogShown(otAt());
   return ot.mode === 'test' && !ot.reveal;
 };
 // the moment as it is: {kind, head, msg, they, why, btns}, its Hint among the buttons (greyed while their move comes,
 // so it doesn't blink); at most one main button and one quiet one
 function otView() {
+  const k = ot.peek;
+  if (k) {
+    const lab = i => esc(i && (k.n + i) % 2 ? k.why.san[i] : otLab(k.n + i, k.why.san[i])), over = k.k === k.why.san.length;
+    return { kind: '', head: `If ${lab(0)} instead`, they: '', why: '', btns: [['ot-unpeek', 'Back to the lesson', true, otPeekEnd]],
+      msg: k.k ? `<b>${k.why.san.slice(0, k.k).map((_, i) => lab(i)).join(' ')}</b>${over ? ` ${esc(k.why.say)}` : ''}` : 'One move back.' };
+  }
   const btns = [...ot.btns];
   if (!btns.length && otHintOn()) btns.push(['ot-hint', ot.hinted ? 'Show me the move' : 'Hint', false, otHint, ot.busy || !ot.pos.mine]);
   return { kind: ot.kind, head: ot.head || ot.opening.name, msg: ot.msg, they: ot.they, why: ot.why, btns };
@@ -4011,6 +4063,7 @@ function otView() {
 // stepped back to an earlier move: that move, and the ways on. null when the board is at the moment itself (or on your
 // mistake and its answer)
 function otBack() {
+  if (ot.peek) return null;
   if (state.ply >= otAt()) return null;
   const i = state.ply - 1, end = state.game.moves.length;
   const btns = [['ot-on', 'Carry on', true, () => go(state.game.moves.length)]];
@@ -4082,9 +4135,10 @@ const otAnswer = () => { const w = ot.wrong; return w.d.punish.slice(0, Math.max
 
 function otQuietHtml() {
   const back = otBack(), v = back || otView(), len = state.game.moves.length, w = ot.wrong;
-  const prev = state.ply > 0 && (!w || state.ply <= w.n || w.shown > 0), next = state.ply < len || otCanPunish();
+  const why = !back && otWhy(), late = otWhyMine(why);      // beside the text that names the move
+  const prev = !ot.peek && state.ply > 0 && (!w || state.ply <= w.n || w.shown > 0), next = !ot.peek && (state.ply < len || otCanPunish());
   const answer = w && !back && w.d.punish.length ? `<p>${otThem()} answers <b>${otAnswer()}</b>.${otAfter()}${otSteps()}</p>` : '';
-  return `<div class="otmain"><div class="otsay ${v.kind}" tabindex="-1"><h3>${esc(v.head)}</h3>${v.they ? `<p>${v.they}</p>` : ''}${answer}${v.msg ? `<p>${v.msg}</p>` : ''}${v.why ? `<p class="aside">${v.why}</p>` : ''}${back ? '' : otStatsHtml()}</div></div>
+  return `<div class="otmain"><div class="otsay ${v.kind}" tabindex="-1"><h3>${esc(v.head)}</h3>${v.they ? `<p>${v.they}${why && !late ? otWhyBtn() : ''}</p>` : ''}${answer}${v.msg ? `<p>${v.msg}</p>` : ''}${v.why ? `<p class="aside">${v.why}${late ? otWhyBtn() : ''}</p>` : ''}${back ? '' : otStatsHtml()}</div></div>
     <div class="otfoot">${otBtns(v.btns, back ? 'b' : '')}<div class="otsteps">${prev ? `<button data-do="step" data-by="-1" data-f="prev" aria-label="Previous move" title="Previous move (←)"${ot.busy ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${OT_ARROW.back}</svg></button>` : ''}${
       next ? `<button data-do="step" data-by="1" data-f="next" aria-label="${state.ply < len ? 'Next move' : `Play out ${otThem()}’s answer`}" title="${state.ply < len ? 'Next move' : `Play out ${otThem()}’s answer`} (→)"${ot.busy ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${OT_ARROW.on}</svg></button>` : ''}</div></div>`;
 }
@@ -4097,13 +4151,14 @@ function otWrittenHtml() {
   if (ot.unfold || back && !state.ply) from = 0;
   const ways = back ? `<div class="rwback">${otBtns(back.btns, 'b')}</div>` : '';
   const slips = i => ot.slips.filter(s => s.n === i && !(w && s.san === w.san && i === n)).map(s => `<s aria-label="not ${esc(s.san)}">${esc(s.san)}</s>`).join('');
+  const why = !back && otWhy(), whyAt = why ? n - (otWhyMine(why) ? 2 : 1) : -1;      // Show me why, under the text that names the move
   const row = i => {
     const note = otNote(i), cur = !!back && state.ply === i + 1;
-    return `<button class="rw ${ogMine(i) ? 'me' : 'th'}${note || slips(i) ? '' : ' bare'}" data-do="ply" data-ply="${i + 1}" data-f="mv${i}"${cur ? ' aria-current="true"' : ''}><b>${esc(otLab(i, ms[i].san))}</b>${slips(i)}${note ? ` <span>${note}</span>` : ''}</button>${cur ? ways : ''}`;
+    return `<button class="rw ${ogMine(i) ? 'me' : 'th'}${note || slips(i) ? '' : ' bare'}" data-do="ply" data-ply="${i + 1}" data-f="mv${i}"${cur ? ' aria-current="true"' : ''}><b>${esc(otLab(i, ms[i].san))}</b>${slips(i)}${note ? ` <span>${note}</span>` : ''}</button>${cur ? ways : ''}${i === whyAt ? `<div class="rwback">${otWhyBtn()}</div>` : ''}`;
   };
   const fold = from ? `<button class="otfold" data-do="moves" data-f="fold" aria-expanded="false">▸ ${from > 2 ? `Moves 1 to ${from / 2}` : 'Move 1'}</button>` : ot.unfold && n > 4 ? '<button class="otfold" data-do="moves" data-f="fold" aria-expanded="true">▾ Fold the earlier moves</button>' : '';
   // the move in question: crossed out when it's your mistake, its square on the page still empty when it's yours to find
-  const over = !!(ot.pos && ot.pos.end), mine = !over && !!ot.pos && ot.pos.mine && !ot.busy;
+  const over = !!(ot.pos && ot.pos.end), mine = !over && !ot.peek && !!ot.pos && ot.pos.mine && !ot.busy;
   const head = w ? `<s>${esc(otLab(n, w.san))}</s> ${esc(w.what)}` : mine ? `${otNum(n)} ${ot.g && (ogShown(n)) || ot.reveal ? '' : '<u></u> '}${slips(n)}${esc(v.head)}` : esc(v.head);
   const answer = w && w.d.punish.length ? `<p>${otThem()} answers <b>${otAnswer()}</b>.${otAfter()}${otSteps()}</p>` : '';
   return `<div class="otmain">${fold}${back && !state.ply ? `<div class="rw" aria-current="true"><b>The start</b></div>${ways}` : ''}${Array.from({ length: n - from }, (_, k) => row(from + k)).join('')}
@@ -4158,11 +4213,13 @@ const OT_DO = {
   ply: b => go(+b.dataset.ply),
   play: () => togglePlay(),
   punish: () => otPunishStep(),
+  why: () => otPeek(),
   step: b => { if (+b.dataset.by > 0 && state.ply >= state.game.moves.length) otPunishStep(); else go(state.ply + +b.dataset.by); },
 };
 $('otbox').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
   if (b.tagName === 'A') e.preventDefault();
+  if (ot.peek && !['btn', 'menu', 'layout', 'flip'].includes(b.dataset.do)) otPeekEnd();
   OT_DO[b.dataset.do](b);
 });
 const otMenuShut = focus => { if (!ot.menu) return false; ot.menu = false; renderOtPlayer(); if (focus) { const b = $('otbox').querySelector('.otdots'); if (b) b.focus(); } return true; };

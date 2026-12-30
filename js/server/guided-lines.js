@@ -25,8 +25,14 @@ export function playSans(sans) {
   return { board, uci };
 }
 
+/** Show me why, on a move of theirs: the moves played instead of it from the position before, with arrows and a text on the last. */
+const whyOf = (before, { play, arrows = [], say, claims = [] }) => {
+  const san = play.split(' ');
+  return { san, uci: playSans([...before, ...san]).uci.slice(before.length), arrows, say, claims };
+};
+
 /** A lesson file as the code uses it: {id, uci: [...], side, gives, branches, lines}, each line with its branch's `group` and
- * its moves as {san, uci, note, arrows, claims}, `open` too where the note is said at once; `claims` stay on this side (summary, lessonsOf). */
+ * its moves as {san, uci, note, arrows, claims}, `open` too where the note is said at once, and `why` (whyOf); `claims` stay on this side (summary, lessonsOf). */
 export function prepare(id, { uci, side, gives = {}, branches, lines }) {
   return {
     id, uci: uci.split(' '), side, gives, branches,
@@ -34,7 +40,8 @@ export function prepare(id, { uci, side, gives = {}, branches, lines }) {
       const { uci: played } = playSans(l.moves.map(m => m[0])), branch = branches.find(b => b.id === l.branch);
       if (!branch) throw new Error(`${l.id}: no branch ${l.branch}`);
       return { ...l, group: branch.group ?? null,
-               moves: l.moves.map(([s, note, arrows = [], claims = [], open = ''], i) => ({ san: s, uci: played[i], note, arrows, claims, ...(open === 'open' && { open: true }) })) };
+               moves: l.moves.map(([s, note, arrows = [], claims = [], open = '', why = null], i, all) => ({ san: s, uci: played[i], note, arrows, claims, ...(open === 'open' && { open: true }),
+                 ...(why && { why: whyOf(all.slice(0, i).map(m => m[0]), why) }) })) };
     }),
   };
 }
@@ -51,5 +58,5 @@ export function summary({ id, uci, side, lines }) {
 /** An opening's lessons in full. */
 export const lessonsOf = set => ({
   id: set.id,
-  lines: set.lines.map(l => ({ ...head(l), show: l.show, end: l.end, moves: l.moves.map(({ claims, ...m }) => m) })),
+  lines: set.lines.map(l => ({ ...head(l), show: l.show, end: l.end, moves: l.moves.map(({ claims, why, ...m }) => (why ? { ...m, why: { san: why.san, uci: why.uci, arrows: why.arrows, say: why.say } } : m)) })),
 });

@@ -228,7 +228,7 @@ export default {
         ['Nxe5', 'Take it. Your rook guards the knight.', [], ['before: hangs e5', 'guards Re1 e5']],
         ['Nxe5', 'Black trades knights.'],
         ['Rxe5', 'Take back. The rook now attacks the knight on d5, together with your bishop.', ['e5d5', 'c4d5'], ['attacks Re5 d5', 'attacks Bc4 d5']],
-        ['Bxf2+', 'Here is the trick. Black gives the bishop so that the queen can check on f6 and attack your rook with the same move.', ['f2g1'], ['check Bf2', 'if Kxf2 Qf6+: attacks Qf6 e5'], 'open'],
+        ['Bxf2+', 'Here is the trick. Black gives the bishop so that the queen can check on f6 and attack your rook with the same move.', ['d8f6', 'f6e5'], ['check Bf2', 'if Kxf2 Qf6+: attacks Qf6 e5'], 'open'],
         ['Kxf2', 'Take it, and keep counting.', []],
         ['Qh4+', 'Check, and the queen looks for a way to your rook.', ['h4f2'], ['check Qh4']],
         ['Kf1', 'Step back. The queen on h4 doesn\'t attack your rook yet.', [], ['not attacks Qh4 e5']],

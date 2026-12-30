@@ -34,7 +34,13 @@ finds a file that isn't listed yet.
 - `open`: a fifth part of a move of theirs, `[san, note, arrows, claims, 'open']`. In the part of a line that is yours to
   find, a note on their move waits for a Hint, as it may give the answer away. An open one is said at once, in the replay too.
   Any move of theirs that looks strange needs one: giving a rook for a bishop, not taking a piece that looks free. Say what
-  the obvious move would have run into, and don't name your answer.
+  the obvious move would have run into, and don't name your answer. Its arrows are drawn at once too, while learning (red from
+  their pieces, violet from yours, the next step of a route like the step before it): give it some only when the reason is on
+  the board now, such as a line it closes or a check it prepares, and never one that shows your answer.
+- a sixth part, **Show me why**: `{ play: 'Kc8 Ne7+', arrows, say, claims }`, when the reason is a move that wasn't played. A
+  button takes the board one move back, plays these instead of their move, and ends on `say` and the arrows. The claims are
+  read on that last board (`since 8...dxe5` counts from their other move). It must not show your answer. On a move that isn't
+  `open` (`''` in the fifth place) the button comes with a tip of yours that names the move: 8.Ne5+ in the Danish.
 - `gives: { '4.Bc4': 'the gambit: a third pawn' }` (beside `uci`): a shown move of yours that gives away more than 0.6 on
   purpose, and why. Above 1.5 it's a blunder, whatever the reason. It counts for that move in every line, and is listed. A move to find can't be excused.
   One of the opening's own moves (in `uci`) may cost up to 2.0: the Stafford's 3...Nc6. Say in the text what it costs.

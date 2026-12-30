@@ -967,6 +967,79 @@ def test_a_mistake_in_a_replay_is_taken_back_and_a_flawless_one_gets_a_star(site
         ctx.close()
 
 
+ARROWS = "document.querySelectorAll('#arrows > *').length"
+
+
+def test_show_me_why_plays_the_other_move_and_gives_the_lesson_back(site, browser):
+    """15...Rxf6 in the Danish: the button takes the board a move back, plays 15...Kc8 16.Ne7+ with the fork's arrows, and
+    Back to the lesson leaves the line where it stood, also when pressed halfway, and in the replay. A tip of yours
+    (8.Ne5+) has the button too; a strange move whose reason is on the board has its arrows, but not from memory."""
+    ctx, page = lesson(browser, site, "danish-3-nf6-d5")
+    why, back = "#otbox button:has-text('Show me why')", "#otbox button:has-text('Back to the lesson')"
+    at = "[currentFen(), state.ply, state.game.moves.length, state.exploring, !!state.variation]"
+
+    def look() -> None:
+        before = page.evaluate(at)
+        page.click(why)
+        page.wait_for_function("ot.peek && ot.peek.k === 2", timeout=20_000)
+        assert "If 15...Kc8 instead" in page.text_content("#otbox") and "The knight forks the king and the rook" in page.text_content("#otbox")
+        assert page.evaluate("parseFen(currentFen()).e7") == "N" and page.evaluate(ARROWS) == 2
+        click_blocked = page.evaluate("state.exploring")
+        assert click_blocked and page.locator(why).count() == 0
+        page.click(back)
+        assert page.evaluate(at) == before and page.evaluate(ARROWS) == 0
+        page.click(why)
+        page.click(back)                                   # halfway: nothing plays on afterwards
+        page.wait_for_timeout(700)
+        assert page.evaluate(at) == before
+        page.click(why)
+        page.keyboard.press("Enter")                       # the main button
+        assert page.evaluate(at) == before
+
+    try:
+        play_line(page, until="d5f6")
+        look()
+        page.evaluate("setOtLayout('written')")
+        look()
+        page.evaluate("setOtLayout('quiet')")
+        play_line(page)
+        page.click("#otbox button:has-text('Replay it from memory')")
+        page.wait_for_function("ot.g.phase === 'replay' && state.game.moves.length === 0")
+        play_line(page, until="d5f6")
+        look()
+        play_line(page)
+        assert "Flawless" in page.text_content("#otbox")
+        # the menu's Restart in the middle of it
+        page.evaluate("l => { location.hash = l; }", DANISH + "danish-3-d6-bg4")
+        page.wait_for_function("ot.started && ot.g && ot.g.line.id === 'danish-3-d6-bg4'")
+        play_line(page, until="e5g4")
+        page.click(why)
+        page.wait_for_function("ot.peek && ot.peek.k === 2", timeout=20_000)
+        assert page.evaluate("parseFen(currentFen()).d8") == "Q"
+        page.click("#otbox .otdots")
+        page.click("#otbox .otmenu button:has-text('Restart line')")
+        page.wait_for_function("state.game.moves.length === 0 && !ot.peek && !state.variation")
+        play_line(page)
+    finally:
+        ctx.close()
+
+
+def test_a_strange_move_shows_its_reason_with_arrows_only_while_learning(site, browser):
+    ctx, page = lesson(browser, site, "danish-3-nf6-d5")
+    try:
+        page.evaluate("""() => { location.hash = "#/openings/train?o=" + ot.guided.find(g => g.id === 'w-italian-game').uci.join(',') + "&c=white&l=italian-nf6-d5-bc5"; }""")
+        page.wait_for_function("ot.started && ot.g && ot.g.line.id === 'italian-nf6-d5-bc5'")
+        play_line(page, until="g1f2")
+        assert page.evaluate("otArrows()") == [["d8f6", "punish", 0.8], ["f6e5", "punish", 0.8]] and page.evaluate(ARROWS) == 2
+        play_line(page)
+        page.click("#otbox button:has-text('Replay it from memory')")
+        page.wait_for_function("ot.g.phase === 'replay' && state.game.moves.length === 0")
+        play_line(page, until="g1f2")
+        assert "Here is the trick" in page.text_content("#otbox") and page.evaluate(ARROWS) == 0
+    finally:
+        ctx.close()
+
+
 START_AT = """() => { const b = document.querySelector('.ovfoot .ovstart'), r = b && getComputedStyle(b.parentNode).display !== 'none' && b.getBoundingClientRect();
     return r && { id: b.id, disabled: b.disabled, bottom: r.bottom, nav: document.querySelector('.panel .nav').getBoundingClientRect().top }; }"""
 NOTICE = "() => (document.getElementById('web-loading') || {}).textContent || ''"
