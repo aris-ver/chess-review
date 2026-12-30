@@ -594,6 +594,20 @@ test('a move only a deep search sees through is neither taught nor judged right 
   assert.equal((await live('c2c3').judge({ line: FRIED, side: 'white', history: hist, move: 'd5d6' })).ok, true);
 });
 
+test('a listed deep mistake is not taught however many strong players choose it (Fried Liver, 4...Bc5: 5.Bxf7+, not 5.Nxf7)', async () => {
+  const FRIED = 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5'.split(' '), hist = [...FRIED, 'f8c5'], k = keyAfter(hist);
+  const lichess = fakeLichess({ [`${k}|${STRONG.join(',')}`]: [['Nxf7', 'g5f7', 70], ['Bxf7+', 'c4f7', 30]] });
+  // the trainer's own search likes 5.Nxf7 best; 4...Bc5 a mistake or not, the answer is the same
+  for (const before of [0, -90]) {
+    const t = () => new Trainer(lichess, fakeEngine({ [k]: 90, [keyAfter(FRIED)]: before, [keyAfter([...hist, 'g5f7'])]: -90, [keyAfter([...hist, 'c4f7'])]: -80 }, { [k]: 'g5f7' }));
+    const p = await t().position({ line: FRIED, side: 'white', band: 1200, history: hist, stayInBook: false });
+    assert.equal(p.expected.san, 'Bxf7+');
+    assert.ok(!(p.expected.also ?? []).some(x => x.uci === 'g5f7'));
+    const right = await t().judge({ line: FRIED, side: 'white', history: hist, move: 'c4f7' });
+    assert.deepEqual([right.ok, right.loss, right.label], [true, 0, 'good']);
+  }
+});
+
 test('the list of deep mistakes: legal moves, each with a better one, and small', () => {
   for (const [key, { best, loses }] of Object.entries(DEEP_MISTAKES)) {
     const ucis = legalMoves(boardFromFen(key + ' 0 1')).map(uciOf);

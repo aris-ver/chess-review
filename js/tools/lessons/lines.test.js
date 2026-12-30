@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { fenKey } from '../../core/fen.js';
 import { fake, toUci } from './fakes.js';
 import { Taught, coverage, covered, measure, shadowOf } from './coverage.js';
 import { won } from './ends.js';
@@ -135,6 +136,30 @@ test('our move: the strong players\' unless it gives too much away, theory only 
   assert.equal((await at({ Bc4: 10 }, { 'e4 e5': lines })).source, 'engine');
   // their move lost 2 pawns: the engine's answer, whatever strong players do
   assert.equal((await at({ Bc4: 50 }, { e4: [['c5', 0]], 'e4 e5': [['Nf3', 250], ['Bc4', 100]] }, 'e4', 'e7e5')).source, 'punish');
+});
+
+test('a listed deep mistake is never taught or good, whatever strong players and the finder\'s search say', async () => {
+  const lines = [['Nf3', 60], ['Bc4', 50], ['d4', 40]], line = 'e4 e5', key = fenKey(fake({}).walk(toUci(line)).fen);
+  const [, , nf3] = toUci('e4 e5 Nf3'), [, , bc4] = toUci('e4 e5 Bc4'), [, , nc3] = toUci('e4 e5 Nc3');
+  const at = async best => {
+    const P = fake({ games: { [line]: { Nf3: 90, Bc4: 10 } }, evals: { [line]: lines, 'e4 e5 Nc3': [['Nf6', -70]] }, mistakes: { [key]: { best, loses: { [nf3]: 10 } } } });
+    const n = P.walk(toUci(line)), c = await P.choose(n);
+    return { P, n, c, ranks: (await P.ranks(n)).map(r => [r.uci, r.eval_cp]) };
+  };
+  const { P, n, c, ranks } = await at(bc4);
+  assert.deepEqual([c.uci, c.source, c.also.includes(nf3)], [bc4, 'engine', false]);
+  assert.deepEqual([await P.good(n, nf3), await P.loss(n, nf3), await P.loss(n, bc4)], [false, 10, 0]);
+  assert.deepEqual(ranks.map(r => r[1]), [50, 40]);
+  // the best move isn't among the search's lines: searched by itself, first all the same
+  const other = await at(nc3);
+  assert.equal(other.c.uci, nc3);
+  assert.deepEqual(other.ranks[0], [nc3, 70]);
+});
+
+test('the finder teaches what Practice does in the Fried Liver: 5.Bxf7+ against 4...Bc5', async () => {
+  const at = 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5', P = fake({ games: { [at]: { Nxf7: 60, 'Bxf7+': 40 } }, evals: { [at]: [['Nxf7', 90], ['Bxf7+', 80]] } });
+  const n = P.walk(toUci(at));
+  assert.equal(P.san(n, (await P.choose(n)).uci), 'Bxf7+');
 });
 
 test('of moves about as good, the one that is right after the other replies too', async () => {

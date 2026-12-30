@@ -9,6 +9,7 @@ import { boardFromFen, copy, fen, givesCheck, isCapture, isCheck, isCheckmate, i
 import { fenKey } from '../../core/fen.js';
 import { START_KEY } from '../../core/opening-tree.js';
 import { povWinPct } from '../../core/pov.js';
+import { DEEP_MISTAKES } from '../../server/opening-mistakes.js';
 import { ALSO_OK, BOOK_MAX, MIN_GAMES, POPULAR_OK, PUNISH, STRONG, THEORY_SHARE } from '../../server/opening-trainer.js';
 
 export const LEVELS = [1000, 1200, 1400];  // the opponents' bands, their games added up
@@ -52,9 +53,10 @@ export function fits(ys, y, u) {
 const winOf = r => povWinPct(r.eval_cp, r.mate_in, 'white', 'white');
 
 export class Positions {
-  /** data: treeData()'s shape; engine: search(fen, nodes, multipv) as engine.js's; side: the side trained. */
-  constructor({ data, engine, side, nodes = NODES, habitNodes = Math.min(nodes, HABIT_NODES) }) {
-    Object.assign(this, { data, engine, side, nodes, habitNodes });
+  /** data: treeData()'s shape; engine: search(fen, nodes, multipv) as engine.js's; side: the side trained;
+   * mistakes: the moves only a deeper search sees through (opening-mistakes.js's shape), as Practice has them. */
+  constructor({ data, engine, side, nodes = NODES, habitNodes = Math.min(nodes, HABIT_NODES), mistakes = DEEP_MISTAKES }) {
+    Object.assign(this, { data, engine, side, nodes, habitNodes, mistakes });
     this.byKey = new Map();
     this.wanted = new Map();             // what a reader missed → the function that gets it
     this.start = this.at(boardFromFen(START_KEY + ' 0 1'));
@@ -117,10 +119,22 @@ export class Positions {
     });
   }
 
-  /** The engine's best moves: [{uci, win, eval_cp, mate_in, pv}], `win` the mover's win %. */
+  /** The engine's best moves: [{uci, win, eval_cp, mate_in, pv}], `win` the mover's win %. Where a move is a listed
+   * deep mistake, it is left out and the list's best move comes first, searched by itself when the lines miss it. */
   ranks(n) {
-    return this.load(n, 'lines', async () => n.over ? [] : (await this.engine.search(n.fen, this.nodes, MULTIPV))
-      .map(r => ({ uci: uciOf(parseUci(n.board, r.move)), win: winOf(r), eval_cp: r.eval_cp, mate_in: r.mate_in, pv: r.pv })));
+    return this.load(n, 'lines', async () => {
+      if (n.over) return [];
+      const got = (await this.engine.search(n.fen, this.nodes, MULTIPV))
+        .map(r => ({ uci: uciOf(parseUci(n.board, r.move)), win: winOf(r), eval_cp: r.eval_cp, mate_in: r.mate_in, pv: r.pv }));
+      const deep = this.mistakes[n.key];
+      if (!deep) return got;
+      let best = got.find(r => r.uci === deep.best);
+      if (!best) {
+        const [r] = await this.ranks(this.child(n, deep.best));
+        if (r) best = { uci: deep.best, win: 100 - r.win, eval_cp: r.eval_cp == null ? null : -r.eval_cp, mate_in: r.mate_in == null ? null : -r.mate_in, pv: [deep.best, ...r.pv] };
+      }
+      return [...(best ? [best] : []), ...got.filter(r => r !== best && !deep.loses[r.uci])];
+    });
   }
 
   /** The position from the trained side's view: {win, pawns, mate}; `mate` signed, 0 when mated now. */
@@ -135,6 +149,8 @@ export class Positions {
 
   /** Win % the mover gives away playing `u` instead of the engine's best, as Trainer.loss() counts it. */
   loss(n, u) {
+    const deep = this.mistakes[n.key]?.loses[u];
+    if (deep) return deep;
     if (!n.losses.has(u)) {
       n.losses.set(u, (async () => {
         const ranks = await this.ranks(n);
@@ -152,7 +168,7 @@ export class Positions {
    * last of them: when that one is already too far behind, nothing is searched. */
   async good(n, u, tol = ALSO_OK) {
     const c = this.child(n, u);
-    if (!c) return false;
+    if (!c || this.mistakes[n.key]?.loses[u] > tol) return false;
     const ranks = await this.ranks(n), last = ranks.at(-1);
     if (!ranks.length || c.over || ranks.some(r => r.uci === u)) return await this.loss(n, u) <= tol;
     if (ranks.length === MULTIPV && ranks[0].win - last.win > tol) return false;
@@ -180,7 +196,7 @@ export class Positions {
       if (from && await this.loss(from, reply) >= PUNISH) out.source = 'punish';
       else if (s.total >= MIN_GAMES) {
         const top = s.moves[0], l = await this.loss(n, top.uci);
-        if (l <= POPULAR_OK || (top.share >= THEORY_SHARE && l < BOOK_MAX)) {
+        if (!this.mistakes[n.key]?.loses[top.uci] && (l <= POPULAR_OK || (top.share >= THEORY_SHARE && l < BOOK_MAX))) {
           [out.uci, out.source] = [top.uci, 'popular'];
           if (l > POPULAR_OK) out.theory = true;
         }

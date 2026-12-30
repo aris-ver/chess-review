@@ -331,9 +331,12 @@ export class Trainer {
     return out;
   }
 
+  /** The engine's move; where a deep search was made (opening-mistakes.js), its move. */
   async best(board) {
-    const [main] = await this.engine.evaluate(board), known = DEEP_MISTAKES[fenKey(fen(board))];
-    return known?.loses[main.best_move] ? known.best : main.best_move ?? null;
+    const known = DEEP_MISTAKES[fenKey(fen(board))];
+    if (known) return known.best;
+    const [main] = await this.engine.evaluate(board);
+    return main.best_move ?? null;
   }
 
   /** The trainer's view of the position after `history`; see the top of the file. */
@@ -397,9 +400,11 @@ export class Trainer {
       const top = s.total >= MIN_GAMES ? s.moves[0] : null;
       if (top) {
         // their move when the engine nearly agrees, or when it's theory (most of them choose it) and no
-        // blunder: the trainer teaches what you'll meet over the board, a gambit's theory included
+        // blunder: the trainer teaches what you'll meet over the board, a gambit's theory included. A listed deep
+        // mistake is never taught, however many play it
         const cand = uciOf(parseUci(board, top.uci)), l = await this.loss(board, cand);
-        if (l <= POPULAR_OK || (top.share >= THEORY_SHARE && l < BOOK_MAX)) [u, source] = [cand, 'popular'];
+        const listed = DEEP_MISTAKES[fenKey(fen(board))]?.loses[cand];
+        if (!listed && (l <= POPULAR_OK || (top.share >= THEORY_SHARE && l < BOOK_MAX))) [u, source] = [cand, 'popular'];
       }
       if (!u) u = await this.best(board);
     }

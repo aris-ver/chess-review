@@ -259,7 +259,9 @@ the endgame drills).
   so does a book move (15%+ of the strong players' games, short of a blunder: `judge()` says `book`), whatever the
   engine thinks of it: past the plain Danish's 3.c3, 4.Bc4 (70% of strong players) is right, not an inaccuracy.
   Moves that only a deep search sees through (5M nodes; the trainer's has 200,000) are listed with what they give away
-  in `js/server/opening-mistakes.js`: they are neither taught nor, when they are blunders, right.
+  in `js/server/opening-mistakes.js`: none is ever taught, however many strong players choose it (against the Fried
+  Liver's 4...Bc5 the answer is 5.Bxf7+, not 5.Nxf7), and the ones that are blunders aren't right either. The list
+  covers our positions on the lines the finder found in the 23 openings, not every position a drill can reach.
 - **Guided lines** (2026-12-29, the Danish first): Learn, for an opening with a file in `js/server/lessons/` (listed in
   its `index.js`; either side's openings), is a set of written lines, listed beside the drill under the file's own
   groups. `GET /api/trainer/guided` gives the tiles a light list (ids, names, gains, groups), `?id=w-danish` one
@@ -290,7 +292,8 @@ the endgame drills).
     are kept in `data/lessons/engine.jsonl`, so a stopped run goes on and a rerun gives the same lines.
     - **Our move** is Practice's (`Trainer.myMove` with no token), one per position however it is reached. One
       difference, a move Practice counts as right too: of moves about as good the one that is also right after the
-      opponent's other replies is taken (`system`).
+      opponent's other replies is taken (`system`). The listed deep mistakes (`opening-mistakes.js`) are left out
+      here too, and the list's best move is taught in their place.
     - **Coverage**: over the opponent's first 4 replies (Lichess 1000-1599), the share of games where the player knows
       a good move every time: the position is on a line, or the move they would play from habit is good there too
       (the `shadow`; checked with 150,000 nodes, all else has 500,000), or the game is already won (+3 with 2 pawns'
