@@ -492,7 +492,7 @@ body.otlisting .panel > .otbox { padding: 0; overflow: visible; }
 .otlists h2 { font-size: 15px; margin: 18px 0 8px; }
 .otmini { position: relative; display: block; flex: none; width: 104px; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--board-img, var(--dark)) center / 100% 100%; }
 .otmini i { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; background: center / 100% 100% no-repeat; transition: transform calc(.22s * var(--anim, 1)) ease-out; }
-.otcont { position: relative; display: flex; align-items: center; gap: 16px; margin: 16px 0 0; padding: 14px; background: var(--panel); border: 1px solid var(--accent); border-radius: 11px; }
+.otcont { display: flex; align-items: center; gap: 16px; margin: 16px 0 0; padding: 14px; background: var(--panel); border: 1px solid var(--accent); border-radius: 11px; }
 .otcont .ottext { flex: 1; } .otcont b { font-size: 19px; line-height: 1.25; }
 .ottext { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .ottext small, .ottext .desc { color: var(--muted); font-size: 13px; }
@@ -4249,19 +4249,23 @@ const otLastKey = o => `${o.side}|${o.uci.join(' ')}`;
 // how far its lines are, said in words: "Lines learned  5 of 12"
 const otDone = g => { const d = ogDone(), N = g.lines.length, n = g.lines.filter(l => d[l.id]).length;
   return `<span class="otrate"><span>Lines learned</span><b>${n === N ? `✓ All ${N}` : `${n} of ${N}`}</b></span>`; };
-// the puzzle packs' crown, once every line is flawless: in the corner of its tile and of "Carry on"
+// the puzzle packs' crown, once every line is flawless: in its tile's corner
 const otCrown = g => { const c = ogClean(); return g && g.lines.every(l => c[l.id]) ? '<span class="otcrown" role="img" aria-label="Flawless" title="Flawless: every line from memory, without a mistake">👑</span>' : ''; };
 // its two ratings, 1 to 5 (opening-info.js), to pick an opening by
 const otRates = i => [['Aggressive', i.aggressive], ['Difficulty', i.difficulty]].map(([t, v]) =>
   `<span class="otrate"><span>${t}</span><span class="otpips" role="img" aria-label="${v} out of 5" title="${v} out of 5">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</span></span>`).join('');
-// "Carry on": the opening you were last in, at its next line
+// "Carry on": the opening you were last in, at its next line to learn, else to make flawless. A flawless one is done:
+// another you have started and not made flawless takes its place, and with none there is no "Carry on"
 function otContHtml() {
   let last = null; try { last = localStorage.getItem('otLast'); } catch (e) {}
-  const o = otOpenings().find(x => otLastKey(x) === last); if (!o) return '';
-  const g = ogFor(o), next = ogNew(g);
+  const d = ogDone(), c = ogClean(), left = g => g.lines.find(l => !c[l.id]);
+  let o = otOpenings().find(x => otLastKey(x) === last); if (!o) return '';
+  if (ogFor(o) && !left(ogFor(o))) o = otOpenings().find(x => { const g = ogFor(x); return g && left(g) && g.lines.some(l => d[l.id]); });
+  if (!o) return '';
+  const g = ogFor(o), learn = ogNew(g), next = learn || (g && left(g));
   return `<div class="otcont"><span class="otmini" aria-hidden="true">${miniHtml(miniMoves(o.uci), o.side)}</span>
-    <span class="ottext"><small>Carry on where you were</small><b>${esc(o.name)}</b><span class="desc">${next ? `Next: ${esc(next.name)}` : g ? 'Every line learned. Keep it sharp with Practice' : 'Practice against real replies'}</span>${g ? otDone(g) : ''}</span>
-    <a class="otgo" href="${esc(otHash(o, next ? next.id : 'practice'))}">${next ? 'Continue' : 'Practice'}</a>${otCrown(g)}</div>`;
+    <span class="ottext"><small>Carry on where you were</small><b>${esc(o.name)}</b><span class="desc">${next ? `${learn ? 'Next' : 'Next to make flawless'}: ${esc(next.name)}` : 'Practice against real replies'}</span>${g ? otDone(g) : ''}</span>
+    <a class="otgo" href="${esc(otHash(o, next ? next.id : 'practice'))}">${next ? 'Continue' : 'Practice'}</a></div>`;
 }
 function otListHtml(tokenBox, tokenLine) {
   const card = (o, k) => {

@@ -389,7 +389,8 @@ the endgame drills).
 - **Page** (since 2026-12-30): three levels, each with its own address, so Back goes lesson, opening, list, Home. On the
   review screen (`body.openings.otrain`), everything drawn in `#otbox`. The body classes come off in `route()`.
   - **The list** (`#/openings/train`, `body.otlisting`, no board): White | Black; **Carry on where you were**, the opening
-    last started (`localStorage.otLast`) at its next line; a tile per opening: its position, its two
+    last started (`localStorage.otLast`) at its next line to learn, else its next to make flawless; once it is flawless,
+    another one started and not flawless yet, or no Carry on at all; a tile per opening: its position, its two
     ratings (Aggressive and Difficulty, 1 to 5; `js/server/opening-info.js`, by hand, all 23 offered openings) and
     "Lines learned" in words, or "Practice only for now". Pointed at or focused (a touch screen: the tile in the upper third), its board plays the opening and a usual continuation
     (`demo`), then goes back to the still; not with reduced motion. "More openings" at the foot holds the search (any
