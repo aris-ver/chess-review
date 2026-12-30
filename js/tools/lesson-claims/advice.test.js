@@ -53,9 +53,11 @@ test('the plan of an end is read from its words, and only from advice', () => {
 });
 
 test('the plan has to survive the best reply, or the end speaks of it', async () => {
-  const start = 'e2e4 e7e5 g1f3 b8c6 f1c4', d5 = `${start} d7d5`;
-  const book = { [start]: ['d7d5', 0, -3], [d5]: ['e4d5', 1, -4] };
-  const run2 = async end => { const s = set(end, []); return (await planFails(s, s.lines[0], engine(book))).map(r => r.said); };
-  assert.deepEqual(await run2('Castle next.'), ['"Castle" fails to d5: -4.0, and exd5 is +1.0']);
-  assert.deepEqual(await run2('Castle next. If Black pushes to d5, take it.'), []);
+  const start = 'e2e4 e7e5 g1f3 b8c6 f1c4';
+  const run2 = async (end, book) => { const s = set(end, []); return (await planFails(s, s.lines[0], engine(book))).map(r => r.said); };
+  const quiet = { [start]: ['a7a6', 0, -3], [`${start} a7a6`]: ['d2d4', 1, -4] };
+  assert.deepEqual(await run2('Castle next.', quiet), ['"Castle" fails to a6: -4.0, and d4 is +1.0']);
+  assert.deepEqual(await run2('Castle next, but answer 3...a6 with d4.', quiet), []);
+  // a pawn attacks the bishop: anyone sees that it has to be answered first
+  assert.deepEqual(await run2('Castle next.', { [start]: ['d7d5', 0, -3], [`${start} d7d5`]: ['e4d5', 1, -4] }), []);
 });
