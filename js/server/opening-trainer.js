@@ -41,6 +41,7 @@ import { pyRound } from '../core/py.js';
 import { NoEvalError, afterFromLine } from './explore.js';
 import { BadRequest } from './http.js';
 import { BANDS, ExplorerError, NoToken, bandLabel } from './lichess-explorer.js';
+import { DEEP_MISTAKES } from './opening-mistakes.js';
 import { TreeMissing } from './opening-trees.js';
 
 export const STRONG = [2000, 2200, 2500];  // whose moves your side copies once the line has run out
@@ -53,6 +54,8 @@ export const ALSO_OK = 2;                  // a move within this much win % of t
 export const BOOK_SHARE = 0.15;            // a move strong players choose this often is book: never judged a mistake
                                            // (a gambit's sacrifice is theory however the engine rates it), unless...
 export const BOOK_MAX = BLUNDER;           // ...it gives away this much win % or more
+export const THEORY_SHARE = 0.5;           // to be the move taught, though it gives away more than POPULAR_OK, it takes this
+                                           // much of their games: past the first moves 15% lets losing ones in
 export const PUNISH = MISTAKE;             // an opponent's move giving away this much is one to punish
 export const MAX_PLIES = 60;                // a drill (and Keep playing) stops here
 export const PUNISH_PLIES = 3;             // how much of the engine's line a wrong move's punishment plays
@@ -294,8 +297,14 @@ export class Trainer {
     }
   }
 
-  /** Win % the side to move gives away playing `u` rather than the engine's move. */
+  /** Win % the side to move gives away playing `u` rather than the engine's move; a move only a deep search sees through
+   * has its loss from the list (opening-mistakes.js). */
   async loss(board, u) {
+    const known = DEEP_MISTAKES[fenKey(fen(board))];
+    if (known) {
+      if (known.loses[u]) return known.loses[u];
+      if (known.best === u) return 0;
+    }
     const mover = board.turn, opp = mover === 'white' ? 'black' : 'white';
     const [main, ranks] = await this.engine.evaluate(board);
     const best = povWinPct(main.eval_cp, main.mate_in, mover, mover);
@@ -313,14 +322,19 @@ export class Trainer {
     const mover = board.turn, opp = mover === 'white' ? 'black' : 'white';
     const [main, ranks] = await this.engine.evaluate(board);
     const best = povWinPct(main.eval_cp, main.mate_in, mover, mover), out = [];
+    const loses = DEEP_MISTAKES[fenKey(fen(board))]?.loses ?? {};
     for (const r of ranks) {
+      if (loses[uciOf(parseUci(board, r.move))]) continue;
       const after = afterFromLine(ranks, r.move, main.nodes);
       if (after && best - povWinPct(after.eval_cp, after.mate_in, opp, mover) <= tol) out.push(uciOf(parseUci(board, r.move)));
     }
     return out;
   }
 
+  /** The engine's move; where a deep search was made (opening-mistakes.js), its move. */
   async best(board) {
+    const known = DEEP_MISTAKES[fenKey(fen(board))];
+    if (known) return known.best;
     const [main] = await this.engine.evaluate(board);
     return main.best_move ?? null;
   }
@@ -385,10 +399,12 @@ export class Trainer {
       strong = s.moves.slice(0, 4).map(m => ({ san: m.san, share: pyRound(m.share, 3) }));
       const top = s.total >= MIN_GAMES ? s.moves[0] : null;
       if (top) {
-        // their move when the engine nearly agrees, or when it's book (strong players' choice often enough) and no
-        // blunder: the trainer teaches what you'll meet over the board, a gambit's theory included
+        // their move when the engine nearly agrees, or when it's theory (most of them choose it) and no
+        // blunder: the trainer teaches what you'll meet over the board, a gambit's theory included. A listed deep
+        // mistake is never taught, however many play it
         const cand = uciOf(parseUci(board, top.uci)), l = await this.loss(board, cand);
-        if (l <= POPULAR_OK || (top.share >= BOOK_SHARE && l < BOOK_MAX)) [u, source] = [cand, 'popular'];
+        const listed = DEEP_MISTAKES[fenKey(fen(board))]?.loses[cand];
+        if (!listed && (l <= POPULAR_OK || (top.share >= THEORY_SHARE && l < BOOK_MAX))) [u, source] = [cand, 'popular'];
       }
       if (!u) u = await this.best(board);
     }
@@ -451,8 +467,9 @@ export class Trainer {
     const out = { uci: u, san: san(board, m), loss: pyRound(loss, 1), label, ok: !onLine && loss <= ALSO_OK,
                   line_move_ok: onLine && u !== line[ply] && loss < INACCURACY, punish: null, cost: null };
     // a book move (strong players choose it BOOK_SHARE of the time or more) is never a mistake however the engine
-    // rates it, short of a blunder: off the line it's right; on it, a fine move that isn't the line's (try again)
-    if (!out.ok && !out.line_move_ok && loss < BOOK_MAX && await this.bookShare(opening, board, u) >= BOOK_SHARE) {
+    // rates it, short of a blunder: off the line it's right; on it, a fine move that isn't the line's (try again).
+    // One a deep search refutes (opening-mistakes.js) is, however many play it
+    if (!DEEP_MISTAKES[fenKey(fen(board))]?.loses[u] && !out.ok && !out.line_move_ok && loss < BOOK_MAX && await this.bookShare(opening, board, u) >= BOOK_SHARE) {
       return onLine ? { ...out, label: 'good', line_move_ok: true, book: true } : { ...out, label: 'good', ok: true, book: true };
     }
     if (label === 'good') return out;

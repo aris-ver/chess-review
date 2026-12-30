@@ -44,7 +44,6 @@ export function openingText(r) {
     out.push('');
   }
   if (r.missed.length) out.push('## Biggest gaps left', '', ...r.missed.map(m => `- ${pc1(m.share)}: reply ${m.reply_no}${m.reply ? ` ${m.reply}` : ''}, \`${m.fen}\``), '');
-  if (r.practice_differs.length) out.push('## Where Practice shows another move', '', ...r.practice_differs.map(d => `- ${d.taught}, Practice ${d.practice}: \`${d.fen}\``), '');
   if (r.written) {
     out.push('## Against the written lines', '');
     for (const w of r.written) {
