@@ -258,7 +258,7 @@ export default {
         ['h5', 'Now go at the king. The pawn attacks g4, and your rook stands behind it.', ['h5g4', 'h8h3'], ['attacks h5 g4', 'if gxh5 Rxh5: attacks Rh5 h3']],
       ],
       end: 'You have the better game: the pawns in front of White\'s king have moved, and yours attacks g4. If 12.gxh5, your queen goes to h4. If White trades on c6, take back with the pawn.',
-      claims: { gain: ['attacks h5 g4'], end: ['better you 0.7', 'attacks h5 g4', 'if 12.gxh5: best 12...Qh4', 'if 12.Bxc6+: best 12...bxc6'] },
+      claims: { gain: ['attacks h5 g4'], end: ['better you 0.7', 'attacks h5 g4', 'if 12.gxh5: alternative 12...Qh4', 'if 12.Bxc6+: best 12...bxc6'] },
     },
     {
       id: 'carob-ex-h3', branch: 'ex', name: 'White attacks your bishop before castling: 6.h3', show: 12,
@@ -320,7 +320,7 @@ export default {
         ['Bd7', 'Break the pin and guard the knight. Now it can take on e5.', ['c6e5'], ['not pins Bb5 c6 e8', 'guards Bd7 c6', 'attacks Nc6 e5']],
         ['Qf3', 'White threatens mate on f7. 6.Nxd7 is better.', ['f3f7', 'e5f7'], ['threat mate Qxf7', 'improves 6.Nxd7', 'hangs Ne5', 'mistake'], 'open'],
         ['Nxe5', 'Take the knight. It was the piece behind the mate, and yours now guards f7.', ['e5f7', 'e5f3'], ['wins knight', 'guards Ne5 f7', 'stops mate Qxf7', 'attacks Ne5 f3']],
-        ['Bxd7+', 'White trades bishops, with check.', [], ['check Bd7']],
+        ['Bxd7+', 'White trades bishops, with check. 7.Qxd5 is better.', [], ['check Bd7', 'improves 7.Qxd5']],
         ['Qxd7', 'Take back with the queen, so your knight stays on e5 and keeps guarding f7.', ['e5f7', 'e5f3'], ['guards Ne5 f7', 'attacks Ne5 f3']],
         ['Qe2', 'The queen steps away and attacks your knight.', ['e2e5'], ['attacks Qe2 e5']],
         ['Nc6', 'Back to safety.', [], ['safe Nc6']],
@@ -474,7 +474,7 @@ export default {
     },
     {
       id: 'carob-f3', branch: 'f3', name: 'White guards with a pawn: 3.f3', show: 12,
-      gain: 'Win the queen',
+      gain: 'Trap the queen',
       moves: [
         ...D4,
         ['f3', 'White guards e4 with a pawn. That keeps the centre, but it weakens the king: h4 to e1 is a clear line once the pawn has moved.', ['f3e4', 'h4e1'], ['guards f3 e4', 'if dxe4 fxe4 e5 dxe5 Qh4+: check Qh4', 'if dxe4 fxe4 e5 dxe5 Qh4+: attacks Qh4 e1']],
@@ -494,8 +494,8 @@ export default {
         ['Qxc5', 'White\'s queen has no way out, so she takes your bishop first.', [], ['before: trapped Qd4'], 'open'],
         ['Nxc5', 'Take her.', [], ['before: hangs Qc5']],
       ],
-      end: 'You have a queen for a bishop, but don\'t castle yet. After 11.Be3 play 11...Ne6, and after 11.e5 play 11...Nd5. The better 9.Ne2 is met by 9...Bc5: you keep the extra pawn.',
-      claims: { gain: ['wins queen for bishop since 9...Bc5'], end: ['material +queen -bishop', 'if 11.Be3: alternative 11...Ne6', 'if 11.e5: alternative 11...Nd5', 'if 11.e5: attacks e5 f6', 'if 11.Be3 O-O: legal Bxc5', 'improves 9.Ne2', 'alternative 9.Ne2 Bc5', 'if 9.Ne2 Bc5: material +pawn'] },
+      end: 'You took the queen and are winning, but don\'t castle yet. After 11.Be3 play 11...Ne6, and after 11.e5 play 11...Nd5. The better 9.Ne2 is met by 9...Bc5: you keep the extra pawn.',
+      claims: { gain: ['winning you', 'at 9...Bc5: trapped Qd4'], end: ['winning you', 'at 9...Bc5: trapped Qd4', 'if 11.Be3: alternative 11...Ne6', 'if 11.e5: alternative 11...Nd5', 'if 11.e5: attacks e5 f6', 'if 11.Be3 O-O: legal Bxc5', 'improves 9.Ne2', 'alternative 9.Ne2 Bc5', 'if 9.Ne2 Bc5: material +pawn'] },
     },
     {
       id: 'carob-bc4-bb3', branch: 'bc4', name: 'The bishop steps back: 4.Bb3', show: 12,
