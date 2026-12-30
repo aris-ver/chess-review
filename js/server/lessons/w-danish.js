@@ -783,7 +783,7 @@ export default {
         ['O-O', 'Castle too, so your rooks can join in.'],
       ],
       end: 'You are a little better: your pawns on d4 and e5 take space. If Black takes on e5, play 12.Ba3 first: it attacks the rook on f8. After 11...Bd7, 12.Ng5 threatens mate on h7.',
-      claims: { end: ['better you 0.5', 'attacks d4 c5', 'if dxe5: alternative 12.Ba3 e4 13.Bxf8', 'if dxe5 Ba3: attacks Ba3 f8', 'if 11...Bd7: best 12.Ng5', 'if 11...Bd7 12.Ng5: threat mate Qxh7'] },
+      claims: { end: ['better you 0.5', 'attacks d4 c5', 'if dxe5: alternative 12.Ba3', 'if dxe5 Ba3: attacks Ba3 f8', 'if 11...Bd7: best 12.Ng5', 'if 11...Bd7 12.Ng5: threat mate Qxh7'] },
     },
     {
       id: 'danish-no-d5', branch: 'd5', name: 'Black hits back with 3...d5', show: 9,
