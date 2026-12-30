@@ -31,6 +31,10 @@ finds a file that isn't listed yet.
 - `show`: how many plies are shown with arrows; your moves after that are yours to find (three at least).
 - a move: `[san, note, arrows, claims]`. Arrows are from-to pairs: what yours threatens or prepares, what theirs
   threatens. `[]` when there are claims but no arrows.
+- `open`: a fifth part of a move of theirs, `[san, note, arrows, claims, 'open']`. In the part of a line that is yours to
+  find, a note on their move waits for a Hint, as it may give the answer away. An open one is said at once, in the replay too.
+  Any move of theirs that looks strange needs one: giving a rook for a bishop, not taking a piece that looks free. Say what
+  the obvious move would have run into, and don't name your answer.
 - `gives: { '4.Bc4': 'the gambit: a third pawn' }` (beside `uci`): a shown move of yours that gives away more than 0.6 on
   purpose, and why. Above 1.5 it's a blunder, whatever the reason. It counts for that move in every line, and is listed. A move to find can't be excused.
   One of the opening's own moves (in `uci`) may cost up to 2.0: the Stafford's 3...Nc6. Say in the text what it costs.

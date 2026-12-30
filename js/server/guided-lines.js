@@ -26,7 +26,7 @@ export function playSans(sans) {
 }
 
 /** A lesson file as the code uses it: {id, uci: [...], side, gives, branches, lines}, each line with its branch's `group` and
- * its moves as {san, uci, note, arrows, claims}; `claims` stay on this side (summary, lessonsOf). */
+ * its moves as {san, uci, note, arrows, claims}, `open` too where the note is said at once; `claims` stay on this side (summary, lessonsOf). */
 export function prepare(id, { uci, side, gives = {}, branches, lines }) {
   return {
     id, uci: uci.split(' '), side, gives, branches,
@@ -34,7 +34,7 @@ export function prepare(id, { uci, side, gives = {}, branches, lines }) {
       const { uci: played } = playSans(l.moves.map(m => m[0])), branch = branches.find(b => b.id === l.branch);
       if (!branch) throw new Error(`${l.id}: no branch ${l.branch}`);
       return { ...l, group: branch.group ?? null,
-               moves: l.moves.map(([s, note, arrows = [], claims = []], i) => ({ san: s, uci: played[i], note, arrows, claims })) };
+               moves: l.moves.map(([s, note, arrows = [], claims = [], open = ''], i) => ({ san: s, uci: played[i], note, arrows, claims, ...(open === 'open' && { open: true }) })) };
     }),
   };
 }

@@ -877,6 +877,96 @@ def test_the_home_mark_shows_no_ring_when_tapped(site, pwr, engine):
         ctx.close()
 
 
+DANISH = "#/openings/train?o=e2e4,e7e5,d2d4,e5d4,c2c3,d4c3,f1c4,c3b2,c1b2&c=white&l="
+OT_MINE = "() => !ot.busy && !ot.wrong && ot.pos && (ot.pos.mine || ot.pos.end)"
+
+
+def lesson(browser, site, line: str):
+    """A lesson of the Danish open, animations at their fastest: (context, page)."""
+    ctx = browser.new_context(user_agent=LITE, viewport={"width": 1280, "height": 900})
+    page = ctx.new_page()
+    page.goto(site)
+    ready(page)
+    page.evaluate("h => { setAnimSpeed(3); location.hash = h; }", DANISH + line)
+    page.wait_for_function("l => typeof ot !== 'undefined' && ot.started && ot.g && ot.g.line.id === l", arg=line, timeout=60_000)
+    return ctx, page
+
+
+def click_move(page, uci: str) -> None:
+    """A move as a player makes it: the piece's square clicked, its legal squares shown, then where it goes."""
+    box = page.locator("#boardbox").bounding_box()
+    s = box["width"] / 8
+    for n, sq in enumerate((uci[:2], uci[2:4])):
+        page.mouse.click(box["x"] + ("abcdefgh".index(sq[0]) + .5) * s, box["y"] + (8.5 - int(sq[1])) * s)
+        if n == 0:
+            page.wait_for_function("u => (state.legal || []).some(x => x.startsWith(u))", arg=uci, timeout=5000)
+
+
+def play_line(page, until: str | None = None, wrong: dict | None = None) -> None:
+    """The lesson's moves clicked, up to your move `until` (not played) or the end; wrong: {ply: a move to play there first}."""
+    while True:
+        page.wait_for_function(OT_MINE, timeout=30_000)
+        n, m = page.evaluate("[state.game.moves.length, (ot.g.line.moves[state.game.moves.length] || {}).uci]")
+        if m is None or m == until:
+            return
+        if wrong and n in wrong:
+            click_move(page, wrong.pop(n))
+            page.wait_for_function("ot.wrong", timeout=60_000)
+            page.click("#otbox .otbtns button:has-text('Try again'), #otbox button:has-text('Try again')")
+            page.wait_for_function("n => !ot.wrong && state.game.moves.length === n && ot.pos.mine", arg=n)
+        click_move(page, m)
+        page.wait_for_function("n => state.game.moves.length > n", arg=n, timeout=10_000)
+
+
+def test_a_lesson_takes_en_passant_from_the_board(site, browser):
+    """The Danish's 10.exd6 e.p. clicked on the board: the page's own positions have the en passant square (they had
+    none, so the lesson could not be finished, and the position copied from it had lost the move)."""
+    ctx, page = lesson(browser, site, "danish-3-nf6-ne4")
+    try:
+        play_line(page, until="e5d6")
+        assert page.evaluate("currentFen().split(' ')[3]") == "d6"
+        click_move(page, "e5d6")
+        page.wait_for_function("state.game.moves.some(m => m.uci === 'e5d6')")
+        assert not page.evaluate("!!parseFen(state.game.moves.find(m => m.uci === 'e5d6').fen).d5")
+        # only where a pawn may really take: none beside it, or the king left in check
+        ep = "([f, u]) => applyMove(f, u).fen.split(' ')[3]"
+        for fen, uci, want in [
+            ("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e2e4", "-"),
+            ("4k3/8/8/8/3p4/8/4P3/4K3 w - - 0 1", "e2e4", "e3"),
+            ("4k3/8/8/8/3p4/8/4P3/4K3 w - - 0 1", "e2e3", "-"),
+            ("8/8/8/8/k2p3R/8/4P3/4K3 w - - 0 1", "e2e4", "-"),
+        ]:
+            assert page.evaluate(ep, [fen, uci]) == want, (fen, uci)
+    finally:
+        ctx.close()
+
+
+def test_a_mistake_in_a_replay_is_taken_back_and_a_flawless_one_gets_a_star(site, browser):
+    """Learn, then the replay from memory: a mistake is put right on the spot and the line goes on to its end (finished, a
+    tick); the replay again with none is flawless (a star). A strange move of theirs says why, in both."""
+    ctx, page = lesson(browser, site, "danish-3-nf6-d5")
+    try:
+        play_line(page, until="f6")      # (no such move: to the end)
+        page.click("#otbox button:has-text('Replay it from memory')")
+        page.wait_for_function("ot.g.phase === 'replay' && state.game.moves.length === 0")
+        nth = page.evaluate("ot.g.line.moves.findIndex((m, i) => i > 10 && i % 2 === 0)")
+        play_line(page, until="d5f6", wrong={nth: "d1h5"})
+        assert "best way out of the check" in page.text_content("#otbox")
+        play_line(page)
+        assert "Line finished" in page.text_content("#otbox") and "one mistake" in page.text_content("#otbox")
+        assert page.evaluate("[localStorage.otThrough, localStorage.otGuided || null]") == ['{"danish-3-nf6-d5":1}', None]
+        page.click("#otbox button:has-text('Replay for flawless')")
+        page.wait_for_function("state.game.moves.length === 0")
+        play_line(page)
+        assert "Flawless" in page.text_content("#otbox")
+        assert page.evaluate("localStorage.otGuided") == '{"danish-3-nf6-d5":1}'
+        page.click("#otbox button:has-text('All lines')")
+        page.wait_for_selector(".ogline .ogtick .star", state="attached", timeout=30_000)
+        assert "1 of 30" in page.evaluate("otMeter(ogAt())")
+    finally:
+        ctx.close()
+
+
 START_AT = """() => { const b = document.querySelector('.ovfoot .ovstart'), r = b && getComputedStyle(b.parentNode).display !== 'none' && b.getBoundingClientRect();
     return r && { id: b.id, disabled: b.disabled, bottom: r.bottom, nav: document.querySelector('.panel .nav').getBoundingClientRect().top }; }"""
 NOTICE = "() => (document.getElementById('web-loading') || {}).textContent || ''"

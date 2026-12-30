@@ -273,10 +273,14 @@ the endgame drills).
     `OG_READ_MS`; then their reply comes by itself and the reason stays under the message through your next turn. A
     mistake (judged as below, with the line's own moves as the line) shows what it costs and their answer; the right move and why
     come when asked for. Hint: what their last move does and the piece to move, then the answer.
-  - **Replay**: the same line from memory, no arrows, no Hint, no Play from here. Any mistake starts the
-    replay again (its right move and the reason a press away). Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A clean
-    replay is a line learned (`localStorage.otGuided`, by line id), then Next line: the same variation, then the same
+  - **Replay**: the same line from memory, no arrows, no Hint, no Play from here. A mistake is taken back
+    (**Try again**, or Show me the move) and the line goes on. Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A replay
+    without a mistake is flawless, a star in the list (`localStorage.otGuided`, by line id); one with mistakes put right
+    is finished, a tick (`otThrough`), and offers the replay again. Either counts as learned. Then Next line: the same variation, then the same
     group, then any. A move that couldn't be judged (no connection, no engine) is not a mistake either.
+  - **Their strange moves** say why at once, without a Hint and in the replay too (a move marked `open` in the file): a
+    rook given for a bishop, a loose piece not taken. **Tips**: where a natural reply to your move loses a lot, that
+    move's text says what it runs into, with one arrow.
   - **The opening's own moves** (`otOpenAt`: your moves within the plies every line shares, `own`; the Danish's 1.e4, 2.d4, 3.c3)
     have their arrows and reasons only in the opening's first lesson. With a line of it learned (`otGuided`), later lessons, and going through a
     learned one again, ask for them by name ("Start the Danish Gambit"); the reason comes once the move is played. After them
@@ -361,7 +365,7 @@ the endgame drills).
 - **A wrong move among the opening's own moves** (`otStray`; lessons, replays, and Practice while the game is still on them): not judged, no
   request, nothing about what it costs. It goes straight back: "a3 leaves the Danish Gambit. Try again." The same
   position missed a second time lights the piece to move, a third time draws the arrow; the count starts again at the next move. No buttons: the board is
-  ready. Practice still counts the miss, and a replay still starts again once the right move is found. Another order of
+  ready. Practice still counts the miss, and a replay with one isn't flawless. Another order of
   the opening's moves is a wrong move too. Once the opponent has left the opening, moves are judged as above. The
   work ahead isn't asked for while your next turn is one of these moves too.
 - **Nothing on their turn**: while their move comes the board shows only the last move; no arrows of their replies
@@ -402,7 +406,7 @@ the endgame drills).
     is scrolled into view inside the panel, never the page.
   - **Looking back** (‹, ←, or a written move): that move and its reason, **Carry on**, and **Play from here**, which takes the line up
     again from there (not in a replay).
-  - **The end** of a lesson: Replay it from memory | See it again; after a clean replay Next line | All lines; every line
+  - **The end** of a lesson: Replay it from memory | See it again; after a flawless replay Next line | All lines, after one with mistakes Replay for flawless | Next line; every line
     learned, Practice | All lines. Of a line in Practice: how it went ("Line done: 2 misses (Nf3, Ba6)"), the stats, Next line | Keep playing.
   - **⋯**: Restart line, All moves (with Play through), All lines, Flip board, Layout, the opponent level (Practice), Sound, Settings. Going to
     Settings keeps the lesson as it stands (`otKeep`), and Back returns to it.
