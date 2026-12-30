@@ -3119,7 +3119,7 @@ const otTree = o => !!o && (o.tree !== undefined ? o.tree : [...ot.list, ...ot.g
 const otOpenings = () => [...ot.list, ...ot.gambits];
 // the positions you missed, by opening, side and moves: their replies come up more often (kept in this browser)
 const otKey = hist => `${ot.opening ? ot.opening.uci.join('') : ''}|${ot.side}|${hist.join(' ')}`;
-function otMisses() { try { return JSON.parse(localStorage.getItem('otMisses') || '{}'); } catch (e) { return {}; } }
+function otMisses() { try { return JSON.parse(localStorage.getItem('otMisses')) || {}; } catch (e) { return {}; } }
 function otSaveMisses(m) { try { localStorage.setItem('otMisses', JSON.stringify(m)); } catch (e) {} }
 
 function otGame() {
@@ -3134,7 +3134,7 @@ function otGame() {
 // it starts at once), its moves; &c= (the side), &p= (whose rating sets the level). None: the list, the openings for White and for Black
 async function showOpeningTrainer(q) {
   stopSandboxStream(); stopPolling(); stopPlay();
-  const here = location.hash, l = q.get('l') || (q.get('m') ? 'go' : ''), m = (q.get('o') || q.get('m') || '').split(',').filter(Boolean), c = q.get('c');
+  const here = location.hash, l = q.get('l') || (q.get('m') ? 'go' : ''), m = (q.get('o') || q.get('m') || '').split(',').filter(u => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u)), c = q.get('c');
   const side = c === 'black' || c === 'white' ? c : (m.length % 2 ? 'white' : 'black'), k = m.join(' ');
   // the one picked in the list, or the listed one with these moves; else a line of your own
   const find = () => [...ot.list, ...ot.gambits, ot.opening].find(o => o && o.side === side && o.uci.join(' ') === k);
@@ -3347,7 +3347,7 @@ const otOpenName = () => ot.opening.name === 'Your line' ? 'your line' : `the ${
 function otStray(uci) {
   const n = state.game.moves.length, prov = applyMove(currentFen(), uci), san = prov ? prov.san : uci, shown = () => ot.g ? ogShown(n) : ot.reveal;
   ot.tries++;
-  if (ot.g) { if (ot.g.phase === 'replay') ot.g.failed = true; } else { otMiss(); ot.lineMisses.push(san); }
+  if (ot.g) { if (ot.g.phase === 'replay') ot.g.failed = true; } else { if (!ot.missed) ot.lineMisses.push(san); otMiss(); }
   if (!ot.slips.some(x => x.n === n && x.san === san)) ot.slips.push({ n, san });
   if (!shown() && ot.tries >= 2) { if (ot.tries >= 3) { if (ot.g) ot.reveal = true; else otReveal(); } else ot.hinted = true; }
   play('illegal');
@@ -3585,7 +3585,6 @@ function otAccept(hit, onBoard = false) {
   otSay('ok', `<span class="otflash">${ot.flash}</span>`, 'Correct');
   otAdvance();
 }
-const OT_MARK = { inaccuracy: '?!', mistake: '?', blunder: '??' };
 // "3." before White's move at index i of the game, "3..." before Black's
 const otLab = (i, san) => `${otNum(i)}${i % 2 ? '' : ' '}${san}`;      // 3. c3 | 3...dxc3
 const otNum = i => i % 2 ? `${(i + 1) / 2}...` : `${i / 2 + 1}.`;
@@ -3616,7 +3615,7 @@ async function otMove(uci) {
   if (gen !== ot.gen || !otLive()) return;
   ot.busy = false; ot.judging = false; state.exploring = false;
   if (d && d.ok) { otAccept({ uci: d.uci, san: d.san, book: !!d.book }, true); return; }    // off the line and as good: right
-  if (d) { ot.lineMisses.push(san); otMiss(hist); }
+  if (d) { if (!ot.missed) ot.lineMisses.push(san); otMiss(hist); }
   if (!d || d.label === 'good') {
     // a fine move, just not this one: straight back, nothing played against it, not a try used up (but a miss: what's
     // drilled is the line). No judgment to be had (the connection, the engine): not even a miss
@@ -3797,7 +3796,7 @@ function otPremoveDown(e, sq) {
 // your last found move does, said until your next one}
 const ogAt = () => ot.opening ? ot.guided.find(x => x.side === ot.side && x.uci.join(' ') === ot.opening.uci.join(' ')) || null : null;
 const ogSet = () => ot.mode === 'learn' ? ogAt() : null;
-function ogDone() { try { return JSON.parse(localStorage.getItem('otGuided') || '{}'); } catch (e) { return {}; } }
+function ogDone() { try { return JSON.parse(localStorage.getItem('otGuided')) || {}; } catch (e) { return {}; } }
 const ogMine = n => (n % 2 === 0) === (ot.side === 'white');
 function ogStart() { ogBegin(ogSel(ogSet()), 'learn'); }
 // an opening's lessons in full, asked for once, when it's opened (the list has their names only). False: not there
@@ -3864,7 +3863,8 @@ function ogTurn() {
   const shown = ogShown(n), replay = G.phase === 'replay';
   const more = { they: last ? `${otThem()} played <b>${esc(last.san)}</b>.${shown || ot.hinted ? ` ${esc(last.note)}` : ''}` : '', why: ot.hinted || shown ? '' : G.why };
   if (!shown && !replay && otOpenAt(n)) otSay('', ot.hinted ? 'Move the lit piece.' : n > 1 ? '' : 'You know its first moves, so no arrows for them.', n > 1 ? 'What comes next in the opening?' : `Start ${otOpenName()}`, [], more);
-  else if (replay && G.failed) otSay('', esc(m.note), `The move is ${m.san}`, [['og-again', 'Start the replay again', true, otRestart]], more);
+  else if (replay && G.failed && ot.reveal) otSay('', esc(m.note), `The move is ${m.san}`, [['og-again', 'Start the replay again', true, otRestart]], more);
+  else if (replay && G.failed) otSay('', 'Find the right move, and the replay starts again.', 'Try again', [['og-again', 'Start the replay again', true, otRestart]], more);
   else if (shown) otSay('', esc(m.note), `Play ${m.san}`, [], more);
   // your first move (as Black, after theirs): what a replay is
   else if (replay) otSay('', n > 1 ? '' : 'The same line from memory: no arrows and no hints. One mistake and it starts again.', n > 1 ? 'Your move' : 'Replay the line', [], { ...more, why: n > 1 ? otFlash() : '' });
@@ -4178,12 +4178,12 @@ function otContHtml() {
   const g = ogFor(o), next = ogNew(g);
   return `<div class="otcont"><span class="otmini" aria-hidden="true">${miniHtml(miniMoves(o.uci), o.side)}</span>
     <span class="ottext"><small>Carry on where you were</small><b>${esc(o.name)}</b><span class="desc">${next ? `Next: ${esc(next.name)}` : g ? 'Every line learned. Keep it sharp with Practice' : 'Practice against real replies'}</span>${g ? otMeter(g) : ''}</span>
-    <a class="otgo" href="${otHash(o, next ? next.id : 'practice')}">${next ? 'Continue' : 'Practice'}</a></div>`;
+    <a class="otgo" href="${esc(otHash(o, next ? next.id : 'practice'))}">${next ? 'Continue' : 'Practice'}</a></div>`;
 }
 function otListHtml(tokenBox, tokenLine) {
   const card = (o, k) => {
     const g = ogFor(o), i = o.info;
-    return `<a class="card otcard" href="${otHash(o)}" data-k="${k}"><span class="otmini" aria-hidden="true">${miniHtml(miniMoves(o.uci), o.side)}</span>
+    return `<a class="card otcard" href="${esc(otHash(o))}" data-k="${k}"><span class="otmini" aria-hidden="true">${miniHtml(miniMoves(o.uci), o.side)}</span>
       <span class="ottext"><span class="who">${esc(o.name)}</span><span class="desc">${esc(i ? i.style : '')}</span>${g ? otMeter(g) : '<small>Practice only for now</small>'}</span></a>`;
   };
   // the ones with lessons first in each group
@@ -4229,7 +4229,7 @@ const OT_SHARP = ['Very calm', 'Calm', 'Balanced', 'Sharp', 'Very sharp'], OT_HA
 // lines only the group with the next one is open
 function otPageHtml(tokenBox) {
   const o = ot.opening, g = ogAt(), i = o.info, d = ogDone(), next = ogNew(g), need = otNeed();
-  const go = l => need ? 'role="link" aria-disabled="true"' : `href="${otHash(o, l)}"`;
+  const go = l => need ? 'role="link" aria-disabled="true"' : `href="${esc(otHash(o, l))}"`;
   const row = l => `<a class="ogline${d[l.id] ? ' ok' : ''}${l === next ? ' next' : ''}" ${go(l.id)}><span class="ogtick${d[l.id] ? ' ok' : ''}"${d[l.id] ? ' role="img" aria-label="Learned"' : ' aria-hidden="true"'}>${d[l.id] ? '✓' : ''}</span><span>${esc(l.name)}</span><small>${esc(l.gain)}</small></a>`;
   const groups = !g ? [] : [...new Set(g.lines.map(l => l.group))].map(t => [t || 'Lines', g.lines.filter(l => l.group === t)]);
   const lines = groups.map(([t, ls]) => `<details class="otgroup"${g.lines.length <= 8 || ls.includes(next) ? ' open' : ''}><summary><span>${esc(t)}</span><span class="otmeter" aria-hidden="true"><i style="width:${100 * ls.filter(l => d[l.id]).length / ls.length}%"></i></span><small>${ls.filter(l => d[l.id]).length} of ${ls.length}</small></summary>${ls.map(row).join('')}</details>`).join('');
