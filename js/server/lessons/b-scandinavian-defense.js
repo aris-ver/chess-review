@@ -229,7 +229,7 @@ export default {
       gain: 'Win a pawn',
       moves: [
         ...D4,
-        ['Nc3', 'The knight attacks your queen, but nothing new guards d4.', ['c3d5'], ['attacks Nc3 d5', 'only Qd1 guards d4']],
+        ['Nc3', 'The knight attacks your queen, but nothing new guards d4. That is a mistake: 4.Nf3 is better, as it guards the pawn.', ['c3d5'], ['attacks Nc3 d5', 'only Qd1 guards d4', 'mistake', 'improves 4.Nf3', 'if 4.Nf3: guards Nf3 d4']],
         ['Qxd4', 'Then take the pawn. It is attacked twice and guarded once.', ['c6d4'], ['before: attacked d4 2', 'before: guarded d4 1']],
         ['Qxd4', 'White trades queens.'],
         ['Nxd4', 'Take back. The knight also threatens to take on c2, with a fork of king and rook.', ['d4c2'], ['if -- Nxc2+: fork Nc2 e1 a1', 'threat Nxc2+']],
@@ -247,7 +247,7 @@ export default {
     },
     {
       id: 'scandi-d4-be2', branch: 'd4', name: 'White develops with 5.Be2', show: 12,
-      gain: 'Win the d4 pawn',
+      gain: 'Take the d4 pawn and trade pieces',
       moves: [
         ...D4_NF3,
         ['Be2', 'White breaks the pin and gets ready to castle.', [], ['not pins Bg4 f3 d1']],
@@ -263,8 +263,8 @@ export default {
         ['Qxe2', 'White takes back, and nothing guards the knight.', [], ['undefended Nd4']],
         ['Qxd4', 'Take the knight. You are a pawn up.', [], ['before: hangs Nd4', 'material +pawn']],
       ],
-      end: 'You are a pawn up, but White\'s pieces come out fast: after 11.Nc3 play 11...Nf6 and get your bishop and rook out before anything else. White should hit your queen with 7.c4 instead of castling: go to e4 with her, and the game is about equal.',
-      claims: { gain: ['wins pawn since 7...exd4'], end: ['material +pawn', 'alternative 11.Nc3 Nf6', 'improves 7.c4', 'if 7.c4: attacks c4 d5', 'alternative 7.c4 Qe4', 'if 7.c4 Qe4: equal'] },
+      end: 'You took a pawn, but White can get it back, and the game is about equal. After 11.Nc3 Nf6 12.Nb5 the knight attacks your queen and a7. Go to d3 with the queen, and offer a trade. White should hit your queen with 7.c4 instead of castling: go to e4 with her, and it is level there too.',
+      claims: { gain: ['before: hangs Nd4'], end: ['equal', 'alternative 11.Nc3 Nf6 12.Nb5 Qd3', 'if 11.Nc3 Nf6 12.Nb5: attacks Nb5 d4 a7', 'if 11.Nc3 Nf6 12.Nb5 Qd3: attacks Qd3 e2', 'improves 7.c4', 'if 7.c4: attacks c4 d5', 'alternative 7.c4 Qe4', 'if 7.c4 Qe4: equal'] },
     },
     {
       id: 'scandi-d4-nf3-nc3', branch: 'd4', name: 'White guards the pawn, then plays 5.Nc3', show: 14,
@@ -311,7 +311,7 @@ export default {
         ['e5', 'Take your share of the centre and open the way for your bishop.', [], ['opens Bf8 c5']],
         ['d4', 'White opens the centre while you are behind in development.', ['d4e5'], ['attacks d4 e5']],
         ['exd4', 'Take it. Trades suit the side with the extra pawn.'],
-        ['Nxd4', 'White takes back.'],
+        ['Nxd4', 'White takes back. 8.Rg1 is better: it attacks your queen first.', [], ['improves 8.Rg1', 'if 8.Rg1: attacks Rg1 g6']],
         ['Bc5', 'Develop with an attack on the knight.', ['c5d4'], ['attacks Bc5 d4']],
       ],
       end: 'You are a pawn up, and castling short isn\'t possible while your queen looks down the g-file. Get your pieces out next: ...Ne7, castle, then the other knight. If White blocks with 4.Ne2 instead, take the other pawn with 4...Qxc4.',
