@@ -16,6 +16,13 @@ reaches the others. If two browsers disagree at the same time, pinned wins. **A 
 on the others too, with the reviews made there** (they exist only in that browser), unless a job is running on it at
 that moment. Local-only state (the "new games" flags) is not synced.
 
+## Opening lessons
+
+The trainer's record (`js/server/lesson-progress.js`: lines learned, positions missed in Practice, the last opening) syncs
+as `lesson_progress.jsonl`, one line `{id, ts, v}` per id. Where two devices differ, a flawless line wins, else the value set
+last. The Worker hides the file from an app that doesn't send `lessons: true`, so an older one can't delete it. Until
+2026-12 the record was in the page's localStorage; the page moves that in the first time the trainer opens (`otMoveIn`).
+
 ## Personal puzzles
 
 The puzzles made from a synced profile's games travel as `profiles/<id>/own_puzzles.jsonl`, so a phone plays the

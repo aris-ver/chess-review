@@ -10,6 +10,8 @@
 //   GET  /api/trainer/guided          {guided: [{id, uci, side, own, lines}]}: the openings with lessons, and each line's
 //                                     id, name, gain, branch and group (guided-lines.js, summary)
 //   GET  /api/trainer/guided?id=      {id, lines}: that opening's lines in full, for Learn (lessonsOf); 404 without any
+//   GET  /api/trainer/progress        {progress: {id: value}}: the lines learned, the positions missed, the last opening
+//   POST /api/trainer/progress        {set: {id: value | null}}: some of them set (lesson-progress.js)
 //   GET  /api/trainer/token           {set: bool}: whether a Lichess API token is saved (the explorer needs one)
 //   POST /api/trainer/token           {token}: checked with Lichess, then saved (TOKEN_FILE); {token: ''} forgets it
 //   POST /api/trainer/position        {line, side, band, history, stay_in_book?, extra?}: the trainer's view of the
@@ -29,6 +31,7 @@ import { fenKey } from '../core/fen.js';
 import { NoEvalError, robustMultipv } from './explore.js';
 import { lessonsOf, summary } from './guided-lines.js';
 import { BadRequest, badInput, json, jsonBody } from './http.js';
+import * as progress from './lesson-progress.js';
 import { ExplorerError, LichessExplorer, NoToken } from './lichess-explorer.js';
 import { LESSONS, allLessons, loadLessons } from './lessons/index.js';
 import { MAX_PLIES, OFFERED_GAMBITS, Trainer, openings, replay } from './opening-trainer.js';
@@ -142,6 +145,16 @@ export async function handle(router, method, url, body) {
       return json({ guided: all.map(summary) });
     }
     return LESSONS.includes(id) ? json(lessonsOf(await loadLessons(id))) : json({ error: 'no lessons for that opening' }, 404);
+  }
+  if (what === 'progress' && (method === 'GET' || method === 'POST')) {
+    const db = await env.store.progress();
+    try {
+      if (method === 'POST') progress.set(db, jsonBody(body).set);
+    } catch (e) {
+      if (badInput(e)) return json({ error: e.message }, 400);
+      throw e;
+    }
+    return json({ progress: progress.all(db) });
   }
   if (method === 'GET' && what === 'token') return json({ set: !!(await readToken(env.files)) });
   if (method === 'POST' && what === 'token') {

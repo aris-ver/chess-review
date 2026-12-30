@@ -275,8 +275,8 @@ the endgame drills).
     come when asked for. Hint: what their last move does and the piece to move, then the answer.
   - **Replay**: the same line from memory, no arrows, no Hint, no Play from here. A mistake is taken back
     (**Try again**, or Show me the move) and the line goes on. Past the setup, a move the judge calls good that isn't the line's is not a mistake: try again. A replay
-    without a mistake is flawless, a star in the list (`localStorage.otGuided`, by line id); one with mistakes put right
-    is finished, a tick (`otThrough`), and offers the replay again. Either counts as learned. Then Next line: the same variation, then the same
+    without a mistake is flawless, a star in the list (`line:<id>` `flawless` in `lesson_progress`, below); one with mistakes put right
+    is finished, a tick (`through`), and offers the replay again. Either counts as learned. Then Next line: the same variation, then the same
     group, then any. A move that couldn't be judged (no connection, no engine) is not a mistake either.
   - **Their strange moves** say why at once, without a Hint and in the replay too (a move marked `open` in the file): a
     rook given for a bishop, a loose piece not taken. When the reason is on the board, arrows show it as well while
@@ -285,7 +285,7 @@ the endgame drills).
     arrows; Back to the lesson puts the line back. The line itself isn't touched: it is a variation on the board. **Tips**: where a natural reply to your move loses a lot, that
     move's text says what it runs into, with one arrow.
   - **The opening's own moves** (`otOpenAt`: your moves within the plies every line shares, `own`; the Danish's 1.e4, 2.d4, 3.c3)
-    have their arrows and reasons only in the opening's first lesson. With a line of it learned (`otGuided`), later lessons, and going through a
+    have their arrows and reasons only in the opening's first lesson. With a line of it learned, later lessons, and going through a
     learned one again, ask for them by name ("Start the Danish Gambit"); the reason comes once the move is played. After them
     the lesson shows its arrows as before.
   - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge
@@ -395,7 +395,7 @@ the endgame drills).
 - **Page** (since 2026-12-30): three levels, each with its own address, so Back goes lesson, opening, list, Home. On the
   review screen (`body.openings.otrain`), everything drawn in `#otbox`. The body classes come off in `route()`.
   - **The list** (`#/openings/train`, `body.otlisting`, no board): White | Black; **Carry on where you were**, the opening
-    last started (`localStorage.otLast`) at its next line to learn, else its next to make flawless; once it is flawless,
+    last started (`last` in `lesson_progress`) at its next line to learn, else its next to make flawless; once it is flawless,
     another one started and not flawless yet, or no Carry on at all; a tile per opening: its position, its two
     ratings (Aggressive and Difficulty, 1 to 5; `js/server/opening-info.js`, by hand, all 23 offered openings) and
     "Lines learned" in words, or "Practice only for now". Pointed at or focused (a touch screen: the tile in the upper third), its board plays the opening and a usual continuation
@@ -431,7 +431,8 @@ the endgame drills).
     message scrolls inside it. The board is up to 312 px shorter than the screen, whichever the layout.
 
   A miss is kept in the
-  browser (`localStorage.otMisses`), not in a profile: a stand-in until the Leitner record above exists. Only a
+  trainer's record (`miss:<position>` in progress.sqlite's `lesson_progress`, with the lines learned and the last opening:
+  `js/server/lesson-progress.js`, `GET`/`POST /api/trainer/progress`; it syncs with the account), not in a profile: a stand-in until the Leitner record above exists. Only a
   Test-mode answer right first time without a Hint ("Right first time") takes it off: following Learn's arrow
   isn't remembering.
 - **Red** (`ARROW.punish`, `RED_A`): threats and punishing replies are #e8001c at 65%, whatever the arrow's weight, here

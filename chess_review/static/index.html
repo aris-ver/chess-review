@@ -3110,7 +3110,7 @@ const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null,
              they: '', why: '', slips: [], notes: [], seen: null, menu: false, unfold: false, at: '', kept: null,
              lineDone: false, moveAt: 0, aheadAt: null, wrong: null, premove: null, judging: false, lineMisses: [],
              opp: 'line', declines: null, decline: null, declined: null,
-             guided: [], g: null, sel: null, tab: 'white', found: [], ready: false, failed: false, listY: 0,
+             prog: null, progSet: 0, sending: Promise.resolve(), guided: [], g: null, sel: null, tab: 'white', found: [], ready: false, failed: false, listY: 0,
              token: true, gen: 0, stats: { ok: 0, miss: 0, punished: 0, lines: 0 } };
 try { const s = JSON.parse(localStorage.getItem('otSetup') || 'null'); if (s) Object.assign(ot, { band: s.band ?? ot.band, tab: s.tab === 'black' ? 'black' : 'white' }); } catch (e) {}
 const otLive = () => !!state.game && !!state.game.otrain;
@@ -3127,8 +3127,57 @@ const otTree = o => !!o && (o.tree !== undefined ? o.tree : [...ot.list, ...ot.g
 const otOpenings = () => [...ot.list, ...ot.gambits];
 // the positions you missed, by opening, side and moves: their replies come up more often (kept in this browser)
 const otKey = hist => `${ot.opening ? ot.opening.uci.join('') : ''}|${ot.side}|${hist.join(' ')}`;
-function otMisses() { try { return JSON.parse(localStorage.getItem('otMisses')) || {}; } catch (e) { return {}; } }
-function otSaveMisses(m) { try { localStorage.setItem('otMisses', JSON.stringify(m)); } catch (e) {} }
+// What you have learned (js/server/lesson-progress.js), in the data folder and so in your account: {id: value}, a line
+// played through (line:<id>, 'flawless' or 'through'), a position missed in Practice (miss:<otKey>, how often), the
+// opening you were last in (last). ot.prog is the page's copy, null until it's loaded
+function otSet(values) {
+  const next = { ...ot.prog };
+  for (const [k, v] of Object.entries(values)) if (v === null) delete next[k]; else if (!(next[k] === 'flawless' && v === 'through')) next[k] = v;
+  ot.prog = next; ot.progSet++;
+  otSendProgress(values);
+}
+// one after the other, so a later value never arrives first. What couldn't be saved waits in this browser for the next
+// time (otUnsent); what the server won't have is dropped
+function otSendProgress(values) {
+  const send = async () => {
+    let status = 0;
+    try { status = (await fetch('api/trainer/progress', { method: 'POST', body: JSON.stringify({ set: values }) })).status; } catch (e) {}
+    if (status !== 200 && status !== 400) try { localStorage.setItem('otUnsent', JSON.stringify({ ...otStored('otUnsent'), ...values })); } catch (e) {}
+    return status === 200;
+  };
+  return ot.sending = ot.sending.then(send, send);
+}
+const otStored = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
+// what is still only in this browser: the unsent, and all of it from before it was kept with the rest (these four keys).
+// It goes only once the server has it
+const OT_OLD = ['otThrough', 'otGuided', 'otMisses', 'otLast', 'otUnsent'];
+async function otMoveIn() {
+  const was = {};
+  for (const k of OT_OLD) try { was[k] = localStorage.getItem(k); } catch (e) {}
+  const values = {};
+  for (const id in otStored('otThrough')) values['line:' + id] = 'through';
+  for (const id in otStored('otGuided')) values['line:' + id] = 'flawless';
+  for (const [k, n] of Object.entries(otStored('otMisses'))) if (n > 0) values['miss:' + k] = String(n);
+  if (was.otLast) values.last = was.otLast;
+  Object.assign(values, otStored('otUnsent'));
+  if (!Object.keys(values).length) return;
+  const r = await fetch('api/trainer/progress', { method: 'POST', body: JSON.stringify({ set: values }) });
+  if (!r.ok) throw new Error('progress not saved');
+  for (const k of OT_OLD) if (was[k] != null && localStorage.getItem(k) === was[k]) localStorage.removeItem(k);
+}
+async function otLoadProgress() {
+  await otMoveIn().catch(e => console.error('lesson progress', e));      // it stays in this browser, for the next time
+  for (let n = -1; n !== ot.progSet;) {      // (again when something was set meanwhile)
+    n = ot.progSet;
+    await ot.sending;
+    const r = await fetch('api/trainer/progress');
+    if (!r.ok) throw new Error('not loaded');
+    const d = (await r.json()).progress;
+    if (n === ot.progSet) ot.prog = d;
+  }
+}
+const otMissed = key => +(ot.prog || {})['miss:' + key] || 0;
+const otSetMissed = (key, n) => otSet({ ['miss:' + key]: n > 0 ? String(n) : null });
 
 function otGame() {
   const side = name => ({ name, rating: null, accuracy: null, counts: {} });
@@ -3193,7 +3242,7 @@ async function otSuggestBand(pid) {
 async function otLoad() {
   await assetsReady;       // the tiles' boards: the piece set's files
   try {
-    const [o, g] = await Promise.all([fetch('api/trainer/openings'), fetch('api/trainer/guided')]);
+    const [o, g] = await Promise.all([fetch('api/trainer/openings'), fetch('api/trainer/guided'), otLoadProgress()]);
     if (!o.ok || !g.ok) throw new Error('not loaded');
     const d = await o.json();
     ot.list = d.openings; ot.gambits = d.gambits || []; ot.guided = (await g.json()).guided || [];
@@ -3267,7 +3316,7 @@ async function otStart(mode) {
   otReset();
   ot.mode = mode;
   otSetup();
-  try { localStorage.setItem('otLast', otLastKey(ot.opening)); } catch (e) {}
+  if ((ot.prog || {}).last !== otLastKey(ot.opening)) otSet({ last: otLastKey(ot.opening) });
   ot.at = location.hash; ot.menu = false;
   otNewLine();
   ot.started = true; ot.nagged = false; ot.stats = { ok: 0, miss: 0, punished: 0, lines: 0 }; ot.declines = null;
@@ -3431,7 +3480,7 @@ async function otAdvance() {
   // (otOwnPlies), then one at random,
   // weighted by how often it's played, the line's move at least now and then, mistakes a little more often and the
   // replies into a position you missed three times as often
-  const replies = d.replies || [], misses = otMisses();
+  const replies = d.replies || [];
   // Learn, "Declines it": the line's move replaced by this line's decline where it comes
   const dec = d.forced && ot.decline && otDeclining() && hist.length === ot.decline.ply ? ot.decline : null;
   let pick = dec ? replies.find(x => x.uci === dec.uci) || { uci: dec.uci, san: dec.san, share: dec.share }
@@ -3445,7 +3494,7 @@ async function otAdvance() {
     ot.walked.set(k, seen);
   }
   if (!pick) {
-    const w = replies.map(x => (x.line ? Math.max(x.share, 0.1) : x.share) * (x.punish ? 1.5 : 1) * (misses[otKey(hist.concat(x.uci))] ? 3 : 1));
+    const w = replies.map(x => (x.line ? Math.max(x.share, 0.1) : x.share) * (x.punish ? 1.5 : 1) * (otMissed(otKey(hist.concat(x.uci))) ? 3 : 1));
     let roll = Math.random() * w.reduce((a, b) => a + b, 0);
     pick = replies[replies.length - 1];
     for (let i = 0; i < replies.length; i++) { roll -= w[i]; if (roll <= 0) { pick = replies[i]; break; } }
@@ -3556,8 +3605,8 @@ function otYourTurn() {
 // a miss, once per position (hist: its moves): counted, and the position remembered so the drill brings it back
 function otMiss(hist = otHistory()) {
   if (ot.missed) return;
-  const key = otKey(hist), misses = otMisses();
-  ot.missed = true; ot.stats.miss++; misses[key] = (misses[key] || 0) + 1; otSaveMisses(misses);
+  const key = otKey(hist);
+  ot.missed = true; ot.stats.miss++; otSetMissed(key, otMissed(key) + 1);
 }
 // theirs is answered: how players replied can be shown now (before, it would give the answer away)
 function otSeen() { if (ot.replies) { ot.replies.answered = true; ot.seen = ot.replies; } }
@@ -3569,14 +3618,14 @@ function otReveal() {
 }
 // your move accepted: the move to play, or one as good (onBoard: it's on the board already, the judged move)
 function otAccept(hit, onBoard = false) {
-  const e = ot.pos.expected, hist = otHistory(), misses = otMisses();
+  const e = ot.pos.expected, hist = otHistory();
   if (onBoard) hist.pop();
   const key = otKey(hist);
   // recalled: in Test mode, first try, no Hint or answer shown. Only that counts as known, and takes a miss off the position:
   // following Learn mode's arrow isn't remembering it
   if (ot.mode === 'test' && !ot.missed && !ot.reveal && !ot.hinted) {
     ot.stats.ok++;
-    if (misses[key]) { if (!--misses[key]) delete misses[key]; otSaveMisses(misses); }
+    if (otMissed(key)) otSetMissed(key, otMissed(key) - 1);
   }
   if (e.source === 'punish') ot.stats.punished++;
   ot.flash = (hit === e ? `✓ ${esc(e.san)}${e.source === 'book' ? '' : ` <span class="otsrc">· ${OT_SOURCE[e.source]}</span>`}.`
@@ -3799,15 +3848,15 @@ function otPremoveDown(e, sq) {
 // a time, in two phases. 'learn': arrows and a reason for each move of the setup (the line's `show` plies), then you
 // find the moves; a mistake shows what it costs, the right move and why. 'replay': the same line from memory, no
 // arrows or hints; any mistake shows the reason and starts the replay again. A clean replay is a line learned (kept
-// in this browser, localStorage.otGuided; one with mistakes put right, in otThrough), and the next one follows.
+// as flawless, one with mistakes put right as through: otSet), and the next one follows.
 // ot.g: {set, line, phase, missed: the moves (their ply) you got wrong in this replay, known: a line of this opening was learned before
 // this one began, pause: the move you just found is on the board with its arrows, their reply about to come, why: what
 // your last found move does, said until your next one}
 const ogAt = () => ot.opening ? ot.guided.find(x => x.side === ot.side && x.uci.join(' ') === ot.opening.uci.join(' ')) || null : null;
 const ogSet = () => ot.mode === 'learn' ? ogAt() : null;
-const ogKept = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
-// the lines played from memory without a mistake (id: times), and all those played to the end, mistakes put right
-const ogClean = () => ogKept('otGuided'), ogDone = () => ({ ...ogKept('otThrough'), ...ogClean() });
+// the lines played from memory without a mistake (id: true), and all those played to the end, mistakes put right too
+const ogKept = ok => Object.fromEntries(Object.entries(ot.prog || {}).filter(([k, v]) => k.startsWith('line:') && ok(v)).map(([k]) => [k.slice(5), true]));
+const ogClean = () => ogKept(v => v === 'flawless'), ogDone = () => ogKept(() => true);
 const ogMine = n => (n % 2 === 0) === (ot.side === 'white');
 function ogStart() { ogBegin(ogSel(ogSet()), 'learn'); }
 // an opening's lessons in full, asked for once, when it's opened (the list has their names only). False: not there
@@ -4008,9 +4057,8 @@ function ogEnd() {
       [['og-replay', 'Replay it from memory', true, () => ogBegin(L, 'replay')], ['og-walk', 'See it again', false, () => ogBegin(L, 'learn')]],
       { why: G.why || (ogMine(L.moves.length - 1) ? `${flash}${esc(L.moves[L.moves.length - 1].note)}` : '') });
   } else {
-    const miss = G.missed.size, k = miss ? 'otThrough' : 'otGuided', kept = ogKept(k), fresh = !kept[L.id];
-    kept[L.id] = (kept[L.id] || 0) + 1;
-    try { localStorage.setItem(k, JSON.stringify(kept)); } catch (e) {}
+    const miss = G.missed.size, fresh = !ogClean()[L.id];
+    otSet({ ['line:' + L.id]: miss ? 'through' : 'flawless' });
     const d = ogDone(), all = G.set.lines.every(l => d[l.id]);
     const next = all ? ['og-prac', 'Practice', !miss, () => { otGo('practice'); otStart('test'); }] : ['og-next', 'Next line', !miss, ogNext];
     const count = `${G.set.lines.filter(l => d[l.id]).length} of ${G.set.lines.length} lines`;
@@ -4261,7 +4309,7 @@ const otRates = i => [['Aggressive', i.aggressive], ['Difficulty', i.difficulty]
 // "Carry on": the opening you were last in, at its next line to learn, else to make flawless. A flawless one is done:
 // another you have started and not made flawless takes its place, and with none there is no "Carry on"
 function otContHtml() {
-  let last = null; try { last = localStorage.getItem('otLast'); } catch (e) {}
+  const last = (ot.prog || {}).last;
   const d = ogDone(), c = ogClean(), left = g => g.lines.find(l => !c[l.id]);
   let o = otOpenings().find(x => otLastKey(x) === last); if (!o) return '';
   if (ogFor(o) && !left(ogFor(o))) o = otOpenings().find(x => { const g = ogFor(x); return g && left(g) && g.lines.some(l => d[l.id]); });
@@ -6004,6 +6052,10 @@ function replayDaily() {
 window.addEventListener('progresssynced', e => {
   for (const k in packCache) delete packCache[k];
   pz.sources = null;
+  if (ot.prog) {      // the lessons learned elsewhere; the list and an opening's page show them, a lesson under way isn't touched
+    const was = JSON.stringify(ot.prog);
+    otLoadProgress().then(() => { if (JSON.stringify(ot.prog) !== was && otLive() && ot.ready && !ot.started) renderOtBox(); }).catch(() => {});
+  }
   if (e.detail && e.detail.redrawn) return;
   const c = pz.ctx, p = pz.p;
   if (location.hash === '#/daily' && c && c.kind === 'daily' && !c.played)

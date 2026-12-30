@@ -881,6 +881,10 @@ DANISH = "#/openings/train?o=e2e4,e7e5,d2d4,e5d4,c2c3,d4c3,f1c4,c3b2,c1b2&c=whit
 OT_MINE = "() => !ot.busy && !ot.wrong && ot.pos && (ot.pos.mine || ot.pos.end)"
 
 
+DANISH_LAST = "white|e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 f1c4 c3b2 c1b2"
+SAVED = "ot.sending.then(() => fetch('api/trainer/progress')).then(r => r.json()).then(d => d.progress)"     # what the data folder has
+
+
 def lesson(browser, site, line: str):
     """A lesson of the Danish open, animations at their fastest: (context, page)."""
     ctx = browser.new_context(user_agent=LITE, viewport={"width": 1280, "height": 900})
@@ -954,12 +958,12 @@ def test_a_mistake_in_a_replay_is_taken_back_and_a_flawless_one_gets_a_star(site
         assert "best way out of the check" in page.text_content("#otbox")
         play_line(page)
         assert "Line finished" in page.text_content("#otbox") and "one mistake" in page.text_content("#otbox")
-        assert page.evaluate("[localStorage.otThrough, localStorage.otGuided || null]") == ['{"danish-3-nf6-d5":1}', None]
+        assert page.evaluate(SAVED) == {"last": DANISH_LAST, "line:danish-3-nf6-d5": "through"}
         page.click("#otbox button:has-text('Replay for flawless')")
         page.wait_for_function("state.game.moves.length === 0")
         play_line(page)
         assert "Flawless" in page.text_content("#otbox")
-        assert page.evaluate("localStorage.otGuided") == '{"danish-3-nf6-d5":1}'
+        assert page.evaluate(SAVED) == {"last": DANISH_LAST, "line:danish-3-nf6-d5": "flawless"}
         page.click("#otbox button:has-text('All lines')")
         page.wait_for_selector(".ogline .ogtick .star", state="attached", timeout=30_000)
         assert page.evaluate("`1 of ${ogAt().lines.length}`") in page.evaluate("otDone(ogAt())")
@@ -1009,6 +1013,57 @@ def test_a_position_is_analysed_and_the_lesson_goes_on_where_it_was(site, browse
         # left for good: nothing is kept
         page.evaluate("location.hash = '#/'")
         page.wait_for_function("!ot.kept")
+    finally:
+        ctx.close()
+
+
+def test_after_a_sign_in_the_page_stays_on_the_site(site, browser):
+    """Back from Lichess or Google (?account=...), the account's data comes in and the screen is drawn again: that stepped
+    the history back, out of the site to the sign-in page."""
+    ctx = browser.new_context(user_agent=LITE)
+    try:
+        user = {"id": "u1", "identities": [{"provider": "lichess", "name": "tester"}], "progress_lines": 0}
+        ctx.route("**/account/me", lambda r: r.fulfill(json={"user": user, "providers": [{"id": "lichess", "name": "Lichess"}]}))
+        ctx.route("**/account/progress", lambda r: r.fulfill(json={"files": {"lesson_progress.jsonl": ['{"id": "line:danish-3-bb4", "ts": 5, "v": "flawless"}']}}))
+        page = ctx.new_page()
+        page.goto(site + "privacy.html")      # stands in for the sign-in page
+        page.goto(site + "?account=signed-in")
+        ready(page)
+        page.wait_for_function("typeof hist !== 'undefined' && fetch('api/trainer/progress').then(r => r.json()).then(d => !!d.progress['line:danish-3-bb4'])", timeout=30_000)
+        page.wait_for_timeout(1500)
+        assert "privacy" not in page.url and "account=" not in page.url, page.url
+    finally:
+        ctx.close()
+
+
+def test_lessons_learned_before_they_were_kept_in_the_account_move_in(site, browser):
+    """What the browser alone had (localStorage) goes to the data folder, which syncs, the first time the trainer opens,
+    and leaves localStorage only once it's there; the list shows it at once, and again after a reload."""
+    ctx = browser.new_context(user_agent=LITE, viewport={"width": 1280, "height": 900})
+    try:
+        page = ctx.new_page()
+        page.goto(site)
+        ready(page)
+        page.evaluate("""last => { localStorage.otThrough = '{"danish-3-bb4":2,"danish-3-nf6-d5":1}'; localStorage.otGuided = '{"danish-3-nf6-d5":1}';
+            localStorage.otMisses = '{"e2e4e7e5|white|e2e4 e7e5":2}'; localStorage.otLast = last; }""", DANISH_LAST)
+        want = {"last": DANISH_LAST, "line:danish-3-bb4": "through", "line:danish-3-nf6-d5": "flawless", "miss:e2e4e7e5|white|e2e4 e7e5": "2"}
+        old = "['otThrough', 'otGuided', 'otMisses', 'otLast', 'otUnsent'].filter(k => localStorage.getItem(k) !== null)"
+        # the data folder can't be written: nothing is lost
+        page.evaluate("""window.fetch0 = window.fetch; window.fetch = (u, i) => String(u).includes('trainer/progress') ? Promise.reject(new Error('down')) : window.fetch0(u, i);
+            location.hash = '#/openings/train'""")
+        page.wait_for_function("typeof ot !== 'undefined' && ot.failed", timeout=60_000)
+        assert len(page.evaluate(old)) == 4
+        page.evaluate("window.fetch = window.fetch0; ot.again()")
+        page.wait_for_selector(".otcont", timeout=60_000)
+        assert "Danish Gambit" in page.text_content(".otcont") and "2 of 33" in page.text_content(".otcont")
+        assert page.evaluate(SAVED) == want and page.evaluate(old) == []
+        page.reload()
+        page.wait_for_selector(".otcont", timeout=60_000)
+        assert "2 of 33" in page.text_content(".otcont")
+        # learned on another device, and here by a sync: the list says so
+        page.evaluate("""fetch('api/trainer/progress', { method: 'POST', body: JSON.stringify({ set: { 'line:danish-3-qe7': 'through' } }) })
+            .then(() => window.dispatchEvent(new CustomEvent('progresssynced', { detail: {} })))""")
+        page.wait_for_function("document.querySelector('.otcont').textContent.includes('3 of 33')", timeout=10_000)
     finally:
         ctx.close()
 

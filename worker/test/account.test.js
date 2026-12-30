@@ -275,6 +275,19 @@ describe('puzzle progress', () => {
     expect(r.body.files).toEqual({ [drills]: [D1] });
   });
 
+  it('keeps the opening lessons only for an app that takes them (lessons), so an older one cannot delete them', async () => {
+    const b = new Browser();
+    await b.signIn('lichess', 'signup');
+    const file = 'lesson_progress.jsonl', L1 = '{"id": "line:a", "ts": 5, "v": "through"}', L2 = '{"id": "line:a", "ts": 6, "v": "flawless"}';
+    let r = await b.json('/account/progress', { method: 'POST', body: { add: { [file]: [L1] }, lessons: true } });
+    expect(r.body.files).toEqual({ [file]: [L1] });
+    r = await b.json('/account/progress', { method: 'POST', body: { remove: { [file]: [L1] }, own_puzzles: true, drills: true, drill_clock: true } });
+    expect(r.body.files).toEqual({});
+    expect((await b.json('/account/progress?lessons=1')).body.files).toEqual({ [file]: [L1] });
+    r = await b.json('/account/progress', { method: 'POST', body: { add: { [file]: [L2] }, remove: { [file]: [L1] }, lessons: true } });
+    expect(r.body.files).toEqual({ [file]: [L2] });
+  });
+
   it('takes only puzzle-progress files of JSON objects', async () => {
     const b = new Browser();
     await b.signIn('lichess', 'signup');

@@ -7,10 +7,11 @@ export const MAX_BATCH = 20000;           // per request
 export const MAX_LINE = 2000;             // bytes; a real line is ~100, a personal puzzle's ~350
 // puzzle progress, profiles.jsonl: the list of profiles added ({source, username, added, pinned}, no games), and
 // drill_attempts.jsonl: the endgame drills' record (one line per attempt, merged like the puzzle files),
-// drill_timed.jsonl: the drills' timed attempts (the same, with their clock and the time of each move), and
+// drill_timed.jsonl: the drills' timed attempts (the same, with their clock and the time of each move),
+// lesson_progress.jsonl: the opening lessons (one line per lesson line learned or position missed), and
 // profiles/<id>/own_puzzles.jsonl: that profile's personal puzzles (a position from one of its games and the line
 // that solves it, one per line), so another device can play them without the games
-const FILE = /^((profiles\/[a-z0-9_.-]{1,80}\/)?puzzle_(attempts|solved|daily)(\.reset-[0-9-]{1,40})?|profiles\/[a-z0-9_.-]{1,80}\/own_puzzles|drill_attempts|drill_timed|profiles)\.jsonl$/;
+const FILE = /^((profiles\/[a-z0-9_.-]{1,80}\/)?puzzle_(attempts|solved|daily)(\.reset-[0-9-]{1,40})?|profiles\/[a-z0-9_.-]{1,80}\/own_puzzles|drill_attempts|drill_timed|lesson_progress|profiles)\.jsonl$/;
 const OWN_PUZZLES = /\/own_puzzles\.jsonl$/;
 
 export class BadRequest extends Error {}
@@ -31,6 +32,9 @@ export const isDrills = f => f === 'drill_attempts.jsonl';
 
 // The same again for the timed attempts (drill_clock: true): an app from before the clock would strip their clock.
 export const isTimedDrills = f => f === 'drill_timed.jsonl';
+
+// And for the opening lessons (lessons: true), which an app from before they synced has no place for.
+export const isLessons = f => f === 'lesson_progress.jsonl';
 
 // {file: [line, ...]} from the request, checked: only puzzle-progress files, only JSON objects.
 export function checkLines(obj, what) {
@@ -160,12 +164,12 @@ export async function takeAppCode(db, codeHash, now) {
 
 // ---------- puzzle progress ----------
 
-export async function progress(db, userId, ownPuzzles = true, drills = true, drillClock = true) {
+export async function progress(db, userId, ownPuzzles = true, drills = true, drillClock = true, lessons = true) {
   const rows = await db.prepare('SELECT file, line FROM progress WHERE user_id = ? ORDER BY file, added_at, rowid')
     .bind(userId).all();
   const files = {};
   for (const r of rows.results) {
-    if ((ownPuzzles || !isOwnPuzzles(r.file)) && (drills || !isDrills(r.file)) && (drillClock || !isTimedDrills(r.file))) (files[r.file] ||= []).push(r.line);
+    if ((ownPuzzles || !isOwnPuzzles(r.file)) && (drills || !isDrills(r.file)) && (drillClock || !isTimedDrills(r.file)) && (lessons || !isLessons(r.file))) (files[r.file] ||= []).push(r.line);
   }
   return files;
 }
