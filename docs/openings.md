@@ -290,7 +290,8 @@ the endgame drills).
     the lesson shows its arrows as before.
   - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge
     (`line`: the lesson's moves; `opening`: whose data says what is book, as two openings may share a lesson's moves).
-  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 30 lines" and
+  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 30", then
+    the puzzle packs' crown, "👑 Flawless", once every line is (from memory, without a mistake), and
     its page's main button is Practice.
   - **What the texts say is proved**: each move, and a line's name, gain and end, carries claims (`attacks Nd5 e7`,
     `threat Qxe4`) that `js/tools/lesson-claims/` proves on the board (npm test) or with the engine
@@ -388,9 +389,9 @@ the endgame drills).
 - **Page** (since 2026-12-30): three levels, each with its own address, so Back goes lesson, opening, list, Home. On the
   review screen (`body.openings.otrain`), everything drawn in `#otbox`. The body classes come off in `route()`.
   - **The list** (`#/openings/train`, `body.otlisting`, no board): White | Black; **Carry on where you were**, the opening
-    last started (`localStorage.otLast`) at its next line; a tile per opening: its position, its style and the lines
-    learned, or "Practice only for now" (`js/server/opening-info.js`, by hand, all 23 offered openings). Pointed at or
-    focused (a touch screen: the tile in the upper third), its board plays the opening and a usual continuation
+    last started (`localStorage.otLast`) at its next line; a tile per opening: its position, its two
+    ratings (Aggressive and Difficulty, 1 to 5; `js/server/opening-info.js`, by hand, all 23 offered openings) and
+    "Lines learned" in words, or "Practice only for now". Pointed at or focused (a touch screen: the tile in the upper third), its board plays the opening and a usual continuation
     (`demo`), then goes back to the still; not with reduced motion. "More openings" at the foot holds the search (any
     named opening, as the tab's side) and the Lichess token.
   - **An opening's page** (`?o=<ucis>&c=<side>`, `otPageHtml`; also `otlisting`): what it is, its plan, the two ratings in words, the main
