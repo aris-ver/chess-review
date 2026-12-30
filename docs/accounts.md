@@ -23,6 +23,9 @@ as `lesson_progress.jsonl`, one line `{id, ts, v}` per id. Where two devices dif
 last. The Worker hides the file from an app that doesn't send `lessons: true`, so an older one can't delete it. Until
 2026-12 the record was in the page's localStorage; the page moves that in the first time the trainer opens (`otMoveIn`).
 
+An account that agreed to an earlier policy version is told once per device what is kept now, before its first sync
+(`untold`, `account.js`): the policy promises that. Change that text with the next version that stores something new.
+
 ## Personal puzzles
 
 The puzzles made from a synced profile's games travel as `profiles/<id>/own_puzzles.jsonl`, so a phone plays the

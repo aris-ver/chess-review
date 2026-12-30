@@ -54,9 +54,20 @@
       }
       await handOver({ user: me.id });
     }
+    // an account from before the current privacy policy is told what it keeps now, before anything of it is sent
+    if (untold()) {
+      open({ told: false });
+      dlg.addEventListener('close', () => {
+        try { localStorage.setItem('policyTold', CONSENT); } catch (e) {}
+        view.told = true;
+        if (me) { attached = true; sync(); }
+      }, { once: true });
+      return;
+    }
     attached = true;
     sync();
   }
+  const untold = () => { try { return !!me.consent_version && me.consent_version < CONSENT && localStorage.getItem('policyTold') !== CONSENT; } catch (e) { return false; } };
   async function answerOffer(keep) {
     await handOver({ user: me.id, keep });
     view.offer = null;
@@ -323,6 +334,11 @@ dialog#account .syncrow button { flex: none; padding: 4px 10px; }
   // Signed in, what is wanted most of the time: who, the sync, Log out. Other sign-ins and the rest (download,
   // delete) sit behind the small links at the bottom, so one sign-in method is all anyone is shown.
   function accountBody() {
+    if (view.told === false) {
+      return `<p><b>Your opening lessons now sync too.</b> Your account keeps which lines you have learned and the positions you missed in Practice, so they are the same on every device you log in on.</p>` +
+        `<p class="muted">The <a href="${sitePage('privacy.html')}" target="_blank">privacy policy</a> says so since 30 December 2026.</p>` +
+        '<div class="col"><button class="primary" data-act="close">OK</button></div>';
+    }
     if (view.step) return note() + stepBody() + legal();
     if (view.offer) {
       const parts = [view.offer.puzzle_records && `${view.offer.puzzle_records} puzzle record${view.offer.puzzle_records > 1 ? 's' : ''}`, view.offer.profiles && `${view.offer.profiles} profile${view.offer.profiles > 1 ? 's' : ''}`, view.offer.lessons && `${view.offer.lessons} opening line${view.offer.lessons > 1 ? 's' : ''} learned`].filter(Boolean).join(' and ');
@@ -482,7 +498,7 @@ dialog#account .syncrow button { flex: none; padding: 4px 10px; }
     showOutcome(o);
   }
   function showOutcome(o) {
-    if (o === 'signed-in') { if (dlg.open) dlg.close(); return say('Logged in. Your puzzle progress will sync.'); }
+    if (o === 'signed-in') { if (dlg.open) dlg.close(); return say('Logged in. Your progress will sync.'); }
     const n = OUTCOMES[o];
     if (n) open({ tab: n.tab || 'login', note: { bad: n.bad, html: n.html } });
   }

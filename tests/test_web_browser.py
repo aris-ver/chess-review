@@ -1022,16 +1022,26 @@ def test_after_a_sign_in_the_page_stays_on_the_site(site, browser):
     the history back, out of the site to the sign-in page."""
     ctx = browser.new_context(user_agent=LITE)
     try:
-        user = {"id": "u1", "identities": [{"provider": "lichess", "name": "tester"}], "progress_lines": 0}
+        user = {"id": "u1", "identities": [{"provider": "lichess", "name": "tester"}], "progress_lines": 0, "consent_version": "2026-11-04"}
+        sent = []
         ctx.route("**/account/me", lambda r: r.fulfill(json={"user": user, "providers": [{"id": "lichess", "name": "Lichess"}]}))
-        ctx.route("**/account/progress", lambda r: r.fulfill(json={"files": {"lesson_progress.jsonl": ['{"id": "line:danish-3-bb4", "ts": 5, "v": "flawless"}']}}))
+        ctx.route("**/account/progress", lambda r: sent.append(1) or r.fulfill(json={"files": {"lesson_progress.jsonl": ['{"id": "line:danish-3-bb4", "ts": 5, "v": "flawless"}']}}))
         page = ctx.new_page()
         page.goto(site + "privacy.html")      # stands in for the sign-in page
         page.goto(site + "?account=signed-in")
         ready(page)
+        # agreed to an earlier policy: told what the account keeps now, and nothing sent before that; told once
+        page.wait_for_selector("#account button:has-text('OK')", timeout=30_000)
+        page.wait_for_timeout(2500)
+        assert "opening lessons now sync" in page.text_content("#account") and not sent
+        page.click("#account button:has-text('OK')")
         page.wait_for_function("typeof hist !== 'undefined' && fetch('api/trainer/progress').then(r => r.json()).then(d => !!d.progress['line:danish-3-bb4'])", timeout=30_000)
         page.wait_for_timeout(1500)
         assert "privacy" not in page.url and "account=" not in page.url, page.url
+        page.reload()
+        ready(page)
+        page.wait_for_timeout(1500)
+        assert not page.evaluate("document.getElementById('account').open")
     finally:
         ctx.close()
 
