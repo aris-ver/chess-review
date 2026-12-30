@@ -467,8 +467,9 @@ export class Trainer {
     const out = { uci: u, san: san(board, m), loss: pyRound(loss, 1), label, ok: !onLine && loss <= ALSO_OK,
                   line_move_ok: onLine && u !== line[ply] && loss < INACCURACY, punish: null, cost: null };
     // a book move (strong players choose it BOOK_SHARE of the time or more) is never a mistake however the engine
-    // rates it, short of a blunder: off the line it's right; on it, a fine move that isn't the line's (try again)
-    if (!out.ok && !out.line_move_ok && loss < BOOK_MAX && await this.bookShare(opening, board, u) >= BOOK_SHARE) {
+    // rates it, short of a blunder: off the line it's right; on it, a fine move that isn't the line's (try again).
+    // One a deep search refutes (opening-mistakes.js) is, however many play it
+    if (!DEEP_MISTAKES[fenKey(fen(board))]?.loses[u] && !out.ok && !out.line_move_ok && loss < BOOK_MAX && await this.bookShare(opening, board, u) >= BOOK_SHARE) {
       return onLine ? { ...out, label: 'good', line_move_ok: true, book: true } : { ...out, label: 'good', ok: true, book: true };
     }
     if (label === 'good') return out;

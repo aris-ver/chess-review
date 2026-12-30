@@ -605,6 +605,9 @@ test('a listed deep mistake is not taught however many strong players choose it 
     assert.ok(!(p.expected.also ?? []).some(x => x.uci === 'g5f7'));
     const right = await t().judge({ line: FRIED, side: 'white', history: hist, move: 'c4f7' });
     assert.deepEqual([right.ok, right.loss, right.label], [true, 0, 'good']);
+    const wrong = await t().judge({ line: FRIED, side: 'white', history: hist, move: 'g5f7' });       // a book move, and refuted
+    assert.deepEqual([wrong.ok, wrong.book], [false, undefined]);
+    assert.notEqual(wrong.label, 'good');
   }
 });
 

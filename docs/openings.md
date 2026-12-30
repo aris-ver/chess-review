@@ -260,7 +260,7 @@ the endgame drills).
   engine thinks of it: past the plain Danish's 3.c3, 4.Bc4 (70% of strong players) is right, not an inaccuracy.
   Moves that only a deep search sees through (5M nodes; the trainer's has 200,000) are listed with what they give away
   in `js/server/opening-mistakes.js`: none is ever taught, however many strong players choose it (against the Fried
-  Liver's 4...Bc5 the answer is 5.Bxf7+, not 5.Nxf7), and the ones that are blunders aren't right either. The list
+  Liver's 4...Bc5 the answer is 5.Bxf7+, not 5.Nxf7), and none counts as right for being a book move. The list
   covers our positions on the lines the finder found in the 23 openings, not every position a drill can reach.
 - **Guided lines** (2026-12-29, the Danish first): Learn, for an opening with a file in `js/server/lessons/` (listed in
   its `index.js`; either side's openings), is a set of written lines, listed beside the drill under the file's own
