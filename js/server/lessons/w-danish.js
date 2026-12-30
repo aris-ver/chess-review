@@ -1,6 +1,6 @@
 // The Danish Gambit, for White: 4.Bc4 every time, so there is one system to learn, against the gambit taken (three pawns
 // or two) and declined. The same few ideas come back: Bxf7+ and a queen check that picks up a loose piece, e5 against the
-// knight on f6, Qb3 or Qd5 at f7, Nc3 against every check on b4. The format is in README.md.
+// knight on f6, Qb3 or Qd5 at f7, Nc3 against a check on b4 (8.Bc3 once, after ...d5). The format is in README.md.
 
 const OPEN = [
   ['e4', 'Take the centre, and open the way for your queen and bishop.', [], ['opens Bf1 c4', 'opens Qd1 g4']],
@@ -11,7 +11,7 @@ const OPEN = [
 ];
 const TAKES = [
   ...OPEN,
-  ['dxc3', 'Black accepts the gambit.', ['c3b2']],
+  ['dxc3', 'Black accepts the gambit. The pawn also attacks b2 now.', ['c3b2'], ['attacks c3 b2']],
   ['Bc4', 'Don\'t take back yet. The bishop aims at f7, which only the king defends, and you offer a third pawn on b2.', ['c4f7'],
     ['attacks Bc4 f7', 'only Ke8 guards f7', 'attacks c3 b2']],
 ];
@@ -50,7 +50,7 @@ const NO_NC6 = [
 export default {
   uci: 'e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 f1c4 c3b2 c1b2',
   side: 'white',
-  gives: { '7.Nc3': 'kept for one rule against every check on b4, the knight blocks; 7.Bc3 is objectively better' },
+  gives: { '7.Nc3': 'the knight blocks here as after 5...Bb4+, and most club players then go wrong; 7.Bc3 is objectively better, and the end says so' },
   branches: [
     { id: 'three', group: 'Three pawns: 5...Bb4+ and 5...Nc6', name: '5...Bb4+' },
     { id: 'nc6x', group: 'Three pawns: 5...Bb4+ and 5...Nc6', name: '5...Nc6' },
@@ -81,10 +81,10 @@ export default {
         ['O-O', 'Castling stops the checkmate, but it does nothing for the knight.', [], ['stops mate Qxf7', 'hangs Ne4']],
         ['Qxe4', 'Castling stopped only one of the two threats. You win the knight.', [], ['before: stops mate Qxf7', 'wins knight']],
       ],
-      end: 'You are a knight up for two pawns. Remember the pattern: queen on d5, bishop on c4, both looking at f7. Black does better with 9...Ng5, which saves the knight and guards f7. Then chase it with f4.',
+      end: 'You are a knight up for two pawns. Remember the pattern: queen on d5, bishop on c4, both looking at f7. Black does better with 9...Ng5, which saves the knight and guards f7. Then bring out your own with 10.Ne2, castle, and chase Black\'s knight with f4.',
       claims: {
         end: ['material +knight -2 pawns', 'at 9.Qd5: attacks Qd5 f7', 'at 8...Ne4: attacks Bc4 f7', 'improves 9...Ng5', 'if 9...Ng5: safe Ng5',
-          'if 9...Ng5: guards Ng5 f7', 'alternative 9...Ng5 10.f4', 'if 9...Ng5 10.f4: attacks f4 g5'],
+          'if 9...Ng5: guards Ng5 f7', 'alternative 9...Ng5 10.Ne2', 'if 9...Ng5 10.Ne2 -- f4: attacks f4 g5'],
       },
     },
     {
@@ -93,7 +93,7 @@ export default {
       moves: [
         ...BB4,
         ['Nf6', 'The knight attacks your e4 pawn. This is Black\'s best move here.', ['f6e4'], ['attacks Nf6 e4', 'best']],
-        ['Qb3', 'Your queen attacks the bishop on b4 and stands behind your own bishop against f7. Black has two things to look after, so your own pawn can wait.', ['b3b4', 'c4f7'],
+        ['Qb3', 'Your queen attacks the bishop on b4 and stands behind your own bishop against f7. Black has two things to look after, so your pawn on e4 can wait.', ['b3b4', 'c4f7'],
           ['attacks Qb3 b4', 'attacked f7 2']],
         ['Bxc3+', 'Black trades the bishop for your knight, with check.', ['c3e1']],
         QXC3,
@@ -107,10 +107,10 @@ export default {
         ['Be6', 'The bishop comes out and blocks yours, so f7 is covered.', [], ['blocks Be6 c4 f7', 'guards Be6 f7']],
         ['Rd1', 'Take the open d-file. The rook attacks the queen, so Black spends a move on it.', ['d1d8'], ['open file d', 'attacks Rd1 d8']],
         ['Qc8', 'The queen steps off the file.'],
-        ['O-O', 'Castle. All your pieces are in play, while Black still has a rook and a knight at home.'],
+        ['O-O', 'Castle. All your pieces are out, while Black still has a rook and a knight at home.'],
       ],
-      end: 'You are two pawns down, but the game is about level, because your pieces do more. Keep the queen and bishop on the long diagonal. If Black tries 11...Nbd7 instead, castle long: your rook on d1 pins that knight to the queen.',
-      claims: { gain: ['material -2 pawns', 'equal'], end: ['material -2 pawns', 'equal', 'if 11...Nbd7 12.O-O-O: pins Rd1 d7 d8'] },
+      end: 'You are two pawns down, but the game is about level, because your pieces do more. Bring the other rook to e1. Your queen and bishop wait behind the knight on e5: when it moves, they hit the knight on f6. If Black tries 11...Nbd7 instead, castle long: your rook on d1 pins that knight to the queen.',
+      claims: { gain: ['material -2 pawns', 'equal'], end: ['material -2 pawns', 'equal', 'if -- Rfe1: guards Re1 e5', 'if -- Ng4: attacks Qc3 f6', 'if 11...Nbd7: alternative 12.O-O-O', 'if 11...Nbd7 12.O-O-O: pins Rd1 d7 d8'] },
     },
     {
       id: 'danish-3-nc6-bc5', branch: 'nc6x', name: 'Black brings out the bishop: 7...Bc5', show: 13,
@@ -131,8 +131,8 @@ export default {
         KE8,
         ['Qxc5', 'You have the piece back, and a pawn with it. You are one pawn down now.', [], ['material -1 pawn']],
       ],
-      end: 'You are one pawn down but clearly better: you have castled, and Black can\'t any more. Bring out the knight to c3 and put your rooks on d1 and e1. After the better 7...Be7, push 8.e5 all the same.',
-      claims: { gain: ['not castling black'], end: ['material -1 pawn', 'better you 1', 'not castling black', 'if -- Nc3 -- Rad1 -- Rfe1: guards Bb2 c3', 'improves 7...Be7', 'alternative 7...Be7 8.e5'] },
+      end: 'You are one pawn down but clearly better: you have castled, and Black can\'t any more. Bring out the knight to c3 and put your rooks on d1 and e1. After the better 7...Be7, push 8.e5 all the same. After 6...d6 castle first too.',
+      claims: { gain: ['not castling black'], end: ['material -1 pawn', 'better you 1', 'not castling black', 'if -- Nc3 -- Rad1 -- Rfe1: guards Bb2 c3', 'improves 7...Be7', 'alternative 7...Be7 8.e5', 'if 6...d6: alternative 7.O-O'] },
     },
     {
       id: 'danish-3-nc6-bb4', branch: 'nc6x', name: 'Black gives check: 6...Bb4+', show: 15,
@@ -157,10 +157,10 @@ export default {
         ['dxe5', 'Black takes the pawn.'],
         ['Nxe5', 'Take back. The knight attacks f7 and the bishop on g4.', ['e5f7', 'e5g4'], ['attacks Ne5 f7 g4']],
         ['Nxe5', 'Black trades knights.'],
-        ['Rxe5', 'The rook comes in. It can go to g5 next and hit g7.', ['e5g5', 'g5g7'], ['if -- Rg5: attacks Rg5 g7']],
+        ['Rxe5', 'The rook comes in. It can go to g5 next, where it hits g7 and the bishop on g4.', ['e5g5', 'g5g7', 'g5g4'], ['if -- Rg5: attacks Rg5 g7 g4']],
       ],
-      end: 'You are two pawns down, but the game is about level: a rook, the queen and both bishops all face Black\'s king. After the better 11...Be6, trade with 12.Bxe6 fxe6 and play 13.Qb3, which hits e6 and b7.',
-      claims: { end: ['material -2 pawns', 'equal', 'improves 11...Be6', 'if 11...Be6: alternative 12.Bxe6 fxe6 13.Qb3', 'if 11...Be6 12.Bxe6 fxe6 13.Qb3: attacks Qb3 e6 b7'] },
+      end: 'You are two pawns down, but the game is about level: a rook, the queen and both bishops all face Black\'s king. Keep them there, and bring your other rook to e1. After the better 11...Be6, trade with 12.Bxe6 fxe6 and play 13.Qb3, which hits e6 and b7.',
+      claims: { end: ['material -2 pawns', 'equal', 'if -- Rae1: guards Re1 e5', 'improves 11...Be6', 'if 11...Be6: alternative 12.Bxe6 fxe6 13.Qb3', 'if 11...Be6 12.Bxe6 fxe6 13.Qb3: attacks Qb3 e6 b7'] },
     },
     {
       id: 'danish-3-nf6-ne4', branch: 'nf6x', name: 'The knight jumps forward: 6...Ne4', show: 13,
@@ -180,7 +180,7 @@ export default {
         ['Kf7', 'The king steps off the file.'],
         ['Qc4+', 'Keep the king running with another check. Your pawn on d6 also attacks c7.', ['c4f7', 'd6c7'], ['attacks d6 c7']],
       ],
-      end: 'You are far better: Black\'s king is on the run and your pieces come out quickly. After the better 9...Na6 you are a pawn down, but Black still can\'t castle. Then develop and castle yourself.',
+      end: 'You are far better: Black\'s king is on the run and your pieces come out quickly. Bring out the knights and castle, and keep the queens on. After the better 9...Na6 do the same: you are a pawn down, but Black still can\'t castle.',
       claims: { gain: ['check Qc4', 'attacks Qc4 f7'], end: ['better you 2', 'not castling black', 'improves 9...Na6', 'if 9...Na6: material -1 pawn'] },
     },
     {
@@ -203,8 +203,8 @@ export default {
         ['Qe7', 'The queen attacks e5 as well.', ['e7e5'], ['attacks Qe7 e5']],
         ['O-O', 'Castle, which Black can\'t do any more. Your rook can come to e1, behind your queen and on the same file as Black\'s king.', ['f1e1'], ['not castling black', 'if -- Rfe1: guards Re1 e4']],
       ],
-      end: 'You are one pawn down but clearly better, because Black\'s king is caught in the middle. After the better 7...d5, take the knight with 8.exf6. Black is a bit better there, but your pieces stay active.',
-      claims: { gain: ['not castling black'], end: ['material -1 pawn', 'better you 1', 'improves 7...d5', 'alternative 7...d5 8.exf6', 'if 7...d5 8.exf6: better black'] },
+      end: 'You are one pawn down but clearly better, because Black\'s king is caught in the middle. Put rooks on e1 and d1. After the better 7...d5, take the knight with 8.exf6, though Black is better there. 7.Bc3 is better than 7.Nc3 against perfect play, but club players answer 7.Nc3 with the mistake 7...Ne4 more often than with any other move.',
+      claims: { gain: ['not castling black'], end: ['material -1 pawn', 'better you 1', 'improves 7...d5', 'alternative 7...d5 8.exf6', 'if 7...d5 8.exf6: better black', 'improves 7.Bc3', 'mistake 7...Ne4', 'if -- Rfe1 -- Rad1: attacks Rd1 d7'] },
     },
     {
       id: 'danish-3-nf6', branch: 'nf6x', name: 'Black pins your pawn: 6...Qe7', show: 9,
@@ -232,11 +232,11 @@ export default {
         ['Qxe7', 'The queen takes the pawn and offers to trade queens.', ['e7e2'], ['attacks Qe7 e2']],
         ['Bxh8', 'Take the rook. If Black trades queens on e2, you take back and stay far ahead.', [], ['if Qxe2+ Bxe2: material +rook -2 pawns']],
       ],
-      end: 'You gave a knight and got a knight and a rook. A tougher answer to 6.e5 is 6...d5, hitting your bishop. Then take the knight with 7.exf6.',
+      end: 'You gave a knight and got a knight and a rook. A tougher answer to 6.e5 is 6...d5, hitting your bishop. Then take the knight with 7.exf6. If the knight runs home at once with 6...Ng8, bring out yours with 7.Nc3 again: d5 is waiting for it.',
       claims: {
         name: ['at 6...Qe7: pins Qe7 e5 e1'],
         gain: ['wins rook since 10.Nf6+'],
-        end: ['wins rook since 10.Nf6+', 'improves 6...d5', 'if 6...d5: attacks d5 c4', 'alternative 6...d5 7.exf6'],
+        end: ['wins rook since 10.Nf6+', 'improves 6...d5', 'if 6...d5: attacks d5 c4', 'alternative 6...d5 7.exf6', 'if 6...Ng8: alternative 7.Nc3', 'if 6...Ng8 7.Nc3: attacks Nc3 d5'],
       },
     },
     {
@@ -263,10 +263,10 @@ export default {
         ['Rg6', 'The rook gets away and covers f6.', ['g6f6'], ['guards Rg6 f6']],
         ['Bf6+', 'Check anyway, because your knight guards the bishop.', ['f6d8', 'd5f6'], ['guards Nd5 f6']],
         ['Rxf6', 'The rook takes the bishop.'],
-        ['Nxf6', 'Take the rook. You gave a bishop for it.', ['f6d7'], ['attacks Nf6 d7']],
+        ['Nxf6', 'Take the rook. You gave a bishop for it. Now the knight and your rook both hit the bishop on d7.', ['f6d7', 'd1d7'], ['attacks Nf6 d7', 'attacked d7 2']],
       ],
-      end: 'You have a rook for a bishop, and Black has two extra pawns, so you are a little better. Remember the order: take the knight, trade queens, take the next pawn, castle long. If Black plays 7...Bb4+ first, block with 8.Nc3 as always.',
-      claims: { gain: ['material +rook -bishop -2 pawns', 'wins rook for bishop, pawn since 13.Nge2'], end: ['material +rook -bishop -2 pawns', 'better you 0.4', 'if 7...Bb4+ 8.Nc3: blocks Nc3 b4 e1', 'alternative 7...Bb4+ 8.Nc3'] },
+      end: 'You have a rook for a bishop, and Black has two extra pawns, so you are a little better. Remember the order: take the knight, trade queens, take the next pawn, castle long. If Black plays 7...Bb4+ first, block with the bishop this time: 8.Bc3. Then 8...Qxf6 loses the bishop on b4. After 8.Nc3 the queen can take on f6 and hit your knight a second time.',
+      claims: { gain: ['material +rook -bishop -2 pawns', 'wins rook for bishop, pawn since 13.Nge2'], end: ['material +rook -bishop -2 pawns', 'better you 0.4', 'if 7...Bb4+ 8.Bc3: blocks Bc3 b4 e1', 'alternative 7...Bb4+ 8.Bc3', 'if 7...Bb4+ 8.Bc3 Qxf6: hangs Bb4', 'if 7...Bb4+ 8.Nc3 Qxf6: attacked c3 2'] },
     },
     {
       id: 'danish-3-d6-be6', branch: 'other', name: 'Black offers a trade: 5...d6 and 6...Be6', show: 15,
@@ -286,8 +286,8 @@ export default {
         ['Qd7', 'The queen attacks your knight.', ['d7e6'], ['attacks Qd7 e6']],
         ['O-O', 'The knight is guarded, so castle.', [], ['guards Qb3 e6']],
       ],
-      end: 'You are one pawn down but clearly better, with a knight deep in Black\'s position. After the better 8...Nc6, castle and play on in a level game. If Black stops at two pawns and brings a bishop to e6, do the same: 4...d6 5.Nxc3 Be6 6.Bxe6 fxe6 7.Qb3.',
-      claims: { gain: ['wins pawn since 9.Ng5'], end: ['material -1 pawn', 'better you 1', 'improves 8...Nc6', 'if 8...Nc6: alternative 9.O-O', 'if 8...Nc6 9.O-O: equal', 'if 4...d6 5.Nxc3 Be6: alternative 6.Bxe6 fxe6 7.Qb3'] },
+      end: 'You are one pawn down but clearly better, with a knight deep in Black\'s position. Bring the other knight to c3, where it looks at d5. After the better 8...Nc6, castle and play on in a level game. After 6...Nf6 castle too. If Black stops at two pawns and brings a bishop to e6, do the same: 4...d6 5.Nxc3 Be6 6.Bxe6 fxe6 7.Qb3.',
+      claims: { gain: ['wins pawn since 9.Ng5'], end: ['material -1 pawn', 'better you 1', 'if -- Nc3: attacks Nc3 d5', 'if 6...Nf6: alternative 7.O-O', 'improves 8...Nc6', 'if 8...Nc6: alternative 9.O-O', 'if 8...Nc6 9.O-O: equal', 'if 4...d6 5.Nxc3 Be6: alternative 6.Bxe6 fxe6 7.Qb3'] },
     },
     {
       id: 'danish-3-f6', branch: 'other', name: 'Black shuts out your bishop: 5...f6', show: 13,
@@ -307,16 +307,16 @@ export default {
         ['Ke7', 'The king steps up, and Black can\'t castle any more.', [], ['not castling black']],
         ['e5', 'Strike while the king is in the middle. The pawn hits f6, and your other bishop can check from a3.', ['e5f6', 'b2a3'], ['attacks e5 f6', 'if -- Ba3+: check Ba3']],
       ],
-      end: 'You are two pawns down, but Black\'s king is stranded in the middle and you are far better. After 7...d6 bring out the knight with 8.Nc3. The queen on b3 comes later.',
-      claims: { gain: ['if -- Ba3+: check Ba3'], end: ['material -2 pawns', 'better you 2', 'not castling black', 'improves 7...d6', 'if 7...d6: alternative 8.Nc3'] },
+      end: 'You are two pawns down, but Black\'s king is stranded in the middle and you are far better. Give it no rest: Ba3+ is one check you can play, and your rook can come to e1, behind the pawn. After 7...d6 bring out the knight with 8.Nc3. The queen on b3 comes later.',
+      claims: { gain: ['if -- Ba3+: check Ba3'], end: ['material -2 pawns', 'better you 2', 'not castling black', 'if -- Ba3+: check Ba3', 'if -- Re1: guards Re1 e5', 'improves 7...d6', 'if 7...d6: alternative 8.Nc3'] },
     },
     {
       id: 'danish-3-qe7', branch: 'other', name: 'Black brings the queen: 5...Qe7', show: 13,
       gain: 'Hit the queen with Nd5',
       moves: [
         ...THREE,
-        ['Qe7', 'The queen attacks e4, but it is a mistake: she shuts in her own bishop. 5...Nf6 is better.', ['e7e4'],
-          ['attacks Qe7 e4', 'mistake', 'improves 5...Nf6']],
+        ['Qe7', 'The queen attacks e4, but she shuts in her own bishop on f8. 5...Nf6 is better.', ['e7e4'],
+          ['attacks Qe7 e4', 'stuck Bf8', 'improves 5...Nf6']],
         ['Nc3', 'Guard e4. The knight can also jump to d5, where it hits the queen and c7.', ['c3e4', 'c3d5'], ['guards Nc3 e4', 'if -- Nd5: attacks Nd5 e7 c7']],
         ['Nf6', 'The knight becomes a second attacker on your e4 pawn.', ['f6e4', 'e7e4'], ['attacked e4 2']],
         ['Nge2', 'Come out on e2 this time. If everything is traded on e4, this knight still stands between Black\'s queen and your king.', [],
@@ -348,7 +348,7 @@ export default {
         ['Qxf3', 'Black trades queens.'],
         ['Nxf3', 'Take back, and a knight comes out.'],
       ],
-      end: 'You are a rook up for two pawns, and you are winning. Whenever that bishop comes out early, look at g7 first: your bishop on b2 is waiting for it.',
+      end: 'You are a rook up for two pawns, and you are winning. Bring out the other knight and trade pieces when you can. Whenever that bishop comes out early, look at g7 first: your bishop on b2 is waiting for it.',
       claims: { gain: ['material +rook -2 pawns', 'wins rook, pawn for pawn since 6.Bxg7'], end: ['material +rook -2 pawns', 'winning you', 'at 5...Bc5: attacks Bb2 g7'] },
     },
     {
@@ -370,8 +370,8 @@ export default {
         ['Bxd2+', 'Black takes the queen, with check.', ['d2e1']],
         ['Nxd2', 'Take back with the knight, which brings it out at the same time.'],
       ],
-      end: 'Material is level: each side gave a queen, a bishop and three pawns. You have an equal endgame.',
-      claims: { gain: ['material even', 'equal'], end: ['material even', 'equal'] },
+      end: 'Material is level: each side gave a queen, a bishop and three pawns. You have an equal endgame. Bring out the other knight and castle. Your bishop on b2 already looks down a long diagonal at the knight on f6.',
+      claims: { gain: ['material even', 'equal'], end: ['material even', 'equal', 'attacks Bb2 f6'] },
     },
     {
       id: 'danish-2-d6', branch: 'two', name: 'Black pins your knight: 4...d6, 6...Bg4', show: 11,
@@ -392,7 +392,7 @@ export default {
         ['Ke8', 'The king steps back. Taking the knight with 8...dxe5 loses the queen to 9.Qxd8.', [], ['if 8...dxe5 9.Qxd8: wins queen for knight']],
         ['Nxg4', 'You get the bishop back. If Black takes your knight, your queen takes back on g4.', ['d1g4'], ['guards Qd1 g4']],
       ],
-      end: 'Material is level again, but Black\'s king has moved and can\'t castle. This trick needs the queen\'s knight still on b8: with a knight on c6, 8.Ne5+ is simply taken. Then play Qb3 instead of Bxf7+.',
+      end: 'Material is level again, but Black\'s king has moved and can\'t castle. Castle yourself next. This trick needs the queen\'s knight still on b8: with a knight on c6, 8.Ne5+ is simply taken. Then play Qb3 instead of Bxf7+.',
       claims: {
         end: ['material even', 'not castling black', 'if 5...Nc6 6.Nf3 Bg4 7.Bxf7+ Kxf7 8.Ne5+: hangs Ne5', 'if 5...Nc6 6.Nf3 Bg4: alternative 7.Qb3'],
       },
@@ -419,8 +419,8 @@ export default {
         ['Qe7', 'The queen steps back and offers a trade.', ['e7f7'], ['attacks Qe7 f7']],
         ['Qf4', 'Keep the queens on, as Black\'s king is the one in trouble. From here your queen still guards e5.', ['f4e5'], ['guards Qf4 e5', 'not castling black']],
       ],
-      end: 'Material is level and Black\'s king is caught in the middle, so you are clearly better. Castle next. After the better 5...Nc6, play 6.Nf3. The other answers to 6.e5 are old friends: 6...Qe7 is met by 7.Qe2, and 6...d5 by 7.exf6.',
-      claims: { gain: ['not castling black'], end: ['material even', 'better you 1', 'improves 5...Nc6', 'alternative 5...Nc6 6.Nf3', 'alternative 6...Qe7 7.Qe2', 'alternative 6...d5 7.exf6'] },
+      end: 'Material is level and Black\'s king is caught in the middle, so you are clearly better. Castle next. After the better 5...Nc6, play 6.Nf3. The other answers to 6.e5 are old friends: meet 6...Qe7 with 7.Qe2, 6...d5 with 7.exf6 and 6...Bxc3+ with 7.bxc3.',
+      claims: { gain: ['not castling black'], end: ['material even', 'better you 1', 'improves 5...Nc6', 'alternative 5...Nc6 6.Nf3', 'if 6...Qe7: alternative 7.Qe2', 'alternative 6...d5 7.exf6', 'if 6...Bxc3+: alternative 7.bxc3'] },
     },
     {
       id: 'danish-2-nc6', branch: 'two', name: 'Black develops: 4...Nc6 and 5...d6', show: 13,
@@ -445,8 +445,8 @@ export default {
         ['Rb8', 'The rook gets away and attacks your queen.', ['b8b7'], ['attacks Rb8 b7']],
         ['Qxc6+', 'Black could save only one of the two. The knight falls, and with check.', ['c6e8'], ['before: hangs Nc6']],
       ],
-      end: 'You are a knight up. After the better 7...Qd7, castle all the same: you are a pawn down in an about level game. And if Black plays 6...Bg4, answer 7.Qb3 there too.',
-      claims: { gain: ['material +knight', 'wins knight, pawn since 9.Bxe6'], end: ['material +knight', 'improves 7...Qd7', 'if 7...Qd7 8.O-O: equal', 'if 7...Qd7: material -1 pawn', 'if 6...Bg4: alternative 7.Qb3'] },
+      end: 'You are a knight up. Black\'s king is still in the middle, so bring your rook to d1 against the pawn on d6. After the better 7...Qd7, castle all the same: you are a pawn down in an about level game. And if Black plays 6...Bg4, answer 7.Qb3 there too.',
+      claims: { gain: ['material +knight', 'wins knight, pawn since 9.Bxe6'], end: ['material +knight', 'if 11...Kf7 12.Rd1: attacks Rd1 d6', 'improves 7...Qd7', 'if 7...Qd7 8.O-O: equal', 'if 7...Qd7: material -1 pawn', 'if 6...Bg4: alternative 7.Qb3'] },
     },
     {
       id: 'danish-2-bb4', branch: 'two', name: 'Black\'s bishop comes out: 4...Bb4', show: 9,
@@ -469,8 +469,8 @@ export default {
         ['Qg6', 'The queen runs home.'],
         ['Qxc7', 'Take one more pawn, and your queen is back from the edge.'],
       ],
-      end: 'You are a bishop up for two pawns. On 5...Bc5 use the other trick: 6.Bxf7+ Kxf7 7.Qh5+ hits the loose bishop on c5. Black should play 5...Qf6. Then 6.cxb4 Qxa1 7.Qb3 is about level, a rook against your bishop and quick pieces.',
-      claims: { gain: ['material +bishop -2 pawns', 'wins bishop, pawn for 2 pawns since 6.Qd5'], end: ['material +bishop -2 pawns', 'improves 5...Qf6', 'if 5...Bc5 6.Bxf7+ Kxf7 7.Qh5+: attacks Qh5 c5', 'if 5...Bc5 6.Bxf7+ Kxf7 7.Qh5+: undefended Bc5',
+      end: 'You are a bishop up for two pawns. Bring the knight out to e2, then a rook to g1: your g-pawn is gone, so the rook hits the queen. On 5...Bc5 use the other trick: 6.Bxf7+ Kxf7 7.Qh5+ hits the loose bishop on c5. Black should play 5...Qf6. Then 6.cxb4 Qxa1 7.Qb3 is about level, a rook against your bishop and quick pieces.',
+      claims: { gain: ['material +bishop -2 pawns', 'wins bishop, pawn for 2 pawns since 6.Qd5'], end: ['material +bishop -2 pawns', 'if -- Ne2: guards Ne2 c3', 'if -- Ne2 -- Rg1: attacks Rg1 g6', 'improves 5...Qf6', 'if 5...Bc5 6.Bxf7+ Kxf7 7.Qh5+: attacks Qh5 c5', 'if 5...Bc5 6.Bxf7+ Kxf7 7.Qh5+: undefended Bc5',
         'alternative 5...Qf6 6.cxb4 Qxa1 7.Qb3', 'if 5...Qf6 6.cxb4 Qxa1 7.Qb3: equal'] },
     },
     {
@@ -520,11 +520,11 @@ export default {
         ['Qxf8', 'Black takes your queen.'],
         ['Bxf8', 'Take the queen back. Even after Black\'s king takes the bishop, you are ahead.', [], ['if Kxf8: material +rook +pawn -bishop']],
       ],
-      end: 'You won a rook for a bishop, and a pawn. It all came from 8.Qg4 hitting two things at once. Black does better with 7...Nd5: 8.Qg4 still hits g7, but there is no loose knight.',
+      end: 'You won a rook for a bishop, and a pawn. It all came from 8.Qg4 hitting two things at once. Black does better with 7...Nd5: 8.Qg4 still hits g7, but there is no loose knight. If Black starts with 4...Nf6, guard your e4 pawn with 5.Nc3.',
       claims: {
         gain: ['if Kxf8: wins rook, pawn for bishop since 9.Qxg7'],
         end: ['if Kxf8: wins rook, pawn for bishop since 9.Qxg7', 'at 8.Qg4: attacks Qg4 e4 g7', 'improves 7...Nd5', 'if 7...Nd5 8.Qg4: attacks Qg4 g7',
-          'if 7...Nd5 8.Qg4: safe Nd5'],
+          'if 7...Nd5 8.Qg4: safe Nd5', 'if 4...Nf6: alternative 5.Nc3', 'if 4...Nf6 5.Nc3: guards Nc3 e4'],
       },
     },
     {
@@ -574,10 +574,11 @@ export default {
         ['bxc6', 'Black has to deal with the check first.', [], ['before: cannot Qd4 d1']],
         ['Qxd4', 'Nothing guards the queen any more. It is yours.', [], ['before: undefended Qd4', 'before: hangs Qd4']],
       ],
-      end: 'You win the queen. Black should play 8...Qc4 or 8...Bb4+ instead of taking on d4, with about an equal game.',
+      end: 'You win the queen. Black should play 8...Qc4 or 8...Bb4+ instead of taking on d4, with about an equal game: then trade on c6, or block with 9.Nc3. If Black castles long with 7...O-O-O, hit the queen with 8.Nc3.',
       claims: {
         gain: ['wins queen since 9.Bxc6+'],
-        end: ['wins queen since 9.Bxc6+', 'mistake 8...Qxd4', 'alternative 8...Qc4', 'alternative 8...Bb4+', 'if 8...Qc4: equal', 'if 8...Bb4+: equal'],
+        end: ['wins queen since 9.Bxc6+', 'mistake 8...Qxd4', 'alternative 8...Qc4', 'alternative 8...Bb4+', 'if 8...Qc4: equal', 'if 8...Bb4+: equal', 'if 8...Qc4: alternative 9.Bxc6+', 'if 8...Bb4+: alternative 9.Nc3',
+          'if 8...Bb4+ 9.Nc3: blocks Nc3 b4 e1', 'if 7...O-O-O: alternative 8.Nc3', 'if 7...O-O-O 8.Nc3: attacks Nc3 d5'],
       },
     },
     {
@@ -627,8 +628,8 @@ export default {
         ['O-O', 'Black castles.'],
         ['O-O', 'Castle too. Your pawns on d4 and e4 cover c5, d5, e5 and f5, so Black\'s knights have few good squares.', [], ['attacks d4 c5 e5', 'attacks e4 d5 f5', 'guards d4 e5', 'guards e4 d5']],
       ],
-      end: 'Material is level, and you are better: a strong centre and two bishops. Put a bishop on e3 to guard d4, then push the f-pawn. Black gets the same position by playing 3...Nc6 first and ...d6 next. Better for Black is 4...d5 at once, attacking e4. Then take with 5.exd5.',
-      claims: { end: ['material even', 'better you 1', 'if -- Be3: guards Be3 d4', 'improves 4...d5', 'if 4...d5: attacks d5 e4', 'alternative 4...d5 5.exd5', 'if 3...Nc6 4.cxd4 d6 5.Nc3 Nf6 6.Nf3: material even'] },
+      end: 'Material is level, and you are better: a strong centre and two bishops. Put a bishop on e3 to guard d4, then look for the moment to push d5 or e5 and hit a knight. Black gets the same position by playing 3...Nc6 first and ...d6 next. Better for Black is 4...d5 at once, attacking e4. Then take with 5.exd5.',
+      claims: { end: ['material even', 'better you 1', 'if -- Be3: guards Be3 d4', 'if -- d5: attacks d5 c6', 'if -- e5: attacks e5 f6', 'improves 4...d5', 'if 4...d5: attacks d5 e4', 'alternative 4...d5 5.exd5', 'if 3...Nc6 4.cxd4 d6 5.Nc3 Nf6 6.Nf3: material even'] },
     },
     {
       id: 'danish-no-c5', branch: 'c5', name: 'Black guards d4 with 3...c5', show: 11,
