@@ -334,8 +334,8 @@ export default {
         ['Qb8', 'The queen steps back and still looks at h2.', ['b8h2'], ['attacks Qb8 h2']],
         ['Rd1', 'Now the rook goes home.', [], ['before: attacks Bc5 d4']],
       ],
-      end: 'You took a knight and you are winning. Remember the pattern: with the queen on c7 and a knight on g4, answer with Rd1, not h3.',
-      claims: { name: ['waive trap: the name players know this trick by', 'at 7...Qc7: attacks Qc7 h2', 'at 8...Ng4: attacks Ng4 h2'], end: ['winning you', 'at 9.Rd1: guards Rd1 d4', 'at 8...Ng4: if 9.h3 Nd4: attacks Nd4 e2', 'at 7...Qc7: attacks Qc7 h2', 'at 8...Ng4: attacks Ng4 h2'] },
+      end: 'You took a knight and you are winning. After 12...Bxf2+ step to f1. Remember: queen on c7 and knight on g4, answer with Rd1, not h3.',
+      claims: { name: ['waive trap: the name players know this trick by', 'at 7...Qc7: attacks Qc7 h2', 'at 8...Ng4: attacks Ng4 h2'], end: ['winning you', 'at 9.Rd1: guards Rd1 d4', 'at 8...Ng4: if 9.h3 Nd4: attacks Nd4 e2', 'at 7...Qc7: attacks Qc7 h2', 'at 8...Ng4: attacks Ng4 h2', 'if Bxf2+: check Bf2', 'if Bxf2+ 13.Kf1: winning you'] },
     },
     {
       id: 'morra-a6-b4', branch: 'other', name: 'Black chases your knight: 4...a6 and 7...b4', show: 14,
