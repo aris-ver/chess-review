@@ -11,6 +11,22 @@ finds a file that isn't listed yet.
 `--brief` hides the table of the moves and the engine claims that hold. It still prints every problem, waiver and
 `gives`, and every mistake of theirs. With `--no-engine` nothing that waits for the engine is proved, `wins` included.
 
+## The order of work
+
+1. **The lines first.** `node scripts/find_lessons.js <id>` proposes them. A reply met in 2% of games or more gets a lesson,
+   unless the move you play against the other replies is good there too. A rarer line needs a reason: a trap, a famous
+   defence.
+2. **Write**, with the engine check at 500,000 nodes as you go.
+3. **`node scripts/plan_lessons.js <id>`**: the common replies still without a lesson, the lessons that add next to nothing,
+   and the moments a learner stops at: a piece of yours that looks free (a tip?), a move of theirs that gives something
+   (an `open` note, or Show me why).
+4. **`check_guided_lines.js --brief --advice <id>`**: moves a text recommends, or names as better for them, that leave the
+   learner one good answer and don't say it; and ends that are too long.
+5. **One review** by someone who didn't write it. What the review suggests is checked like any other text, by the engine
+   and by a reader: at least three corrections suggested for the first five openings were wrong themselves.
+6. The deep check, `NODES=5000000`.
+7. **Play every new or changed lesson** in the browser, as someone who doesn't know the answer, before it is handed over.
+
 ## The file
 
     const OPEN = [ ['e4', 'White takes the centre.'], ... ];     moves several lines share, written once
@@ -50,12 +66,13 @@ finds a file that isn't listed yet.
 
 One or two short sentences a move, plain English, no em dashes. Say why, not what: "Break the pin", not "We play Be2".
 "You" is the player learning; the other side is "White" or "Black". Your own words: never copied from a book, a course or
-a site. Be honest: say when a line is only equal, say when their move is a mistake (one losing 1.0 or more fails if no text says so), and name the better one in `end`.
+a site. Be honest: say when a line is only equal, say when their move is a mistake (one losing 1.0 or more fails if no text says so), and name the better one, there or in `end`.
 Don't say "best", "only", "has to" or "wins" unless it is so.
 
-`end` is where most wrong advice was found (2026-12-30). For every move or plan it names, look at the other side's best
-answer first: the plan must survive it, or the text says when to play something else. A better move of theirs that a text
-names gets your answer to it too. Bring up every reply met in some 10% of games, with a lesson or a sentence.
+`end` has 35 words at most: what you got, and one plan. It is where most wrong advice was found (16 of 22 mistakes,
+2026-12-30), nearly always in a "if Black plays this instead". Such a case is a lesson of its own when it is common, a Show
+me why when it is the reason for a move, and otherwise it goes. For the plan, look at the other side's best answer first:
+the plan must survive it, or the text says when to play something else.
 
 ## Claims
 

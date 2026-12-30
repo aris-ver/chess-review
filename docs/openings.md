@@ -290,13 +290,18 @@ the endgame drills).
     the lesson shows its arrows as before.
   - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge
     (`line`: the lesson's moves; `opening`: whose data says what is book, as two openings may share a lesson's moves).
-  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 30 lines" and
+  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 33 lines" and
     its page's main button is Practice.
   - **What the texts say is proved**: each move, and a line's name, gain and end, carries claims (`attacks Nd5 e7`,
     `threat Qxe4`) that `js/tools/lesson-claims/` proves on the board (npm test) or with the engine
     (`scripts/check_guided_lines.js`), and a text with a word like "guards" or "best" and no claim for it fails. So
     does a move of yours that gives too much away without a reason in the file, and a mistake of theirs that no text calls
     one. The claims stay on the server. A lesson file that can't be read leaves its opening with Practice alone. The format, the claims and the voice: `js/server/lessons/README.md`.
+    With `--advice` the check also says what a text leaves unanswered (a move it recommends, or a better one of theirs it
+    names, after which one answer is good and nothing says which) and which ends are over 35 words.
+  - **What is missing** (`node scripts/plan_lessons.js <id>`): the replies met in 2% of games or more that no lesson
+    answers, and whether the move the lessons play there anyway is good; the lessons hardly any game needs; and the
+    moments a learner stops at (a piece that looks free, a move of theirs that gives something).
   - **Finding the lines** (`node scripts/find_lessons.js [opening ...]`, code in `js/tools/lessons`, not in the app):
     from the built data and the engine, the lines worth writing, with a fact sheet per move. It writes
     `data/lessons/<id>.json` (what the writer works from), `<id>.md` (to read) and `summary.md`; the engine's answers
@@ -444,7 +449,8 @@ the endgame drills).
 | `js/desktop/book.js`, `scripts/build_web.js`, `js/desktop/build.js` | `book_tree.json` |
 | `js/core/opening-tree.js` (+ test) | names, book moves, deviations, cost, target; the Leitner schedule (phase 3) |
 | `js/server/lessons/`, `js/server/guided-lines.js` (+ test) | the trainer's guided lines: a file per opening, and the code they share |
-| `js/tools/lesson-claims/` (+ tests), `scripts/check_guided_lines.js` | what their texts claim, proved; the engine check |
+| `js/tools/lesson-claims/` (+ tests), `scripts/check_guided_lines.js` | what their texts claim, proved; the engine check; advice left unanswered |
+| `scripts/plan_lessons.js`, `js/tools/lessons/plan.js` (+ test), `js/tools/lesson-scores.js` | what an opening's lessons still need; the engine both scripts ask |
 | `js/server/opening-info.js` | the trainer's openings: a style, the plan, two ratings and the moves its tile plays |
 | `js/server/openings.js`, `routes-openings.js` (+ tests) | explorer counts, lines, record, due; modelled on drills.js |
 | `js/server/db.js`, `sync.js` | `opening_attempts`, schema 6 |
