@@ -18,7 +18,7 @@
 
 import { boardFromFen, fen, parseUci, san } from '../js/core/chess.js';
 import { LESSONS, loadLessons } from '../js/server/lessons/index.js';
-import { END_WORDS, questions, unanswered } from '../js/tools/lesson-claims/advice.js';
+import { END_WORDS, planFails, planOf, questions, unanswered } from '../js/tools/lesson-claims/advice.js';
 import { settle } from '../js/tools/lesson-claims/engine.js';
 import { checkMoves } from '../js/tools/lesson-claims/moves.js';
 import { boardsOf, checkSet } from '../js/tools/lesson-claims/texts.js';
@@ -51,8 +51,14 @@ for (const [where, claim, r] of await Promise.all(checks.flatMap(c => c.tasks).f
   if (!brief || !r.ok) console.log(`  ${r.ok ? 'ok   ' : 'FALSE'} ${where}: ${claim}  (${r.why})`);
 }
 
-let open = 0;
+let open = 0, failed = 0;
 if (flags.includes('--advice')) {
+  console.log('\nPlans of the ends, after the other side\'s best replies');
+  for (const { s } of checks) {
+    const unread = s.lines.filter(l => !planOf(l.end)).map(l => l.id);
+    if (unread.length) console.log(`  no move read in the end of ${unread.join(', ')}: check by hand`);
+    for (const r of (await Promise.all(s.lines.map(l => planFails(s, l, score)))).flat()) { failed++; console.log(`  FAILS ${r.where}: ${r.said}`); }
+  }
   console.log('\nAdvice left unanswered (for a reader: only ends that are too long fail)');
   for (const { s, tasks } of checks) {
     for (const l of s.lines) {
@@ -86,6 +92,6 @@ for (const { s, tasks } of checks) {
     console.log(`  ${s.id} gives "${k}": no shown move of yours of that name gives that much away`);
   }
 }
-console.log(`\n${count} lines, ${asked.size} searches, ${bad} problems with texts and claims, ${wrongs} with moves${flags.includes('--advice') ? `, ${open} ends too long` : ''}`);
+console.log(`\n${count} lines, ${asked.size} searches, ${bad} problems with texts and claims, ${wrongs} with moves${flags.includes('--advice') ? `, ${open} ends too long, ${failed} plans that fail` : ''}`);
 quit();
-process.exitCode = bad || wrongs || open ? 1 : 0;
+process.exitCode = bad || wrongs || open || failed ? 1 : 0;

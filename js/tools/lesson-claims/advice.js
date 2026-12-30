@@ -8,6 +8,7 @@
 // legal move or the one way to take back.
 import { boardFromFen, copy, fen, isCapture, isGameOver, legalMoves, parseUci, push, san, uci } from '../../core/chess.js';
 import { fenKey } from '../../core/fen.js';
+import { MATE } from '../lesson-scores.js';
 import { boardsOf } from './texts.js';
 
 export const GAP = 1, ENOUGH = 1.5, REPLY = 0.4, REPLIES = 3;
@@ -69,6 +70,69 @@ export async function unanswered(q, score) {
     if (new RegExp(`(?<![\\w])${bare(s).replace(/[=]/g, '\\=')}(?!\\w)`).test(q.text)) continue;
     const p = x => (Math.abs(x) >= 100 ? 'mate' : (x > 0 ? '+' : '') + x.toFixed(1));
     out.push({ where: q.where, said: `after ${path}, only ${s} is good (${p(t.v)}, the next ${p(t.next)})` });
+  }
+  return out;
+}
+
+// ---- the plan of an `end` ------------------------------------------------------------------------------------------
+// "Bring out the knight to d2" is good advice only if it still is after the other side's best reply. The first move the
+// text recommends is read from its words, and played after each of the best replies: it fails when it gives FAILS or
+// more away and leaves you under KEEPS, or misses a mate, unless the text speaks of that reply.
+export const FAILS = 1, KEEPS = 0.75, ANSWERS = 4, NEAR = 0.6;
+
+const PIECES = { king: 'K', queen: 'Q', rook: 'R', rooks: 'R', bishop: 'B', knight: 'N', pawn: '' };
+/** The board with the move given to the other side, or null when that leaves a king in check. */
+function passed(b) {
+  const f = fen(b).split(' ');
+  f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-';
+  try { return boardFromFen(f.join(' ')); } catch { return null; }
+}
+/** What a text's words recommend first: a function of a move's SAN; null when they name no move. Sentences with "if" and
+ *  what speaks of the past or of the other side are left out. */
+export function planOf(text) {
+  const found = [];
+  let from = 0;
+  for (const part of text.split(/(?<=[.;]) /)) {
+    const at = from;
+    from += part.length + 1;
+    if (/\b(if|unless|remember|when black|when white|after|may be|would)\b/i.test(part)) continue;
+    const add = (re, test) => { for (const m of part.matchAll(re)) if (test(m)) found.push({ i: at + m.index, test: test(m), said: m[0] }); };
+    add(/(?<!can't |can |cannot |to |may |could |not )\bcastle\b(?! (?:any|yet))( long)?/gi, m => s => (m[1] ? s === 'O-O-O' : s.startsWith('O-O')));
+    add(/(?<![\w.])(O-O-O|O-O|[KQRBN][a-h1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8])(?![\w])/g, m => s => s === m[1]);
+    // "bring out the knight to d2", "put a rook on d1"; not "the knight on c6 is pinned"
+    add(/\b(?:bring|put|play|move|get|step|drop|chase|and|then|next)\b((?:(?!\b(?:king|queen|rooks?|bishop|knight|pawn)\b)[^.,:])*?)\b(king|queen|rooks?|bishop|knight)\b((?:(?!\b(?:king|queen|rooks?|bishop|knight|pawn|from|hits?|attacks?|guards?|looks?|stands?|is|at)\b)[^.,:])*?) (to|on|over) ([a-h][1-8])\b/gi,
+      m => (/^(and|then|next)/i.test(m[0]) && m[4].toLowerCase() === 'on' ? null : s => s.startsWith(PIECES[m[2].toLowerCase()]) && s.endsWith(m[5])));
+    add(/\b(?:jump|step|go|come)(?: \w+)? to ([a-h][1-8])\b/gi, m => s => /^[KQRBN]/.test(s) && s.endsWith(m[1]));
+    add(/\b(?:push|play|with|by)(?: your pawn| the pawn)?(?: to)? ([a-h][1-8])\b/gi, m => s => s === m[1]);
+    add(/\btake (?:[\w' ]*?)on ([a-h][1-8])\b/gi, m => s => s.includes('x') && s.endsWith(m[1]));
+  }
+  return found.sort((a, b) => a.i - b.i)[0] ?? null;
+}
+
+/** Whether the plan of line `l`'s `end` stands: [{where, said}], one for each good reply it fails to. */
+export async function planFails(set, l, score) {
+  const b = boardsOf(l).boards.at(-1), plan = planOf(l.end), out = [];
+  if (!plan || isGameOver(b) || b.turn === set.side) return out;
+  const mine = q => legalMoves(q).filter(m => plan.test(bare(san(q, m)))).map(m => uci(m));
+  const still = passed(b);
+  if (still && !mine(still).length) return out;             // the words were read wrong, or it takes two moves
+  let left = legalMoves(b).map(uci), first = null;
+  for (let i = 0; i < ANSWERS && left.length; i++) {
+    const { v, best } = await score(fen(b), i ? left : null);
+    if (first !== null && first - v > NEAR) break;
+    first ??= v;
+    left = left.filter(u => u !== best);
+    const m = parseUci(b, best), theirs = bare(san(b, m)), q = copy(b);
+    push(q, m);
+    if (isGameOver(q)) continue;
+    const to = theirs.slice(-2), named = new RegExp(`(?<!\\w)${theirs}(?!\\w)|\\bif\\b[^.]*\\b${to}\\b`, 'i').test(l.end);
+    const moves = mine(q);
+    if (named || !moves.length) continue;
+    const t = await score(fen(q)), p = moves.includes(t.best) ? t : await score(fen(q), moves);
+    const misses = t.v >= MATE && p.v < MATE;
+    if (!misses && (t.v - p.v < FAILS || p.v >= KEEPS)) continue;
+    const show = x => (Math.abs(x) >= MATE ? (x > 0 ? 'mate' : 'mated') : (x > 0 ? '+' : '') + x.toFixed(1));
+    out.push({ where: `${l.id} end`, said: `"${plan.said}" fails to ${theirs}: ${show(p.v)}, and ${san(q, parseUci(q, t.best))} is ${show(t.v)}` });
   }
   return out;
 }

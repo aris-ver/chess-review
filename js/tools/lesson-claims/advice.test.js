@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { fen, boardFromFen, legalMoves, parseUci, push, uci } from '../../core/chess.js';
 import { prepare } from '../../server/guided-lines.js';
-import { questions, unanswered } from './advice.js';
+import { planFails, planOf, questions, unanswered } from './advice.js';
 import { checkSet } from './texts.js';
 
 const set = (end, claims) => prepare('w-test', {
@@ -39,4 +39,23 @@ test('a move of yours is played on through their best reply', async () => {
   const b = { 'e2e4 e7e5 g1f3 g8f6 b1c3': ['f8b4', 0, -2], 'e2e4 e7e5 g1f3 g8f6 b1c3 f8b4': ['f3e5', 2, -1] };
   const said = await run('After 2...Nf6 play 3.Nc3.', ['alternative 2...Nf6 3.Nc3'], b);
   assert.deepEqual(said, ['after Nc3 Bb4, only Nxe5 is good (+2.0, the next -1.0)']);
+});
+
+test('the plan of an end is read from its words, and only from advice', () => {
+  const reads = (text, san) => { const p = planOf(text); return p ? p.test(san) : null; };
+  assert.equal(reads('You are better. Bring out the knight to d2, then castle.', 'Nbd2'), true);
+  assert.equal(reads('Castle next, then put a rook on e1.', 'O-O'), true);
+  assert.equal(reads('Castle long next.', 'O-O'), false);
+  assert.equal(reads('Push d5 next.', 'd5'), true);
+  assert.equal(reads('Take on f7 next.', 'Bxf7'), true);
+  assert.equal(reads("Black can't castle, and the knight on e4 hangs.", 'O-O'), null);
+  assert.equal(reads('If the knight goes, castle.', 'O-O'), null);
+});
+
+test('the plan has to survive the best reply, or the end speaks of it', async () => {
+  const start = 'e2e4 e7e5 g1f3 b8c6 f1c4', d5 = `${start} d7d5`;
+  const book = { [start]: ['d7d5', 0, -3], [d5]: ['e4d5', 1, -4] };
+  const run2 = async end => { const s = set(end, []); return (await planFails(s, s.lines[0], engine(book))).map(r => r.said); };
+  assert.deepEqual(await run2('Castle next.'), ['"Castle" fails to d5: -4.0, and exd5 is +1.0']);
+  assert.deepEqual(await run2('Castle next. If Black pushes to d5, take it.'), []);
 });
