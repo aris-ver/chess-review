@@ -43,6 +43,10 @@ One or two short sentences a move, plain English, no em dashes. Say why, not wha
 a site. Be honest: say when a line is only equal, say when their move is a mistake (one losing 1.0 or more fails if no text says so), and name the better one in `end`.
 Don't say "best", "only", "has to" or "wins" unless it is so.
 
+`end` is where most wrong advice was found (2026-12-30). For every move or plan it names, look at the other side's best
+answer first: the plan must survive it, or the text says when to play something else. A better move of theirs that a text
+names gets your answer to it too. Bring up every reply met in some 10% of games, with a lesson or a sentence.
+
 ## Claims
 
 What a text says about the board needs a claim that proves it. A piece is its letter and square (`Nf3`, `e5` or `Pe5`),
