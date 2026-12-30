@@ -477,7 +477,7 @@ export default {
       gain: 'Trap the queen',
       moves: [
         ...D4,
-        ['f3', 'White guards e4 with a pawn. That keeps the centre, but it weakens the king: h4 to e1 is a clear line once the pawn has moved.', ['f3e4', 'h4e1'], ['guards f3 e4', 'if dxe4 fxe4 e5 dxe5 Qh4+: check Qh4', 'if dxe4 fxe4 e5 dxe5 Qh4+: attacks Qh4 e1']],
+        ['f3', 'White guards e4 with a pawn. That keeps the centre, but it weakens the king: h4 to e1 is a clear line once the pawn has moved.', ['f3e4'], ['guards f3 e4', 'if dxe4 fxe4 e5 dxe5 Qh4+: check Qh4', 'if dxe4 fxe4 e5 dxe5 Qh4+: attacks Qh4 e1']],
         ['dxe4', 'Take, to open the position.', []],
         ['fxe4', 'White takes back with the pawn.'],
         ['e5', 'Strike at once. If White takes, 5.dxe5, your queen checks on h4 and then picks up the e4 pawn.', ['d8h4', 'h4e4'], ['attacks e5 d4', 'if 5.dxe5 Qh4+: check Qh4', 'if 5.dxe5 Qh4+: attacks Qh4 e4']],
