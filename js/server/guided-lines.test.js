@@ -68,16 +68,23 @@ test('every line is legal, explained move by move, and ends on a move of yours a
   }
 });
 
-test("every arrow starts on a piece of the mover's (once the move is played, or before it) that could draw it", () => {
+// A piece of either side (their threat may be what is shown), before the move or after it; a route goes on from the end of
+// another arrow of the same text with the same piece; the king's two squares are castling
+test('every arrow is one its piece could draw, or the next step of a route', () => {
+  const castles = a => ['e1g1', 'e1c1', 'e8g8', 'e8c8'].includes(a);
   for (const l of lines) {
     const board = boardFromFen(START_KEY + ' 0 1');
-    l.moves.forEach((m, i) => {
-      const before = board.clone(), colour = i % 2 ? 'black' : 'white';
+    l.moves.forEach(m => {
+      const before = board.clone();
+      const draws = (a, start) => [board, before].some(b => {
+        const from = parseSquare(start), type = pieceTypeAt(b, from);
+        return type && (reaches(type, colorAt(b, from), parseSquare(a.slice(0, 2)), parseSquare(a.slice(2, 4))) || (type === 'king' && start === a.slice(0, 2) && castles(a)));
+      });
+      // where the piece now at the start of a route of arrows ending on `sq` stands
+      const starts = (sq, seen = []) => [sq, ...m.arrows.filter(x => x.slice(2, 4) === sq && !seen.includes(x)).flatMap(x => starts(x.slice(0, 2), [...seen, x]))];
       push(board, parseUci(board, m.uci));
       for (const a of m.arrows) {
-        const from = parseSquare(a.slice(0, 2)), to = parseSquare(a.slice(2, 4));
-        const ok = [board, before].some(b => colorAt(b, from) === colour && reaches(pieceTypeAt(b, from), colour, from, to));
-        assert.ok(ok, `${l.id} ${m.san}: ${a}`);
+        assert.ok(starts(a.slice(0, 2)).some(start => draws(a, start)), `${l.id} ${m.san}: ${a}`);
       }
     });
   }

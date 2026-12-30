@@ -326,7 +326,7 @@ export default {
         ['Nf6', 'A natural move: it attacks your knight and the e4 pawn. But it is a mistake: you can take it with check. 9...Nd7 is better.', ['f6g4', 'f6e4'],
           ['attacks Nf6 g4 e4', 'mistake', 'if Nxf6+: check Nf6', 'improves 9...Nd7']],
         ['Nxf6+', 'Take with check. If Black\'s queen takes back, your bishop on b2 takes the queen.', ['b2f6'], ['if Qxf6: attacks Bb2 f6', 'if Qxf6: hangs Qf6']],
-        ['gxf6', 'The pawn takes back, and now your queen has a check on h5.', ['h5e8'], ['if Qh5+: check Qh5']],
+        ['gxf6', 'The pawn takes back, and now your queen has a check on h5.', ['d1h5', 'h5e8'], ['if Qh5+: check Qh5']],
         ['Qh5+', 'Check along that line. Your bishop on b2 has its eye on the f6 pawn.', ['h5e8', 'b2f6'], ['attacks Bb2 f6']],
         ['Ke7', 'The king steps up and guards f6.', [], ['guards Ke7 f6']],
         ['Bxf6+', 'Take it all the same. If the king takes your bishop, your queen checks from h4, and Black\'s queen stands on the same line behind the king.', ['h5h4', 'h4d8'],
