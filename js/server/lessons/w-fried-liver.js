@@ -1,4 +1,4 @@
-// The Knight Attack against the Two Knights, for White: 4.Ng5 every time. Sixteen lines: Black gives the d-pawn (the
+// The Knight Attack against the Two Knights, for White: 4.Ng5 every time. Eighteen lines: Black gives the d-pawn (the
 // Fried Liver, and the three ways to avoid it), or lets you take on f7. The format is in README.md.
 
 const OPEN = [
@@ -200,10 +200,10 @@ export default {
         ['f5', 'The pawn attacks your bishop.', ['f5e4'], ['attacks f5 e4']],
         ['Bf3', 'Step back, but stay on the long diagonal, where the bishop still attacks c6.', ['f3c6'], ['attacks Bf3 c6']],
       ],
-      end: 'You are a pawn up, but Black has more room and quicker pieces, so the game is about level. Put the bishop on g2 behind a pawn on g3, then bring out the knight. If Black plays 8...Nd5, the queen attacks your knight: go back with 9.Nf3.',
+      end: 'You are a pawn up, but Black has more room and quicker pieces, so the game is about level. If Black pushes 13...e4, take it: 14.dxe4 fxe4 15.Bxe4. Otherwise put the bishop on g2 behind a pawn on g3, then bring out the knight. If Black plays 8...Nd5, the queen attacks your knight: go back with 9.Nf3.',
       claims: {
         gain: ['material +1 pawn'],
-        end: ['material +1 pawn', 'plan g3', 'if -- g3 -- Bg2: safe Bg2', 'if 8...Nd5: attacks Qd8 g5', 'alternative 8...Nd5 9.Nf3'],
+        end: ['material +1 pawn', 'plan g3', 'if -- g3 -- Bg2: safe Bg2', 'alternative 13...e4 14.dxe4 fxe4 15.Bxe4', 'if 8...Nd5: attacks Qd8 g5', 'alternative 8...Nd5 9.Nf3'],
       },
     },
     {
@@ -302,6 +302,27 @@ export default {
       },
     },
     {
+      id: 'fl-nd4-h6', branch: 'nd4', name: 'Both knights are attacked: 6...h6', show: 13,
+      gain: 'Come out a pawn ahead',
+      moves: [
+        ...ND4,
+        ['h6', 'Black attacks your knight instead of saving the other one.', ['h6g5'], ['attacks h6 g5', 'attacks c3 d4']],
+        ['cxd4', 'Take the knight, and let Black have yours.', [], ['before: attacks c3 d4']],
+        ['hxg5', 'Black takes your knight.'],
+        ['dxe5', 'Take the pawn. Yours now attacks the knight on f6.', ['e5f6'], ['attacks e5 f6']],
+        ['Nxd5', 'The knight gets away by taking a pawn.'],
+        ['d4', 'Guard e5, and open your bishop\'s line to the g5 pawn.', ['d4e5', 'c1g5'], ['guards d4 e5', 'discovers Bc1 g5']],
+        ['c6', 'A pawn guards the knight on d5.', ['c6d5'], ['guards c6 d5']],
+        ['O-O', 'Castle. You are a pawn up, so get your pieces out.', [], ['material +1 pawn']],
+        ['Be7', 'The bishop guards g5.', ['e7g5'], ['guards Be7 g5']],
+        ['Nc3', 'Bring out the knight against the one on d5.', ['c3d5'], ['attacks Nc3 d5']],
+        ['Be6', 'Another guard for the knight.', ['e6d5'], ['guards Be6 d5']],
+        ['Qb3', 'Attack it a third time. Your queen looks at b7 too.', ['b3b7', 'c3d5', 'c4d5'], ['attacked Nd5 3', 'attacks Qb3 b7']],
+      ],
+      end: 'You are a pawn up. Trade pieces on d5 next, and bring your last bishop to e3. If Black guards b7 with 12...Qd7, start with 13.Nxd5. Keep an eye on h2 as well: Black\'s rook looks at it down the h-file.',
+      claims: { gain: ['material +1 pawn'], end: ['material +1 pawn', 'if 12...Qd7: guards Qd7 b7', 'if 12...Qd7: best 13.Nxd5', 'if 12...Rb8: alternative 13.Be3', 'attacks Rh8 h2'] },
+    },
+    {
       id: 'fl-b5', branch: 'b5', name: 'Black hits your bishop at once: 5...b5', show: 15,
       gain: 'Keep the king from castling short',
       moves: [
@@ -326,6 +347,30 @@ export default {
       claims: {
         gain: ['not legal O-O'],
         end: ['material even', 'if 6...Nd4: alternative 7.c3', 'if 6...Qxd5: alternative 7.Nc3', 'if 6...Qxd5 7.Nc3: attacks Nc3 d5'],
+      },
+    },
+    {
+      id: 'fl-bc5-kf8', branch: 'bc5', name: 'Black gives the bishop: 5...Kf8, 6...Bxf2+', show: 11,
+      gain: 'Take everything and give checkmate',
+      moves: [
+        ...TRAXLER.slice(0, -2),
+        ['Kf8', 'The king steps to the side, and can no longer castle.', [], ['not castling black']],
+        ['Bb3', 'Go back before ...h6 drives away the knight that guards your bishop. From b3 it still controls f7.', ['b3f7'],
+          ['before: guards Ng5 f7', 'if h6: attacks h6 g5', 'attacks Bb3 f7']],
+        ['Bxf2+', 'Black gives a bishop to pull your king out. It looks scary, but it is a mistake: 6...d6 is better.', ['f2e1'], ['check Bf2', 'mistake', 'improves 6...d6']],
+        ['Kxf2', 'Take it. Black has very little out to attack you with.', [], ['before: hangs Bf2']],
+        ['Nxe4+', 'Check, and the knight has opened the queen\'s line to your knight on g5. Still, it is a mistake: 7...d5 is better.', ['e4f2', 'd8g5'], ['mistake', 'improves 7...d5', 'check Ne4', 'discovers Qd8 g5']],
+        ['Nxe4', 'Take with the knight. That answers the check and saves the knight, both at once.', [], ['before: hangs Ne4', 'before: attacks Qd8 g5', 'before: check Ne4']],
+        ['d5', 'The pawn attacks your knight. It also blocks your bishop\'s way to f7.', ['d5e4'], ['attacks d5 e4', 'blocks d5 b3 f7']],
+        ['Qh5', 'Leave the knight there. The queen attacks f7, and if the d5 pawn leaves, your bishop helps her.', ['h5f7'], ['attacks Qh5 f7', 'blocks d5 b3 f7', 'if dxe4: attacks Bb3 f7']],
+        ['dxe4', 'Black takes the knight and opens your bishop\'s line. That is a blunder: 9...g6 is better.', [], ['mistake', 'improves 9...g6', 'opens Bb3 f7']],
+        ['Qf7#', 'Checkmate. The bishop guards the queen again.', ['h5f7', 'b3f7'], ['mate', 'guards Bb3 f7']],
+      ],
+      end: 'If the knight checks from g4 instead, 7...Ng4+, take it with your queen, 8.Qxg4. Against 6...d6 play 7.d3, and after 6...d5 take with 7.exd5. After 6...h6, or 6...d6 7.d3 h6, your knight jumps to f7 and forks the queen and the rook.',
+      claims: {
+        gain: ['mate'],
+        end: ['if 7...Ng4+: check Ng4', 'if 7...Ng4+: best 8.Qxg4', 'if 7...Ng4+: attacks Qd1 g4',
+          'alternative 6...d6 7.d3', 'if 6...d5: alternative 7.exd5', 'if 6...h6 7.Nf7: fork Nf7 d8 h8', 'if 6...h6: attacks h6 g5', 'if 6...d6 7.d3 h6 8.Nf7: fork Nf7 d8 h8'],
       },
     },
     {
@@ -404,8 +449,9 @@ export default {
         ['Qh4', 'The queen comes out and attacks your g4 pawn.', ['h4g4'], ['attacks Qh4 g4']],
         ['gxf5', 'Take the knight.', [], ['before: hangs Nf5']],
       ],
-      end: 'You are a knight up. When a piece is pinned, attack it with a pawn.',
-      claims: { gain: ['wins knight since 9.c3', 'at 10.Qf3: pins Qf3 f5 f7'], end: ['material +knight', 'at 11.g4: pins Qf3 f5 f7', 'at 11.g4: attacks g4 f5'] },
+      end: 'You are a knight up. When a piece is pinned, attack it with a pawn. After the better 9...Qh4 don\'t take the knight, because 10.cxd4 Qxe4+ is bad for you. Guard your own with 10.Nbd2.',
+      claims: { gain: ['wins knight since 9.c3', 'at 10.Qf3: pins Qf3 f5 f7'], end: ['material +knight', 'at 11.g4: pins Qf3 f5 f7', 'at 11.g4: attacks g4 f5',
+        'if 9...Qh4: mistake 10.cxd4', 'if 9...Qh4 10.cxd4 Qxe4+: better black 2', 'alternative 9...Qh4 10.Nbd2', 'if 9...Qh4 10.Nbd2: guards Nd2 e4'] },
     },
     {
       id: 'fl-qe7', branch: 'qe7', name: 'Black guards f7 with the queen', show: 11,
