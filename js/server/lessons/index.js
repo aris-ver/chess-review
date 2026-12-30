@@ -4,7 +4,8 @@
 // import below is made from the id: scripts/build_web.js fetches every import it can read with the worker's own code.
 import { prepare } from '../guided-lines.js';
 
-export const LESSONS = ['w-danish', 'w-fried-liver', 'w-italian-game', 'b-scandinavian-defense', 'b-stafford'];
+export const LESSONS = ['w-danish', 'w-evans', 'w-fried-liver', 'w-italian-game', 'w-scotch-gambit', 'w-scotch-game',
+  'w-sicilian-defense-2-nf3', 'w-smith-morra', 'b-italian-game-two-knights-defense', 'b-scandinavian-defense', 'b-stafford'];
 
 const loaded = new Map(), failed = new Map();
 
