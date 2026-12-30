@@ -777,6 +777,7 @@ SWIPE_JS = """([x0, y0, dx, dy, steps]) => new Promise(done => {
     const step = () => {
         i++;
         fire('touchmove', x0 + dx * i / steps, y0 + dy * i / steps);
+        requestAnimationFrame(() => {      // (the screen moves once a frame)
         seen.push(peek());
         if (i < steps) setTimeout(step, 12);
         else {      // then the hash once it has settled (sliding off, then a history step: it takes a moment), or after 3 s
@@ -786,6 +787,7 @@ SWIPE_JS = """([x0, y0, dx, dy, steps]) => new Promise(done => {
                 ? done({ hash: location.hash, blocked, seen, prev: !!document.getElementById('swipeprev') }) : setTimeout(wait, 20);
             wait();
         }
+        });
     };
     setTimeout(step, 12);
 })"""
@@ -793,8 +795,8 @@ SWIPE_JS = """([x0, y0, dx, dy, steps]) => new Promise(done => {
 
 def test_on_an_iphone_a_swipe_right_goes_back_in_webkit(site, pwr, webkit):
     """The swipe right in WebKit, as on an iPhone: from anywhere but the board and the stages; not short, not mostly down; never blocking a scroll; the screen follows the finger, the
-    ladder it goes back to peeking in under it. No Back button there. As a home-screen app: in Safari itself none of
-    it, Safari's own swipe back is the one (the two together both moved)."""
+    ladder it goes back to peeking in under it. As a home-screen app from anywhere; in Safari itself not from the left
+    edge, which is Safari's own swipe back's (the two together both moved)."""
     ctx = webkit.new_context(**phone_of(pwr, "webkit"))
     page = ctx.new_page()
     try:
@@ -803,8 +805,12 @@ def test_on_an_iphone_a_swipe_right_goes_back_in_webkit(site, pwr, webkit):
         page.evaluate("location.hash = '#/packs/forks'")
         page.wait_for_selector(".scard.sel", timeout=30_000)
         legend = page.locator(".legend").bounding_box()
-        r = page.evaluate(SWIPE_JS, [60, legend["y"] + 5, 200, 0, 8])
+        edge = page.evaluate("swipeEdge()")
+        assert edge >= 50
+        r = page.evaluate(SWIPE_JS, [edge - 10, legend["y"] + 5, 200, 0, 8])      # from the edge: Safari's
         assert r["hash"] == "#/packs/forks" and not r["prev"] and all(s["main"] == 0 and not s["prev"] for s in r["seen"]), r
+        r = page.evaluate(SWIPE_JS, [edge + 10, legend["y"] + 5, 200, 0, 8])      # from further in: the page's
+        assert r["hash"] == "#/packs" and not r["prev"], r
     finally:
         ctx.close()
     ctx = webkit.new_context(**phone_of(pwr, "webkit"))
@@ -823,13 +829,14 @@ def test_on_an_iphone_a_swipe_right_goes_back_in_webkit(site, pwr, webkit):
         swipe =lambda x, y, dx, dy, steps=8: page.evaluate(SWIPE_JS, [x, y, dx, dy, steps])
         y = page.locator("#now").bounding_box()["y"] + 20
         here = "#/packs/forks/1/1"
-        for args in [(60, y, 50, 0), (60, y, 150, 120)]:     # short, mostly down
-            r = swipe(*args)
-            assert r["hash"] == here and not r["blocked"] and not r["prev"], (args, r)
+        r = swipe(60, y, 50, 0)            # short: back in place
+        assert r["hash"] == here and not r["prev"], r
+        r = swipe(60, y, 150, 120)         # mostly down: a scroll, left alone
+        assert r["hash"] == here and not r["blocked"] and all(s["main"] == 0 and not s["prev"] for s in r["seen"]), r
         b = page.locator("#boardbox").bounding_box()
         assert swipe(b["x"] + 40, b["y"] + b["height"] / 2, 200, 0)["hash"] == here      # on the board
         r = swipe(60, y, 180, 20)
-        assert r["hash"] == "#/packs/forks" and not r["blocked"] and not r["prev"], r
+        assert r["hash"] == "#/packs/forks" and r["blocked"] and not r["prev"], r     # (nothing scrolls under a swipe)
         mid, last = r["seen"][3], r["seen"][-1]     # the screen with the finger, the ladder coming in under it
         assert 0 < mid["main"] < last["main"] and 100 < last["main"] <= 180 and last["prev"]["ladder"], r["seen"]
         assert mid["prev"]["x"] < last["prev"]["x"] < 0 and mid["prev"]["opacity"] < last["prev"]["opacity"] < 1, r["seen"]
@@ -856,6 +863,9 @@ def test_the_home_mark_shows_no_ring_when_tapped(site, pwr, engine):
                 window.frames_.push({ border: s.borderTopColor, outline: s.outlineStyle, focus: a.matches(':focus-visible'), pressed: a.classList.contains('pressed') });
                 if (performance.now() - t0 < 600) requestAnimationFrame(f); };
             requestAnimationFrame(f); }""")
+        # a finger stays down a moment, tap() lets go at once: the press first, then the tap
+        page.evaluate("document.getElementById('b-home').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))")
+        page.wait_for_timeout(80)
         page.tap("#b-home")
         page.wait_for_timeout(800)
         frames = page.evaluate("window.frames_")

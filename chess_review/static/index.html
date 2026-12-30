@@ -1839,7 +1839,9 @@ paintSound();
 // ---------- routing ----------
 let routed = Promise.resolve();     // the route to the hash last changed to, drawn (swipeBack: the screen gone back to)
 window.addEventListener('hashchange', e => {
-  if (hist.busy || e.newURL !== location.href) return;     // a step of histFix going back, not a screen to draw
+  // a step of histFix going back is not a screen to draw; an event of the page's own has no newURL (web/shim.js,
+  // account.js): the screen drawn again
+  if (hist.busy || (e.newURL && e.newURL !== location.href)) return;
   // the explorer writing its own line into the address (opSync), a move at a time: no snapshot, no update check
   const own = op.live && (location.hash || '#/') === op.wrote;
   if (!own) keepScreen(atHash);
