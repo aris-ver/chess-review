@@ -355,8 +355,8 @@ export default {
         ['Qf6', 'The queen saves f7. Moving the rook would have allowed 10.Qxf7, checkmate.', [], ['stops mate Qxf7', 'guards Qf6 f7', 'if 9...Ra7 10.Qxf7#: mate']],
         ['Qxa8', 'Take the rook.', [], ['wins rook, pawn since 9.Qxd5']],
       ],
-      end: 'You have a rook for a knight and Black has no piece out but the queen. Bring your queen back to safety, then castle.',
-      claims: { gain: ['wins rook, pawn since 9.Qxd5'], end: ['material +rook -knight', 'winning you'] },
+      end: 'You have a rook for a knight. If 10...Qc6 attacks your queen, play 11.Bxf7+ first. If the king takes, 12.Ne5+ forks king and queen. Castle once your queen is back.',
+      claims: { gain: ['wins rook, pawn since 9.Qxd5'], end: ['material +rook -knight', 'winning you', 'if Qc6: attacks Qc6 a8', 'if Qc6 11.Bxf7+: winning you', 'if Qc6 11.Bxf7+ Kxf7 12.Ne5+: fork Ne5 f7 c6'] },
     },
     {
       id: 'morra-nc6-d5-bxf3', branch: 'nc6', name: 'Bishop takes knight: 7...Bxf3', show: 14,

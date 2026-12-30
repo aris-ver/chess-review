@@ -216,8 +216,8 @@ export default {
         ['Nd7', 'Black brings out the knight.'],
         ['Qd2', 'Back to the usual setup. The queen guards the pawn on d5.', ['d2d5'], ['guards Qd2 d5']],
       ],
-      end: 'You are a pawn up, and it is a strong one on d5. Castle long next: your rook then stands behind the queen on the d-file.',
-      claims: { gain: ['wins pawn since 9.Nxd5'], end: ['material +pawn', 'better you 1', 'guards Qd2 d5', 'if Qc7 12.O-O-O: better you 1', 'if Qc7 12.O-O-O: guards Rd1 d2', 'if Bd6 12.O-O-O: better you 1'] },
+      end: 'You are a pawn up, and it is a strong one on d5. Castle long next, so that your rook stands behind the queen. If 11...a5 comes first, push 12.d6 at once.',
+      claims: { gain: ['wins pawn since 9.Nxd5'], end: ['material +pawn', 'better you 1', 'guards Qd2 d5', 'if Qc7 12.O-O-O: better you 1', 'if Qc7 12.O-O-O: guards Rd1 d2', 'if Bd6 12.O-O-O: better you 1', 'if a5 12.d6: better you 1'] },
     },
     {
       id: 'sic-nf3-acc-nxe4', branch: 'g6', name: 'The fork trick: 7...Nxe4 and 8...d5', show: 13,

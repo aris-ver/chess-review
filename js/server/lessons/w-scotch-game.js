@@ -267,8 +267,8 @@ export default {
         ['Kd8', 'The king guards c7 itself, and Black can\'t castle any more.', ['d8c7'], ['guards Kd8 c7', 'best', 'not castling black']],
         ['f3', 'No rush. Guard e4, so that your other pieces are free.', ['f3e4'], ['guards f3 e4', 'before: undefended e4']],
       ],
-      end: 'You are a pawn up, and Black can\'t castle. If ...h6 hits your bishop, step back to f4. Then castle long.',
-      claims: { gain: ['wins pawn since 7.Qxg7', 'at 6...Bc5: hangs g7', 'not castling black'], end: ['material +1 pawn', 'better you 2', 'not castling black', 'if h6: attacks h6 g5', 'if h6 12.Bf4: better you 1'] },
+      end: 'You are a pawn up, and Black can\'t castle. If a piece of yours is attacked, deal with that first: 11...h6 is met by Bf4, 11...Nd5 by Bxe7+. Then castle long.',
+      claims: { gain: ['wins pawn since 7.Qxg7', 'at 6...Bc5: hangs g7', 'not castling black'], end: ['material +1 pawn', 'better you 2', 'not castling black', 'if h6 12.Bf4: better you 1', 'if h6: attacks h6 g5', 'if Nd5: attacks Be7 g5', 'if Nd5 12.Bxe7+: better you 1', 'if Nd5 12.Bxe7+ Nxe7 13.O-O-O: better you 1', 'if d6 12.O-O-O: better you 1'] },
     },
     {
       id: 'scotch-bc5-qf6', branch: 'bc5', name: 'The main line: 5...Qf6', show: 15,
