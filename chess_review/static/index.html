@@ -492,7 +492,7 @@ body.otlisting .panel > .otbox { padding: 0; overflow: visible; }
 .otlists h2 { font-size: 15px; margin: 18px 0 8px; }
 .otmini { position: relative; display: block; flex: none; width: 104px; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--board-img, var(--dark)) center / 100% 100%; }
 .otmini i { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; background: center / 100% 100% no-repeat; transition: transform calc(.22s * var(--anim, 1)) ease-out; }
-.otcont { display: flex; align-items: center; gap: 16px; margin: 16px 0 0; padding: 14px; background: var(--panel); border: 1px solid var(--accent); border-radius: 11px; }
+.otcont { position: relative; display: flex; align-items: center; gap: 16px; margin: 16px 0 0; padding: 14px; background: var(--panel); border: 1px solid var(--accent); border-radius: 11px; }
 .otcont .ottext { flex: 1; } .otcont b { font-size: 19px; line-height: 1.25; }
 .ottext { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .ottext small, .ottext .desc { color: var(--muted); font-size: 13px; }
@@ -506,7 +506,7 @@ body.otlisting .panel > .otbox { padding: 0; overflow: visible; }
 .otmeter i { display: block; height: 100%; background: #2ea56a; }
 .otrate { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 20px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .otrate b { color: var(--text); font-weight: 600; } .otcont .otrate { justify-content: flex-start; } .otcont .otrate b { font-size: inherit; }
-.otcrown { color: color-mix(in srgb, var(--c-inaccuracy) 80%, var(--muted)); font-weight: 600; }
+.otcrown { position: absolute; top: 9px; right: 11px; font-size: 16px; line-height: 1; } .otcard:has(.otcrown) .who { padding-right: 20px; }
 .otpips { display: flex; gap: 3px; } .otpips i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); } .otpips .on { background: var(--accent); }
 .otmore { margin: 22px 0 10px; } .otmore summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .otgo { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 24px; border-radius: 9px; background: var(--accent); color: #10161f; font-weight: 700; text-decoration: none; border: 1px solid var(--accent); cursor: pointer; }
@@ -4246,9 +4246,11 @@ const ogAll = g => { const d = ogDone(); return g.lines.every(l => d[l.id]); };
 // the line to learn next: the first not learned, null when all are
 const ogNew = g => { const d = ogDone(); return (g && g.lines.find(l => !d[l.id])) || null; };
 const otLastKey = o => `${o.side}|${o.uci.join(' ')}`;
-// how far its lines are, said in words: "Lines learned  5 of 12", and the puzzle packs' crown once every one is flawless
-const otDone = g => { const d = ogDone(), c = ogClean(), N = g.lines.length, n = g.lines.filter(l => d[l.id]).length;
-  return `<span class="otrate"><span>Lines learned</span>${g.lines.every(l => c[l.id]) ? `<span class="otcrown" title="All ${N} lines from memory, without a mistake">👑 Flawless</span>` : `<b>${n === N ? `✓ All ${N}` : `${n} of ${N}`}</b>`}</span>`; };
+// how far its lines are, said in words: "Lines learned  5 of 12"
+const otDone = g => { const d = ogDone(), N = g.lines.length, n = g.lines.filter(l => d[l.id]).length;
+  return `<span class="otrate"><span>Lines learned</span><b>${n === N ? `✓ All ${N}` : `${n} of ${N}`}</b></span>`; };
+// the puzzle packs' crown, once every line is flawless: in the corner of its tile and of "Carry on"
+const otCrown = g => { const c = ogClean(); return g && g.lines.every(l => c[l.id]) ? '<span class="otcrown" role="img" aria-label="Flawless" title="Flawless: every line from memory, without a mistake">👑</span>' : ''; };
 // its two ratings, 1 to 5 (opening-info.js), to pick an opening by
 const otRates = i => [['Aggressive', i.aggressive], ['Difficulty', i.difficulty]].map(([t, v]) =>
   `<span class="otrate"><span>${t}</span><span class="otpips" role="img" aria-label="${v} out of 5" title="${v} out of 5">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</span></span>`).join('');
@@ -4259,13 +4261,13 @@ function otContHtml() {
   const g = ogFor(o), next = ogNew(g);
   return `<div class="otcont"><span class="otmini" aria-hidden="true">${miniHtml(miniMoves(o.uci), o.side)}</span>
     <span class="ottext"><small>Carry on where you were</small><b>${esc(o.name)}</b><span class="desc">${next ? `Next: ${esc(next.name)}` : g ? 'Every line learned. Keep it sharp with Practice' : 'Practice against real replies'}</span>${g ? otDone(g) : ''}</span>
-    <a class="otgo" href="${esc(otHash(o, next ? next.id : 'practice'))}">${next ? 'Continue' : 'Practice'}</a></div>`;
+    <a class="otgo" href="${esc(otHash(o, next ? next.id : 'practice'))}">${next ? 'Continue' : 'Practice'}</a>${otCrown(g)}</div>`;
 }
 function otListHtml(tokenBox, tokenLine) {
   const card = (o, k) => {
     const g = ogFor(o), i = o.info;
     return `<a class="card otcard" href="${esc(otHash(o))}" data-k="${k}"><span class="otmini" aria-hidden="true">${miniHtml(miniMoves(o.uci), o.side)}</span>
-      <span class="ottext"><span class="who">${esc(o.name)}</span>${i ? otRates(i) : ''}${g ? otDone(g) : '<small>Practice only for now</small>'}</span></a>`;
+      <span class="ottext"><span class="who">${esc(o.name)}</span>${i ? otRates(i) : ''}${g ? otDone(g) : '<small>Practice only for now</small>'}</span>${otCrown(g)}</a>`;
   };
   // the ones with lessons first in each group
   const group = (title, list) => {

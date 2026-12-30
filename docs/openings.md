@@ -290,8 +290,8 @@ the endgame drills).
     the lesson shows its arrows as before.
   - The page runs it (`og*` in `index.html`, state in `ot.g`); no position is asked of the server, only the judge
     (`line`: the lesson's moves; `opening`: whose data says what is book, as two openings may share a lesson's moves).
-  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 30", then
-    the puzzle packs' crown, "👑 Flawless", once every line is (from memory, without a mistake), and
+  - A line learned for the first time gets confetti; with all of an opening's lines, its tile says "✓ All 30", with
+    the puzzle packs' crown in its corner once every line is flawless (from memory, without a mistake), and
     its page's main button is Practice.
   - **What the texts say is proved**: each move, and a line's name, gain and end, carries claims (`attacks Nd5 e7`,
     `threat Qxe4`) that `js/tools/lesson-claims/` proves on the board (npm test) or with the engine
