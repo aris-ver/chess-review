@@ -546,10 +546,10 @@ export default {
         ['g3', 'White stops the mate and attacks your queen.', ['g3h4'], ['stops mate Qxh2', 'attacks g3 h4']],
         ['Qh3', 'Stay close to the king. Next comes ...Ng4, which threatens mate on h2 again.', ['f6g4', 'h3h2'], ['plan Ng4', 'if -- Ng4: threat mate Qxh2']],
       ],
-      end: 'Material is level and the game is equal, but White needs an answer to ...Ng4, which threatens mate. If White plays 5.Nc3, trade with 5...Nxe5 6.dxe5 Qxe5, and you have your pawn back.',
+      end: 'Material is level and the game is equal. If White moves the rook or the queen to e1, castle. Otherwise Ng4 threatens mate. If White plays 5.Nc3, trade: 5...Nxe5 6.dxe5 Qxe5.',
       claims: {
         name: ['at 4.d4: guards d4 e5'], gain: ['wins pawn since 4.d4', 'equal'],
-        end: ['material even', 'equal', 'if -- Ng4: threat mate Qxh2', 'alternative 5.Nc3 Nxe5 6.dxe5 Qxe5', 'if 5.Nc3 Nxe5 6.dxe5 Qxe5: material even'],
+        end: ['if Re1: best 10...O-O', 'if Qe1: alternative 10...O-O', 'material even', 'equal', 'if -- Ng4: threat mate Qxh2', 'alternative 5.Nc3 Nxe5 6.dxe5 Qxe5', 'if 5.Nc3 Nxe5 6.dxe5 Qxe5: material even'],
       },
     },
     {

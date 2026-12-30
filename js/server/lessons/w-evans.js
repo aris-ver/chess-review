@@ -99,7 +99,7 @@ export default {
           ['fork d5 c6 e6', 'pins Re1 e6 e8', 'cannot Be6 d5', 'if Qxd5: hangs Qd5']],
       ],
       end: 'You are winning: the pawn attacks two pieces, and Black\'s king is still in the middle. If the rook takes on g7, bring out your bishop to b2 with an attack on it.',
-      claims: { gain: ['threat dxc6', 'winning you'], end: ['winning you', 'fork d5 c6 e6', 'pins Re1 e6 e8', 'if Rxg7 Bb2: attacks Bb2 g7', 'if Rxg7: best 14.Bb2'] },
+      claims: { gain: ['fork d5 c6 e6', 'winning you'], end: ['winning you', 'fork d5 c6 e6', 'pins Re1 e6 e8', 'if Rxg7 Bb2: attacks Bb2 g7', 'if Rxg7: best 14.Bb2'] },
     },
     {
       id: 'evans-bc5-d6', branch: 'bc5', name: 'Black holds the centre: 7...d6', show: 17,
@@ -179,8 +179,8 @@ export default {
         ['cxd4', 'Take back. You have two pawns side by side in the centre.'],
         ['O-O', 'Black castles, and the rook guards f7 as well. So use your centre now.', [], ['guards Rf8 f7']],
         ['d5', 'Push, and hit the knight on c6.', ['d5c6'], ['attacks d5 c6']],
-        ['Nb8', 'It looks strange to go home, but in the centre the knight would be lost.', [], ['if 9...Ne5 Nxe5: wins knight'], 'open',
-          { play: 'Ne5 Nxe5', say: 'Your knight took it for nothing. You are a knight up for a pawn.', claims: ['wins knight since 9...Ne5'] }],
+        ['Nb8', 'It looks strange to go home, but in the centre the knight would be lost.', [], ['if 9...Ne5: hangs Ne5', 'if 9...Ne5 Nxe5: material +knight -1 pawn'], 'open',
+          { play: 'Ne5 Nxe5', say: 'Your knight took it for nothing. You are a knight up for a pawn.', claims: ['material +knight -1 pawn'] }],
         ['d6', 'Give this pawn to shut Black in. If Black takes, the pawn on d7 can\'t move, so the bishop on c8 is hard to bring out.', ['d6e7', 'd6c7'],
           ['attacks d6 e7 c7', 'if cxd6: cannot d7 d6', 'if cxd6: cannot d7 d5']],
         ['cxd6', 'Black takes the pawn.'],
@@ -381,7 +381,7 @@ export default {
       gain: 'Fork the king and the queen',
       moves: [
         ...OPEN,
-        ['Bd4', 'Black attacks your rook on a1, but it is a mistake: your c-pawn can hit the bishop here. 4...Bxb4 is better.', ['d4a1'], ['mistake', 'improves 4...Bxb4', 'attacks Bd4 a1', 'if c3: attacks c3 d4']],
+        ['Bd4', 'Black attacks your rook on a1, but your c-pawn can hit the bishop here. 4...Bxb4 is better.', ['d4a1'], ['improves 4...Bxb4', 'attacks Bd4 a1', 'if c3: attacks c3 d4']],
         ['c3', 'Close the diagonal and hit the bishop.', ['c3d4'], ['blocks c3 d4 a1', 'attacks c3 d4']],
         ['Bb6', 'The bishop goes back. It took two moves for what 4...Bb6 does in one.', [], ['alternative 4...Bb6']],
         ['d4', 'The big push: take the centre and hit the e5 pawn.', ['d4e5'], ['attacks d4 e5']],

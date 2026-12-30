@@ -175,8 +175,8 @@ export default {
         ['Nxe5', 'Black trades knights.'],
         ['Rxe5', 'The rook comes in. It can go to g5 next, where it hits g7 and the bishop on g4.', ['e5g5', 'g5g7', 'g5g4'], ['if -- Rg5: attacks Rg5 g7 g4']],
       ],
-      end: 'You are two pawns down, but the game is about level: your pieces all face Black\'s king. If Black offers bishops on e6, swing the rook to g5. Otherwise bring the other rook to e1.',
-      claims: { end: ['if Be6: attacks Be6 c4', 'if Be6: alternative 15.Rg5', 'if Be6 15.Rg5: attacks Rg5 g7', 'material -2 pawns', 'equal', 'if -- Rae1: guards Re1 e5'] },
+      end: 'You are two pawns down, but the game is about level: your pieces all face Black\'s king. If Black offers bishops on e6, step back to d3. Otherwise bring the other rook to e1.',
+      claims: { end: ['if Be6: alternative 15.Bd3', 'if Be6: attacks Be6 c4', 'material -2 pawns', 'equal', 'if -- Rae1: guards Re1 e5'] },
     },
     {
       id: 'danish-3-nf6-ne4', branch: 'nf6x', name: 'The knight jumps forward: 6...Ne4', show: 13,
@@ -410,8 +410,8 @@ export default {
         ['Ne5', 'The knight gets away and attacks your bishop.', ['e5c4'], ['attacks Ne5 c4']],
         ['Qb3', 'Guard the bishop. Your queen looks at b7 too.', ['b3c4', 'b3b7'], ['guards Qb3 c4', 'attacks Qb3 b7']],
       ],
-      end: 'You are two pawns down but clearly better: Black\'s queen shuts in the bishop, and the king still stands in the middle. Put your bishop on b5 next, with check.',
-      claims: { gain: ['at 9.Nd5: attacks Nd5 e7'], end: ['stuck Bf8', 'if g5: best 12.Bb5+', 'if Qd8: best 12.Bb5+', 'if -- Bb5+: check Bb5', 'material -2 pawns', 'better you 1'] },
+      end: 'You are two pawns down but clearly better: Black\'s queen shuts in the bishop, and the king is stuck in the middle. Check on b5 next. If a6 stops that, push f4 at the knight.',
+      claims: { gain: ['at 9.Nd5: attacks Nd5 e7'], end: ['if a6: guards a6 b5', 'if a6: best 12.f4', 'if -- f4: attacks f4 e5', 'not legal O-O', 'stuck Bf8', 'if g5: best 12.Bb5+', 'if Qd8: best 12.Bb5+', 'if -- Bb5+: check Bb5', 'material -2 pawns', 'better you 1'] },
     },
     {
       id: 'danish-3-bc5', branch: 'other', name: 'The bishop comes out: 5...Bc5', show: 11,
@@ -574,10 +574,10 @@ export default {
         ['Nxe5', 'Black trades knights.'],
         ['Qxe5', 'Your queen takes back in the middle of the board.'],
       ],
-      end: 'You are a knight up for a pawn. Bring out your bishop, put a rook on d1 and keep trading.',
+      end: 'You are a knight up for a pawn. Bring your bishop to f4 first, behind your queen. Then put a rook on d1 and keep trading.',
       claims: {
         gain: ['wins knight since 9.Qxe4'],
-        end: ['material +knight -1 pawn', 'if -- Rd1: attacks Rd1 d7'],
+        end: ['if -- Bf4: guards Bf4 e5', 'material +knight -1 pawn', 'if -- Rd1: attacks Rd1 d7'],
       },
     },
     {
