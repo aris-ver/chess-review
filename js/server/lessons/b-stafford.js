@@ -235,8 +235,8 @@ export default {
         ['Kd2', 'The king guards the pawn, but it can no longer castle.', ['d2e3'], ['guards Kd2 e3', 'not castling white']],
         ['Be6', 'Bring out your last bishop. It guards f7, where White\'s queen is aiming, and you can castle long next.', ['e6f7'], ['guards Be6 f7', 'attacks Qf3 f7', 'if --: legal O-O-O']],
       ],
-      end: 'White is still a pawn up and a little better, but the king on d2 can\'t castle. If White offers queens with Qf4, step to e7. Otherwise castle long. White should play 6.Be2.',
-      claims: { end: ['if Qf4: attacks Qf4 g5', 'if Qf4: best 11...Qe7', 'material -1 pawn', 'better they 0.3', 'not castling white', 'improves 6.Be2'] },
+      end: 'White is a pawn up, but the king on d2 can\'t castle. If Qf4 offers queens, step to e7. If h3 hits your knight, check on a5 first. Otherwise castle long. White should play 6.Be2.',
+      claims: { end: ['if h3: attacks h3 g4', 'if h3 Qa5+: check Qa5', 'if h3: best 11...Qa5+', 'if Qf4: attacks Qf4 g5', 'if Qf4: best 11...Qe7', 'material -1 pawn', 'better they 0.3', 'not castling white', 'improves 6.Be2'] },
     },
     {
       id: 'stafford-d3-c3', branch: 'd3-c3', name: 'White prepares d4', show: 12,
