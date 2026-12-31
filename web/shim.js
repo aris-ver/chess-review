@@ -79,7 +79,10 @@
     'body:has(#review:not(.hidden) .panel[data-tab="overview"] .ovfoot:not(.used) :is(.ovmode,.ovdeeper)) #web-loading{bottom:calc(170px + env(safe-area-inset-bottom))}' +
     'body.hasbar:has(#review:not(.hidden) .panel[data-tab="overview"] .ovfoot:not(.used) :is(.ovmode,.ovdeeper)) #web-loading{bottom:calc(232px + env(safe-area-inset-bottom))}}' +
     '@media (max-width:900px) and (orientation:landscape) and (max-height:500px){body:has(#review:not(.hidden)) #web-loading' +
-    '{top:calc(64px + env(safe-area-inset-top));bottom:auto!important;left:auto;right:max(12px,env(safe-area-inset-right));max-width:min(420px,45vw)}}';
+    '{top:calc(64px + env(safe-area-inset-top));bottom:auto!important;left:auto;right:max(12px,env(safe-area-inset-right));max-width:min(420px,45vw)}}' +
+    // A drill has no nav down there, and its menu is under the header: the notice sits at the foot of the screen either way up
+    '@media (max-width:900px){body.drill:has(#review:not(.hidden)) #web-loading{top:auto;bottom:calc(12px + env(safe-area-inset-bottom))!important}' +
+    'body.hasbar.drill:has(#review:not(.hidden)) #web-loading{bottom:calc(72px + env(safe-area-inset-bottom))!important}}';
   document.head.appendChild(style);
   // Drawn, not ⬇: iOS shows that as a colour emoji. An arrow into a tray, on phones too (white there: the app to get).
   const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;

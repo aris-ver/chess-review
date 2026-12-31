@@ -403,7 +403,8 @@ function standing(tables, mode, fens, movesUsed, budget) {
  * returned are the replay's (the counters counted), sans and ucis the moves'. A rook drill's fens[0] is a ROOK_STARTS
  * entry of the level (or its mirror), and its Lucena budget the entry's promote + the level's slack; the returned
  * fens[0] has the stored start's counters (halfmove clock, move number), whatever the client sent. anyEnd: the fens
- * may also end after a reply (the hint's whole attempt). A BadRequest says what's wrong. */
+ * may also end after a reply (the hint's whole attempt). `free: true` in the body: played on after the end, not counted, so a
+ * mate drill has no budget (budget null). A BadRequest says what's wrong. */
 export function parseMove(tables, b, { anyEnd = false } = {}) {
   if (b === null || typeof b !== 'object' || Array.isArray(b)) throw new BadRequest('a move request object expected');
   if (!isEnding(b.ending)) throw new BadRequest(`ending: one of ${ENDINGS.join(', ')}`);
@@ -429,7 +430,7 @@ export function parseMove(tables, b, { anyEnd = false } = {}) {
     const r = probe(tables, fromFen(b.fens[0]));
     if (r.result !== 'win' || r.dtm < row.lo || r.dtm > row.hi) throw new BadRequest(`fens[0]: not a ${ending} level ${level} start`);
     dtm = r.dtm;
-    budget = dtm + row.slack;
+    budget = b.free === true ? null : dtm + row.slack;
   } else if (rook) {
     budget = rookBudget(ending, deal, rookStart(b.fens[0]).entry);
   }

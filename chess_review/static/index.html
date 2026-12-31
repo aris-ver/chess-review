@@ -699,9 +699,6 @@ body.puzzle .evalbar { visibility: hidden; }
 .pzhead .cnt { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pzhead .meta { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
 /* a timed drill's clock: a fixed width, so the row never changes size as it counts down or turns colour */
-.pzhead .dclock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 3.2em; letter-spacing: -.01em; }
-.pzhead .dclock.low { color: #e0a53a; } .pzhead .dclock.crit { color: var(--c-miss); }
-.pzhead .dclock.idle { opacity: .55; }     /* stopped: the reply, Stockfish thinking, the end */
 .pzbtns { display: flex; gap: 8px; }
 .pzbtns button { flex: 1; padding: 9px 6px; font-weight: 600; }
 .pzinfo { color: var(--muted); font-size: 12px; padding: 10px 2px 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
@@ -762,55 +759,52 @@ svg.dclk { width: 1em; height: 1em; vertical-align: -.14em; color: #e8b83a; }   
 @media (max-width: 900px) { .dcont .desc { display: none; } }
 .dcont button { padding: 7px 14px; font-size: 13px; }
 .dcont .cover.cal .mon { font-size: 9px; padding: 1px 0; } .dcont .cover.cal .day { font-size: 19px; margin-bottom: 4px; }
-body.drill .player .cap { display: none; }     /* an ending has no captures to count: the full set would read as all taken */
-body.drill .phead .ptlvl { display: none; }     /* the level is in the box under it (Level 2 of 5) */
-/* a drill's move budget: a block per move allowed */
-.pzinfo.dbud { display: block; }
-.bud { display: flex; gap: 2px; } .bud.dense { gap: 1px; }
-.bud i { flex: 1; height: 10px; border-radius: 2px; background: var(--line); }
-.bud i.used { background: color-mix(in srgb, var(--muted) 40%, var(--panel2)); }
-.bud i.lost { background: var(--c-inaccuracy); }
-.bud i.need { background: var(--accent); }
-.bud i.short { background: var(--c-miss); }     /* the mate needs more moves than are left */
-.bud i.spare { background: color-mix(in srgb, var(--win) 70%, var(--panel2)); }
-.bkey { margin-top: 5px; font-variant-numeric: tabular-nums; }
-/* a wide screen's drill panel: the ending's standing under the bar (drillSide), Skip / Give up as a quiet button
-   under that, back and forward only. A phone keeps its own rows: the standing is hidden there */
-.dside { display: none; }
-@media (min-width: 901px) {
-  .dside { display: flex; flex-direction: column; gap: 9px; margin: 14px 0 12px; padding: 12px 2px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-  .dsrow { display: flex; align-items: center; gap: 10px; }
-  .dside .dpips i { width: 18px; height: 6px; }
-  .drun { display: flex; gap: 4px; }
-  .drun i { width: 20px; height: 20px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); font-style: normal; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-  .drun i.ok { background: color-mix(in srgb, var(--win) 22%, var(--panel2)); color: var(--win); border-color: transparent; }
-  .drun i.no { background: color-mix(in srgb, var(--c-miss) 22%, var(--panel2)); color: var(--c-miss); border-color: transparent; }
-  .dstot { font-size: 12px; font-variant-numeric: tabular-nums; }
-  body.drill .pzhead .mlv, body.drill .pzhead .mlv + br { display: none; }     /* the level is in the standing */
-  .pzbtns.quiet { justify-content: flex-end; }
-  .pzbtns.quiet button { flex: none; padding: 6px 16px; font-size: 13px; font-weight: 500; }
-  body.drill #b-first, body.drill #b-play, body.drill #b-last { display: none; }     /* a few moves: back and forward do */
-}
+/* a drill's screen: the goal line over the board and one panel; the review screen's own rows are all out of the way */
+.dgoal, .dlook { display: none; }
+body.drill .dgoal { display: flex; flex-direction: column; gap: 8px; }
+body.drill .boardwrap .player, body.drill .review .panel > :not(.pzbox) { display: none !important; }
+.dgrow { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.dgrow h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; line-height: 1.2; }
+.dfree { color: var(--c-inaccuracy); font-size: 13px; white-space: nowrap; }
+.dcnt { font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dgoal .dclock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.6em; text-align: right; }
+.dgoal .dclock.low { color: #e0a53a; } .dgoal .dclock.crit { color: var(--c-miss); }
+.dgoal .dclock.idle { opacity: .55; }     /* stopped: the reply, Stockfish thinking, the end */
+.dgoal .dmore { width: 44px; height: 44px; padding: 0; margin-right: -8px; background: none; border: 0; color: var(--muted); display: grid; place-items: center; }
+.dmore svg { width: 20px; height: 20px; fill: currentColor; }
+.dmenu { position: absolute; right: 0; top: 46px; z-index: 20; width: 190px; padding: 6px; display: flex; flex-direction: column; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.dmenu button { min-height: 44px; padding: 0 12px; text-align: left; background: none; border: 0; }
+.dmenu button:disabled { opacity: .45; }
+@media (hover: hover) { .dmenu button:not(:disabled):hover { background: var(--line); } }
+/* the moves there are: a block each, grey once played */
+.bud { display: flex; gap: 2px; }
+.bud i { flex: 1; height: 8px; border-radius: 2px; background: var(--accent); }
+.bud i.used { background: var(--line); }
+.boardbox.lookback .dlook { display: block; position: absolute; left: 10px; top: 10px; z-index: 4; padding: 5px 11px; border-radius: 7px; background: rgba(20, 26, 35, .88); color: #fff; font-size: 14px; font-weight: 700; pointer-events: none; }
+.boardbox.lookback .dlook.right { left: auto; right: 10px; } .boardbox.lookback .dlook.low { top: auto; bottom: 10px; }
+body.drill .review .panel { height: auto; min-height: 0; align-self: stretch; }
+body.drill .review .pzbox { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 0; background: none; overflow-y: auto; }
+.dsay h3 { margin: 0; font-size: 21px; line-height: 1.25; } .dsay.bad h3 { color: var(--c-miss); } .dsay.good h3 { color: var(--c-best); }
+.dsay p { margin: 4px 0 0; text-wrap: pretty; } .dsay .dmate { font-weight: 700; } .dsay .dsmall { color: var(--muted); font-size: 13px; }
+.dbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.dbtns button { flex: 1 1 140px; min-height: 48px; padding: 8px 12px; border-radius: 9px; font-weight: 700; }
+.dbtns .primary { flex: 1 1 100%; background: var(--accent); border-color: var(--accent); color: #10161f; }
+.dbtns .link { flex: 1 1 100%; min-height: 44px; background: none; border: 0; color: var(--accent); font-weight: 400; }
+.dbtns button:disabled { opacity: .55; cursor: default; }
+.dstand { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
+.drun { display: flex; gap: 4px; flex: none; }
+.drun i { width: 24px; height: 24px; border-radius: 5px; background: var(--panel2); font-style: normal; font-size: 14px; font-weight: 700; display: grid; place-items: center; }
+.drun i.ok { background: color-mix(in srgb, var(--win) 30%, var(--panel2)); color: #a5efdd; } .drun i.no { background: color-mix(in srgb, var(--c-miss) 30%, var(--panel2)); color: #ffc2cf; }
+.dfootrow { display: flex; align-items: flex-end; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.dmoves { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 194px; overflow-y: auto; }
+.dmoves button { min-height: 44px; padding: 0 10px; border-radius: 7px; background: none; font-variant-numeric: tabular-nums; }
+.dmoves small { margin-left: 6px; color: var(--muted); } .dmoves small.long { color: #e0a53a; font-weight: 700; }
+.dmoves .k-slack { border-color: var(--c-inaccuracy); color: var(--c-inaccuracy); } .dmoves .k-lost { border-color: var(--c-mistake); color: var(--c-mistake); } .dmoves .k-threw { border-color: var(--c-miss); color: #f9a9b9; }
+.dmoves .cur { background: #3b4a60; } .dmoves .cur:not([class*="k-"]) { border-color: var(--accent); }
+.dnav { display: flex; gap: 6px; flex: none; }
+.dnav button { width: 48px; height: 44px; padding: 0; display: grid; place-items: center; } .dnav button:disabled { opacity: .4; }
+.dnav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .dnote { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; font-size: 14px; }
-.dlist { display: flex; flex-direction: column; gap: 1px; margin: 6px 0 2px; font-size: 13px; }
-.drow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 3px 6px; border-radius: 5px; cursor: pointer; font-variant-numeric: tabular-nums; }
-.drow .n { color: #777; } .drow .san { font-weight: 700; } .drow .dist { color: #555; font-size: 12px; }
-.drow.rook { grid-template-columns: 24px minmax(0, 1fr) auto; }     /* a rook drill: no distance column, the hint's mark only */
-.drow.timed { grid-template-columns: 24px minmax(0, 1fr) auto auto auto; } .drow.rook.timed { grid-template-columns: 24px minmax(0, 1fr) auto auto; }
-.drow .dt { color: #777; font-size: 12px; text-align: right; min-width: 3.2em; }     /* a timed drill: each move's think time */
-.drow .dt.long { color: #b26a00; font-weight: 700; }
-.drow .sw { display: none; }     /* the distance's short form ("#7"), for a narrow phone */
-@media (max-width: 380px) { .drow.timed .lw { display: none; } .drow.timed .sw { display: inline; } }
-.bubble .dtime { color: #555; font-size: 12px; margin-top: -4px; }
-.drow .kind { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: #10141a; background: var(--kc); white-space: nowrap; }
-.drow .k-best { --kc: #36bcd8; } .drow .k-slack { --kc: #eacb5a; } .drow .k-lost { --kc: #f2944e; } .drow .k-threw { --kc: #e0355e; color: #fff; }
-.drow.worst { box-shadow: inset 3px 0 0 #e0355e; background: #fdecef; }
-.drow.sel { background: #e3f1fa; } .drow.worst.sel { background: #f7dce3; }
-@media (hover: hover) { .drow:hover { background: #f0f2f5; } }
-.bubble .dworst { font-weight: 600; color: #1b1b1b; }
-.bubble .dlevel { font-weight: 700; color: #1d7f4e; }
-.bubble .dnote2 { color: #666; font-size: 12px; margin-top: -4px; }     /* the hint is an estimate: said every time */
-.bubble a.dlink { color: #1f6fb2; cursor: pointer; }
 
 /* game list */
 .filters { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
@@ -984,6 +978,16 @@ table.games button.an { padding: 3px 9px; font-size: 12px; font-weight: 600; whi
   body.hasbar:has(#review:not(.hidden)) main { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   body:has(#review:not(.hidden)) #toast { top: calc(64px + env(safe-area-inset-top)); bottom: auto !important; }     /* off the panel's nav */
   .setup { grid-template-columns: minmax(0, calc(100dvh - 73px)) minmax(0, 1fr); }      /* the editor too: board beside its tools */
+  body.drill:has(#review:not(.hidden)) #toast { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)) !important; }
+  body.hasbar.drill:has(#review:not(.hidden)) #toast { bottom: calc(72px + env(safe-area-inset-bottom)) !important; }
+  /* a drill: the board the full height, the goal over the panel beside it */
+  body.puzzle.drill .review { --side: calc(100dvh - 77px); display: grid; grid-template-columns: var(--side) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px 14px; height: var(--side); align-items: stretch; }
+  body.hasbar.puzzle.drill .review { --side: calc(100dvh - 139px - env(safe-area-inset-bottom)); }
+  body.puzzle.drill .boardwrap { display: contents; }
+  body.puzzle.drill .boardbox { grid-column: 1; grid-row: 1 / span 2; width: var(--side); height: var(--side); }
+  body.puzzle.drill .dgoal { grid-column: 2; grid-row: 1; }
+  body.puzzle.drill .review .panel { grid-column: 2; grid-row: 2; height: auto; min-height: 0; overflow-y: auto; }
+  body.puzzle.drill .review .pzbox { padding: 10px 12px; gap: 10px; overflow: visible; max-height: none; }
 }
 /* a phone upright, in a puzzle: it all fits the screen and nothing scrolls. Title and score, then the buttons over
    the board, the coach under it; no player rows, no move list. The board takes whatever height is left */
@@ -1002,12 +1006,10 @@ table.games button.an { padding: 3px 9px; font-size: 12px; font-weight: 600; whi
   body.puzzle .boardbox { width: min(100cqw, 100cqh); flex: none; }
   body.puzzle .panel .phead { grid-area: title; min-width: 0; padding: 0 2px; border: 0; }
   body.puzzle .phead .ptitle { text-align: left; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  body.drill .phead .ptlvl { display: none; }     /* a drill's level is beside it (Level 2 of 5): the ending's name gets the room */
   body.puzzle .phead .pbtn { padding: 2px 10px; }
   .pzhead { grid-area: stats; align-self: center; padding: 0 2px; margin-left: 8px; }
   .pzhead .r { display: none; }     /* "Your games": the title says it */
   .pzhead .cnt { font-size: 13px; } .pzhead .meta { font-size: 11px; line-height: 1.3; }
-  .pzhead .dclock { font-size: 15px; min-width: 3em; }
   /* nothing in the rows around the board may change height as a puzzle goes on (Skip turning into "Next puzzle →",
      the themes and the game link coming in once it's solved, the daily's result card): the board's row would give
      or take it, and the board would move under the finger that just played */
@@ -1019,22 +1021,31 @@ table.games button.an { padding: 3px 9px; font-size: 12px; font-weight: 600; whi
   /* the daily played already, opened again: its result card, with the share button, is there from the start. A
      daily just solved shows its card over the board instead (showPzOver), and in the coach as it scrolls */
   body.puzzle.dreview .coach:has(.dres) { height: auto; max-height: 40dvh; }
-  /* a drill's review, open: the move list in the coach, the board gives up the room */
-  body.puzzle.drillrev .coach { height: auto; max-height: 40dvh; }
   .pzinfo { grid-area: info; padding: 0 2px; height: 20px; flex-wrap: nowrap; white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .pzinfo::-webkit-scrollbar { display: none; }
   .pzinfo > * { flex: none; }
   .pzfoot { grid-area: foot; padding: 0; }
-  .pzinfo.dbud { padding-top: 5px; } .dbud .bkey { display: none; }     /* the bar alone: its row keeps its height */
   /* back and forward only, beside Analyse: to the start, the end or autoplay mean little in a few moves */
   body.puzzle .review .panel .nav { grid-area: nav; position: static; padding: 0; background: none; border: 0; }
   body.puzzle .review .panel .nav button { flex: none; width: 46px; padding: 6px 4px; }
   body.puzzle #b-first, body.puzzle #b-play, body.puzzle #b-last { display: none; }
+  body.drill:has(#review:not(.hidden)) #toast { bottom: calc(16px + env(safe-area-inset-bottom)); }     /* no nav under a drill */
+  body.hasbar.drill:has(#review:not(.hidden)) #toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  /* a drill: the goal, the board, then the panel, as tall as it needs; the page scrolls when that's past the screen.
+     The board's size comes from the screen alone, so it never moves as the panel changes */
+  body.puzzle.drill:has(#review:not(.hidden)) { display: block; height: auto; min-height: 100dvh; overflow: visible; }
+  body.puzzle.drill #review { height: auto; }
+  body.puzzle.drill .review { display: flex; flex-direction: column; height: auto; gap: 10px; }
+  body.puzzle.drill .boardwrap { container-type: normal; align-items: stretch; }
+  body.puzzle.drill .boardbox { width: min(100%, max(240px, calc(100dvh - 320px))); align-self: center; }
+  body.puzzle.drill .review .panel { display: block; }
+  .dgrow h2 { font-size: 17px; } body.drill .review .pzbox { padding: 14px; }
+  .dmoves { max-height: 94px; }
 }
 /* a short phone: the coach would leave the board under 300px, and the card over the board already says how it went.
    It stays for the daily's result, the only place its share button is */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 600px) {
-  body.puzzle:not(.dreview):not(.drillrev) .coach { display: none; }
+  body.puzzle:not(.dreview) .coach { display: none; }
 }
 /* touch screens: no long-press selection or callout on the boards, and no cursor-following piece in the editor */
 @media (hover: none) and (pointer: coarse) {
@@ -1480,6 +1491,7 @@ button.setrow:focus-visible { outline: 2px solid var(--text); outline-offset: -3
     <div class="review">
       <div class="evalbar" id="evalbar"><div class="w"></div><div class="lbl top"></div><div class="lbl bot"></div></div>
       <div class="boardwrap">
+        <div class="dgoal" id="dgoal"></div>
         <div class="player" id="ptop"></div>
         <div class="boardbox" id="boardbox">
           <svg class="board" id="board" viewBox="0 0 100 100"></svg>
@@ -1489,6 +1501,7 @@ button.setrow:focus-visible { outline: 2px solid var(--text); outline-offset: -3
           <svg class="arrows" id="arrows" viewBox="0 0 100 100"></svg>
           <svg class="arrows" id="userarrows" viewBox="0 0 100 100"></svg>
           <div class="badges" id="badges"></div>
+          <span class="dlook" id="dlook" aria-hidden="true">Looking back</span>
           <div class="pzover hidden" id="pzover"></div>
         </div>
         <div class="player" id="pbot"></div>
@@ -2991,7 +3004,7 @@ async function showOpenings(pid, moves, ply, colour) {
   state.ply = ply == null ? d.path.length : Math.min(ply, d.path.length); state.flipped = op.colour === 'black'; dropVariation(); state.sel = null; state.step = null; state.exploring = false;
   $('pieces').innerHTML = '';
   showSection('review');
-  document.body.classList.remove('sandbox', 'puzzle', 'drill', 'drillrev'); document.body.classList.add('openings');
+  document.body.classList.remove('sandbox', 'puzzle', 'drill'); document.body.classList.add('openings');
   setContext(false); $('crumb').textContent = 'Openings'; $('ginfo').textContent = ''; $('ptitle-t').textContent = 'Openings';
   showPnav(pid, 'openings');
   op.data = d; op.live = true;
@@ -3202,7 +3215,7 @@ async function showOpeningTrainer(q) {
   dropVariation(); state.sel = null; state.step = null; state.exploring = false;
   $('pieces').innerHTML = '';
   showSection('review');
-  document.body.classList.remove('sandbox', 'puzzle', 'drill', 'drillrev'); document.body.classList.add('openings', 'otrain');
+  document.body.classList.remove('sandbox', 'puzzle', 'drill'); document.body.classList.add('openings', 'otrain');
   setContext(false); $('crumb').textContent = 'Opening trainer'; $('ginfo').textContent = '';
   scrollTo(0, 0);
   if (ot.ready) { if (!otResume(here)) otBegin(l); return; }
@@ -4750,8 +4763,6 @@ $('pzover').addEventListener('click', e => {
   if (act === 'retry') takeBackMiss();
   else if (act === 'solution') puzzleSolution();
   else if (act === 'next') nextPuzzle();
-  else if (act === 'dnext') drillNext();
-  else if (act === 'dreview') openDrillReview();
 });
 async function reportPuzzle(solved) {
   pz.reported = true;
@@ -4981,8 +4992,8 @@ const DRILL_OFF = {
   needs_computer: ['Needs a computer', 'Lucena and Philidor need a computer for now: Stockfish plays them with its full engine, too big for a phone.'],
   no_engine: ['Needs Stockfish', "Lucena and Philidor need Stockfish, and it isn't installed here."],
 };
-// a move's kind (api/drills/move): its name in the review, and the badge it gets on the board there
-const DRILL_KIND = { best: ['Best', 'best'], slack: ['Slack', 'inaccuracy'], lost: ['Lost ground', 'mistake'], threw: ['Threw it', 'blunder'] };
+// a move's kind (api/drills/move): the badge it gets on the board once the drill is over
+const DRILL_KIND = { best: 'best', slack: 'inaccuracy', lost: 'mistake', threw: 'blunder' };
 // the review hint's named hints (api/drills/hint `hint`), finishing "Probably here: <move>."
 const DRILL_HINTS = {
   pawn_hanging: 'The pawn was left hanging',
@@ -4995,14 +5006,17 @@ const DRILL_HINTS = {
 const DR_ESTIMATE = 'This is an estimate from a deeper engine search, not a tablebase.';
 const DR_REPLY_MS = 350;      // the defender's reply comes this long after your move (less the time the answer took)
 const DR_THINK_MS = 300;      // a reply out this long: "Stockfish is thinking"
-const DR_LINE_MS = 700;       // each move of "Best from here"
+const DR_LINE_MS = 700;       // each move of a line played out
 const DR_ANIM_MS = 180;       // a reply's piece slides this long (the .pc transition): your clock starts after it
+// view: the panel on one of your moves ({kind: 'mistake' | 'better', ply}, drillView), chosen that move; best: the line shown
+// from there ({ply, moves}); free: not counted (tried again, or played on after the end); unlimited: played on, no
+// move budget; acked: the attempt's answer is in, so status counts it; menu: the ⋯ menu is open
 // clock: a timed level's {tier, base_ms, inc_ms} (api/drills/next), null untimed; left: ms on it; turnAt: when the
 // running turn (or its part since a pause) began, null while it isn't running; turnMs: that turn's time so far;
 // moveMs: each finished turn's time; paused: how often it was paused; coverPaused: the board covered until "Go on"
 const dr = { statuses: null, notice: null, drill: null, status: null, hash: null, fens: [], answers: [], token: 0, over: false,
              busy: false, result: null, review: null, worst: null, ms: null, id: null, recorded: false, recording: null,
-             levelMsg: '', reviewOpen: false, chosen: null, line: 0, t0: 0, thinking: false, hint: null,
+             levelMsg: '', view: null, chosen: null, best: null, menu: false, free: false, unlimited: false, acked: false, t0: 0, thinking: false, hint: null,
              clock: null, left: null, turnAt: null, turnMs: 0, moveMs: [], paused: 0, coverPaused: false, lastEnd: null,
              flagT: null, tickT: null, turnSeq: 0, trace: [], times: null };
 // A level's name wherever one is shown: "Level 3 of 5" without a clock, "Clock 2 of 3" on a timed level (above the
@@ -5110,12 +5124,11 @@ const fmtDrillClock = ms => {
   return (Math.max(0, Math.ceil(ms / 100)) / 10).toFixed(1);
 };
 const clockClass = ms => 'dclock' + (ms < 5000 ? ' crit' : ms < 10000 ? ' low' : '') + (dr.turnAt == null ? ' idle' : '');
-const clockHtml = () => { const ms = clockLeft(); return dr.clock ? `<span class="${clockClass(ms)}" title="Your clock">${fmtDrillClock(ms)}</span>` : ''; };
 // the display, from performance.now() each time (never by counting ticks): every 250 ms, every 100 ms under 10 s
 function clockTick() {
   clearTimeout(dr.tickT);
   if (!dr.clock) return;
-  const ms = clockLeft(), el = document.querySelector('#pzbox .dclock');
+  const ms = clockLeft(), el = document.querySelector('#dgoal .dclock');
   if (el) { const t = fmtDrillClock(ms), c = clockClass(ms); if (el.textContent !== t) el.textContent = t; if (el.className !== c) el.className = c; }
   if (dr.turnAt != null) dr.tickT = setTimeout(clockTick, ms <= 10000 ? 100 : 250);
 }
@@ -5252,10 +5265,11 @@ function drillGame(d) {
            black: side(isRookDrill(d) ? 'Stockfish' : d.mode === 'hold' ? 'Attacker' : 'Defender'), start_fen: d.fen, start_wp_white: null, start_eval_text: null,
            analysed: 1, moves: [], key_moments: [] };
 }
-function startDrill(drill, status, hash) {
+// free: practice that isn't counted (Try this one again)
+function startDrill(drill, status, hash, free = false) {
   dr.token++;
   Object.assign(dr, { drill, status, hash, fens: [drill.fen], answers: [], over: false, busy: false, result: null, review: null,
-                      worst: null, ms: null, id: newDrillId(), recorded: false, levelMsg: '', reviewOpen: false, chosen: null, t0: Date.now(),
+                      worst: null, ms: null, id: newDrillId(), recorded: free, levelMsg: '', view: null, chosen: null, best: null, menu: false, free, unlimited: false, acked: false, t0: Date.now(),
                       thinking: false, hint: null });
   showPzOver(null); clockReset(drill);
   state.profile = null; state.games = null; state.game = drillGame(drill);
@@ -5269,15 +5283,15 @@ function enterDrillView() {
   stopSandboxStream(); stopPolling(); stopPlay();
   showSection('review');
   document.body.classList.remove('sandbox', 'dreview'); document.body.classList.add('puzzle', 'drill');
-  document.body.classList.toggle('drillrev', dr.over && dr.reviewOpen);
   const name = DRILL_ENDINGS[dr.drill.ending].name;
   setContext(false); $('crumb').textContent = `Endgame drills · ${name}`;
   $('ginfo').textContent = ''; $('ptitle-t').innerHTML = `${esc(name)}<span class="ptlvl"> · ${drillLevelName(dr.drill.level, dr.status, 'brief')}</span>`;
-  renderDrillBox(); updateBack();
+  for (const id of ['dgoal', 'pzbox']) $(id)._html = null;     // the puzzles draw in pzbox too: painted afresh (drillPaint)
+  updateBack();
 }
 // on the way to another screen (route): a drill left half played is given up, and the next visit deals a new one
 function leaveDrill(h) {
-  if (!h.startsWith('#/drills/')) document.body.classList.remove('drill', 'drillrev');
+  if (!h.startsWith('#/drills/')) document.body.classList.remove('drill');
   if (dr.drill && h !== dr.hash) { giveUpDrill(false); clockReset(null); dr.drill = null; dr.token++; }
 }
 addEventListener('pagehide', () => { if (dr.drill && state.game && state.game.drill) giveUpDrill(false); });
@@ -5298,13 +5312,13 @@ async function drillMove(uci) {
   const mv = drillPly({ uci, san: prov.san, fen: prov.fen }, i, true);
   g.moves.push(mv);
   dr.busy = true; state.exploring = true;
-  renderMoveList(); go(g.moves.length); renderDrillBox();
+  renderMoveList(); go(g.moves.length);
   let r, d;
   const t0 = Date.now();
   // a reply that takes a while (Stockfish's, the first after the engine starts): say so
-  const think = setTimeout(() => { if (tok === dr.token && dr.busy) { dr.thinking = true; renderNow(); renderDrillBox(); } }, DR_THINK_MS);
+  const think = setTimeout(() => { if (tok === dr.token && dr.busy) { dr.thinking = true; renderNow(); } }, DR_THINK_MS);
   try {
-    r = await fetch('api/drills/move', { method: 'POST', body: JSON.stringify({ ending: d0.ending, level: d0.level, fens: [...dr.fens, prov.fen] }) });
+    r = await fetch('api/drills/move', { method: 'POST', body: JSON.stringify({ ending: d0.ending, level: d0.level, fens: [...dr.fens, prov.fen], ...(dr.unlimited ? { free: true } : {}) }) });
     d = await r.json();
   } catch (e) { r = { ok: false, status: 0 }; d = { error: String(e.message || e) }; }
   clearTimeout(think);
@@ -5313,7 +5327,7 @@ async function drillMove(uci) {
   if (!r.ok) {       // taken back: the board as it was, and your turn goes on with the time it had
     g.moves.pop(); dr.busy = false; state.exploring = false;
     state.ply = Math.min(state.ply, g.moves.length);
-    renderMoveList(); update(false); renderDrillBox(); clockStart();
+    renderMoveList(); update(false); clockStart();
     const off = DRILL_OFF[d && d.reason];
     toast(off ? off[1] : d && d.reason === 'engine_failed' ? "Stockfish didn't answer. Try the move again."
       : r.status === 503 ? "The endgame tables aren't available right now." : `That move couldn't be checked: ${d.error || 'no answer'}`);
@@ -5324,7 +5338,7 @@ async function drillMove(uci) {
   clockCommit();
   Object.assign(mv, { san: d.san, fen: d.fen_move });
   dr.fens.push(d.fen_move); dr.answers.push(d);
-  renderMoveList(); highlightCurrent();
+  renderMoveList(); highlightCurrent(); renderNow();
   if (!d.reply) { finishDrill(d); return; }
   setTimeout(() => {
     if (tok !== dr.token || state.game !== g) return;
@@ -5334,7 +5348,7 @@ async function drillMove(uci) {
     dr.busy = false; state.exploring = false;
     renderMoveList();
     if (atEnd) go(g.moves.length); else highlightCurrent();
-    if (d.result) finishDrill(d); else { renderDrillBox(); renderNow(); clockAfterReply(atEnd ? d.reply.slice(2, 4) : null); }
+    if (d.result) finishDrill(d); else { renderNow(); clockAfterReply(atEnd ? d.reply.slice(2, 4) : null); }
   }, Math.max(0, DR_REPLY_MS - (Date.now() - t0)));     // a search that took the time already: the reply at once
 }
 // Give up (or leave): the review from the moves so far, the worst of them as the server would pick it
@@ -5362,22 +5376,18 @@ function finishDrill(d, show = true) {
   clearTimeout(dr.flagT); dr.turnSeq++;
   if (pz.over === 'dpause') showPzOver(null);
   dr.coverPaused = false;
-  dr.recording = recordDrill();
+  if (!dr.recorded) dr.recording = recordDrill();     // an uncounted one leaves the last one's save to be waited for
   if (!show || !g || !g.drill) return;
-  state.exploring = false;
-  (d.review.moves || []).forEach((m, k) => { const mv = g.moves[2 * k]; if (mv && DRILL_KIND[m.kind]) mv.label = DRILL_KIND[m.kind][1]; });
+  state.exploring = false; state.sel = null; state.legal = null;     // a piece picked up as it ended is put down
+  (d.review.moves || []).forEach((m, k) => { const mv = g.moves[2 * k]; if (mv && DRILL_KIND[m.kind]) mv.label = DRILL_KIND[m.kind]; });
   const ok = drillSolved(mode, d.result);
   g.result = ok ? (mode === 'hold' || mode === 'philidor' ? 'draw' : 'win') : null;
   dr.chosen = d.review.worst >= 0 ? d.review.worst : null;
-  dr.reviewOpen = !ok;        // a miss opens its review; a solve offers it
-  document.body.classList.toggle('drillrev', dr.reviewOpen);
-  if (dr.reviewOpen) drillHint();
+  dr.menu = false;
+  if (state.ply !== g.moves.length) { state.ply = g.moves.length; state.sel = null; }     // the clock ran out as you looked back: the result
+  if (!ok) drillHint();
   if (ok) play('win', 250);
-  renderMoveList(); highlightCurrent(); renderBoard(); renderNow(); renderDrillBox(); renderNav();
-  if (ok) {
-    const tok = dr.token;
-    setTimeout(() => { if (tok === dr.token && dr.over && !dr.reviewOpen && state.game === g) showDrillCard(); }, 450);
-  }
+  renderMoveList(); highlightCurrent(); renderBoard(); renderNow(); renderNav();
 }
 // the attempt on the record, tried again with the same id until it's in; then the level it leaves the ending at
 async function recordDrill() {
@@ -5410,8 +5420,8 @@ function drillLevelNews(a, tok, starBefore, clockBefore) {
   else if (s.level < a.before) msgs.push(s.tier ? `Back to a slower clock: ${secs}.` : a.before > s.top ? 'Off the clock for now.' : `Back to level ${s.level} for now.`);
   if (s.star && !starBefore) msgs.push('Star earned: solved at the top level.');
   if (s.clock_star && !clockBefore) msgs.push('Clock star earned: solved on the fastest clock.');
-  dr.levelMsg = msgs.join(' '); dr.status = s;
-  if (state.game && state.game.drill) { renderNow(); renderDrillBox(); if (pz.over === 'drill') showDrillCard(); }
+  dr.levelMsg = msgs.join(' '); dr.status = s; dr.acked = true;
+  if (state.game && state.game.drill) renderNow();
 }
 async function drillNext() {
   if (!dr.drill || dr.busy) return;
@@ -5424,24 +5434,18 @@ async function drillNext() {
   if (!r.ok) return drillUnavailable(r.status, d);
   startDrill(d.drill, d.status, h);
 }
-function openDrillReview() {
-  if (!dr.over) return;
-  dr.reviewOpen = true; document.body.classList.add('drillrev');
-  showPzOver(null); renderNow(); renderDrillBox();
-  drillHint();
-}
-// a rook drill's review hint (api/drills/hint): asked once, when the review opens; the move list shows at once and
-// the hint fills in when it lands (a second or so on a computer: every position searched again, deeper)
+// a rook drill's review hint (api/drills/hint): asked once, when one ends unsolved; the result shows at once
+// and the hint fills in when it lands (a second or so on a computer: every position searched again, deeper)
 async function drillHint() {
   if (!isRookDrill(dr.drill) || dr.hint || dr.fens.length < 2) return;
   const g = state.game, tok = dr.token, d0 = dr.drill;
-  dr.hint = { loading: true };
+  const asked = dr.hint = { loading: true };
   let r, d;
   try {
     r = await fetch('api/drills/hint', { method: 'POST', body: JSON.stringify({ ending: d0.ending, level: d0.level, fens: dr.fens }) });
     d = await r.json();
   } catch (e) { r = { ok: false }; d = { error: String(e.message || e) }; }
-  if (tok !== dr.token || state.game !== g) return;
+  if (tok !== dr.token || state.game !== g || dr.hint !== asked) return;     // played on since
   if (!r.ok) { dr.hint = { error: (d && d.error) || 'no answer' }; renderNow(); return; }
   dr.hint = d;
   console.info(`drill hint: ${d.ms} ms for ${d.moves.length} moves, likely ${d.likely}`);
@@ -5450,66 +5454,24 @@ async function drillHint() {
     const mv = g.moves[2 * d.likely]; if (mv) mv.label = 'mistake';
     renderMoveList(); highlightCurrent(); renderBoard();
   }
-  renderNow(); renderDrillBox();
-}
-// a move of yours in the review: the board after it
-function chooseDrillMove(k) {
-  dr.chosen = k;
-  if (state.variation) { dropVariation(); renderMoveList(); }
-  go(2 * k + 1); renderNow(); renderDrillBox();
-}
-// "Best from here": the table's line from where you played the chosen move, played out as a variation
-async function drillBest() {
-  const g = state.game, k = dr.chosen ?? 0, tok = dr.token;
-  const fen = k === 0 ? g.start_fen : g.moves[2 * k - 1].fen;
-  let d;
-  if (isRookDrill(dr.drill)) {      // no table: the engine's line from the hint's search of that position
-    const h = dr.hint && dr.hint.moves && dr.hint.moves[k];
-    if (!h || !h.line.length) { toast(dr.hint && dr.hint.loading ? 'The engine is still looking at your moves.' : 'No engine line from this move.'); return; }
-    d = { moves: h.line };
-  } else {
-    try { d = await (await fetch('api/drills/line', { method: 'POST', body: JSON.stringify({ ending: dr.drill.ending, fen }) })).json(); } catch (e) { d = { error: String(e) }; }
-  }
-  if (tok !== dr.token || state.game !== g) return;
-  if (!d.moves) { toast(d.error || 'No line from here'); return; }
-  if (!d.moves.length) { toast("There's no line from here: the position was already a draw."); return; }
-  if (state.variation) { dropVariation(); renderMoveList(); }
-  const base = 2 * k;
-  go(base);
-  state.variation = { basePly: base, back: base + 1, moves: d.moves.map((m, j) => Object.assign(drillPly(m, base + j, j % 2 === 0), j % 2 === 0 && !isRookDrill(dr.drill) ? { label: 'best' } : {})) };
-  dr.line = k;
-  renderMoveList(); renderNow();
-  let at = base;
-  const step = () => {
-    if (tok !== dr.token || !state.variation || state.ply !== at || state.game !== g) return;
-    go(++at, true);
-    if (at < base + d.moves.length) setTimeout(step, animMs(DR_LINE_MS));
-  };
-  setTimeout(step, 250);
-}
-function showDrillCard() {
-  const el = $('pzover');
-  pz.over = 'drill';
-  el.classList.remove('hidden', 'dim');
-  el.innerHTML = `<div class="pzcard"><button class="x" data-act="close" title="Close (Esc)" aria-label="Close">✕</button>` +
-    `<h3>${icon('best')}<span>${esc(drillHeadline())}</span></h3><p>${esc(drillSummary())}${dr.levelMsg ? `<br><b>${esc(dr.levelMsg)}</b>` : ''}</p>` +
-    `<div class="btns"><button class="primary" data-act="dnext">Next position →</button><button data-act="dreview">Review your moves</button></div></div>`;
+  renderNow();
 }
 function drillHeadline() {
   const r = dr.result, mode = dr.drill.mode;
   if (r === 'time') return 'Out of time';
   if (mode === 'lucena') {
     return { promoted: 'Promoted!', won: 'Won!', pawn_lost: 'Pawn lost', piece_lost: 'Rook lost', threw: 'The win slipped away', mated: 'Mated',
-             stalemate: 'Stalemate', repetition: 'Repetition', fifty: 'Fifty-move rule', budget: 'Out of moves', abandoned: 'Given up' }[r] || 'Over';
+             stalemate: 'Stalemate', repetition: 'Repetition', fifty: 'Fifty-move rule', budget: 'Out of moves', abandoned: 'You gave up' }[r] || 'Over';
   }
   if (mode === 'philidor') {
     return { held: 'Held!', pawn_taken: 'Pawn won!', rook_won: 'Rook won!', stalemate: 'Held!', promoted: 'The pawn promoted',
-             piece_lost: 'Rook lost', threw: 'The draw slipped away', mated: 'Mated', abandoned: 'Given up' }[r] || 'Over';
+             piece_lost: 'Rook lost', threw: 'The draw slipped away', mated: 'Mated', abandoned: 'You gave up' }[r] || 'Over';
   }
-  if (drillSolved(mode, r)) return mode === 'mate' ? 'Mate!' : mode === 'attack' ? 'Promoted!' : 'Held!';
-  return { budget: 'Out of moves', stalemate: 'Stalemate', piece_lost: 'Piece lost', repetition: 'Repetition', fifty: 'Fifty-move rule',
+  if (drillSolved(mode, r)) return mode === 'mate' ? `Checkmate in ${drillMoves(dr.answers.length)}` : mode === 'attack' ? 'Promoted!' : 'Held!';
+  const taken = r === 'piece_lost' && drillTaken();
+  return { budget: 'Out of moves', stalemate: 'Stalemate', piece_lost: taken ? `The king took your ${taken.name}` : 'Piece lost', repetition: 'Repetition', fifty: 'Fifty-move rule',
            threw: mode === 'hold' ? 'The pawn gets through' : 'The win slipped away', promoted: 'The pawn promoted', pawn_lost: 'Pawn lost',
-           abandoned: 'Given up' }[r] || 'Over';
+           abandoned: 'You gave up' }[r] || 'Over';
 }
 // the end's summary; a timed drill solved says the time it had left when the last move was made (before its increment)
 function drillSummary() {
@@ -5550,7 +5512,7 @@ function drillSummaryText() {
       abandoned: 'You left this one before the end.',
     }[r] || '';
   }
-  if (r === 'solved') return n === d.dtm ? `Mate in ${n}: the fastest there is.` : `Mate in ${n}, the fastest was ${d.dtm}.`;
+  if (r === 'solved') return n <= d.dtm ? 'There was no faster way.' : `The fastest was ${d.dtm}.`;
   if (d.mode === 'attack' && r === 'promoted') return `A new queen after ${drillMoves(n)}, and the win is safe.`;
   if (d.mode === 'hold' && r === 'held') return `${drillMoves(n)} held. The attacker got nowhere.`;
   if (d.mode === 'hold' && r === 'pawn_taken') return `You took the pawn after ${drillMoves(n)}.`;
@@ -5558,17 +5520,15 @@ function drillSummaryText() {
   return {
     budget: `All ${d.budget} moves used, and no mate yet.`,
     stalemate: d.mode === 'mate' ? "The king had no move and wasn't in check: a draw." : 'No move left for the defender: a draw.',
-    piece_lost: 'The defender took a piece that was left unguarded.',
+    piece_lost: "What's left can't force mate, so this one is a draw.",
     repetition: 'The same position came up a third time: a draw.',
     fifty: 'Fifty moves without a capture or a pawn move: a draw.',
     threw: d.mode === 'hold' ? 'That king move let the pawn through.' : 'That move turned the win into a draw.',
     promoted: 'The pawn reached the last rank.',
     pawn_lost: 'The defender took the pawn.',
-    abandoned: 'You left this one before the end.',
+    abandoned: d.mode === 'hold' ? 'The draw was still there.' : 'The win was still there.',
   }[r] || '';
 }
-// a rook drill's review: your moves (no distance column: no table grades them), the move the hint picked marked,
-// the hint above them once it lands, and always the note that it is an estimate
 // a timed drill's review: each turn's time, the long ones marked (at least twice the median and 2 s over it, with 3
 // turns or more), and a line on how the clock went
 function drillTimes() {
@@ -5583,170 +5543,255 @@ function drillTimes() {
   const line = `${Math.round(used / 1000)} s of ${Math.round(total / 1000)} used, ${sec(used / t.length)} a move; the longest was move ${at + 1}, ${sec(t[at])}.`;
   return { t, long, line };
 }
-const timeCell = (tm, k) => {
-  if (!tm) return '';
-  const ms = tm.t[k];
-  return ms == null ? '<span class="dt"></span>' : `<span class="dt${tm.long[k] ? ' long' : ''}"${tm.long[k] ? ' title="Long think"' : ''}>${(ms / 1000).toFixed(1)}s</span>`;
-};
-function rookReviewHtml() {
-  const g = state.game, h = dr.hint, n = dr.answers.length, tm = drillTimes();
-  const likely = h && h.moves ? h.likely : null;
-  const rows = Array.from({ length: n }, (_, k) => {
-    const mv = g.moves[2 * k]; if (!mv) return '';
-    return `<div class="drow rook${tm ? ' timed' : ''}${k === likely ? ' worst' : ''}${k === dr.chosen ? ' sel' : ''}" data-k="${k}"><span class="n">${k + 1}.</span>` +
-      `<span class="san">${esc(mv.san)}</span>${timeCell(tm, k)}${k === likely ? '<span class="kind k-threw">Probably here</span>' : '<span></span>'}</div>`;
-  }).join('');
-  let hint;
-  if (!h || h.loading) hint = 'Stockfish is looking over your moves, deeper this time.';
-  else if (h.error) hint = `The hint couldn't be worked out: ${h.error}.`;
-  else if (likely == null) hint = 'No single move stands out.';
-  else hint = `Probably here: move ${likely + 1}, ${g.moves[2 * likely].san}. ${DRILL_HINTS[h.hint] || "After it the engine's score fell the most"}.`;
-  return `<p class="dworst">${esc(hint)}</p><p class="dnote2">${esc(DR_ESTIMATE)}</p>${tm ? `<p class="dtime">${esc(tm.line)}</p>` : ''}<div class="dlist">${rows}</div>` +
-    `<p>Pick a move to see it on the board; The engine's line from here plays Stockfish's line from there instead.</p>`;
+// The drill's screen: the goal line over the board (what to do, the moves left, the clock, the ⋯ menu, one bar) and
+// one panel with a title, a line on it, what you can do now, and your moves. What the panel shows is worked out from
+// where the board is: 'play' (your move, or the reply on its way), 'back' (stepped back), 'end' (the result),
+// 'mistake' (your worst move on the board), 'better' (the position before it, the better move as an arrow) and
+// 'line' (that move played out, a variation). While the drill runs nothing judges a move: that waits for the end.
+const DRILL_GOALS = { KQRK: 'Checkmate with queen and rook', KRRK: 'Checkmate with two rooks', KQK: 'Checkmate with the queen',
+  KRK: 'Checkmate with the rook', KBBK: 'Checkmate with two bishops', KBNK: 'Checkmate with bishop and knight',
+  KPK: 'Promote the pawn', 'KPK-hold': 'Hold the draw', Lucena: 'Promote the pawn and win', Philidor: 'Hold the draw' };
+function drillView() {
+  if (state.variation) return 'line';
+  if (dr.over && dr.view && dr.view.ply === state.ply) return dr.view.kind;
+  return state.ply < state.game.moves.length ? 'back' : dr.over ? 'end' : 'play';
 }
-function drillReviewHtml() {
-  const rv = dr.review, g = state.game, d = dr.drill;
-  if (!rv || !rv.moves.length) return dr.result === 'time' ? '<p>No moves to go through: the clock ran out before the first.</p>' : '<p>No moves to go through.</p>';
-  if (isRookDrill(d)) return rookReviewHtml();
-  const tm = drillTimes();
-  const rows = rv.moves.map((m, k) => {
-    const mv = g.moves[2 * k]; if (!mv) return '';
-    // the distance; on a narrow phone with the time column, "mate in 7" goes short ("#7")
-    const dist = d.mode === 'hold' ? (m.kind === 'threw' ? 'lost' : 'holds') : m.dtm === 0 ? 'mate' : m.dtm == null ? 'draw'
-      : d.mode === 'mate' ? `<span class="lw">mate in </span><span class="sw">#</span>${m.dtm}` : 'wins';
-    const [name] = DRILL_KIND[m.kind] || [m.kind];
-    return `<div class="drow${tm ? ' timed' : ''}${k === rv.worst ? ' worst' : ''}${k === dr.chosen ? ' sel' : ''}" data-k="${k}"><span class="n">${k + 1}.</span>` +
-      `<span class="san">${esc(mv.san)}</span><span class="dist">${dist}</span>${timeCell(tm, k)}<span class="kind k-${m.kind}">${name}${m.loss > 0 ? ` +${m.loss}` : ''}</span></div>`;
-  }).join('');
-  let worst;
-  if (rv.worst < 0) worst = d.mode === 'hold' ? 'Every move kept the draw.' : 'Every move was the fastest one.';
-  else {
-    const m = rv.moves[rv.worst], at = `Move ${rv.worst + 1}, ${g.moves[2 * rv.worst].san},`;
-    worst = m.kind === 'threw' ? `${at} ${d.mode === 'hold' ? 'let the pawn through' : 'gave the win away'}.`
-      : `${at} lost ${drillMoves(m.loss)} here.`;
+// the board at `ply`, and with `kind` ('mistake', 'better') as that view of your move k
+function drillShow(ply, kind = null, k = null) {
+  if (state.variation) { dropVariation(); renderMoveList(); }
+  dr.view = kind ? { kind, ply } : null;
+  if (k != null) dr.chosen = k;
+  if (state.ply === ply) update(false); else go(ply);
+}
+// the move it went wrong on (an index into your moves, -1 for none): the review's worst, or the rook drills' hint
+const drillWorst = () => isRookDrill(dr.drill) ? (dr.hint && dr.hint.moves ? dr.hint.likely ?? -1 : -1) : dr.review ? dr.review.worst : -1;
+const rookHintAt = k => ((dr.hint && dr.hint.moves) || []).find(m => m.ply === 2 * k) || null;
+// is there a better move to show for your move k
+function drillHasBetter(k) {
+  if (k < 0) return false;
+  if (isRookDrill(dr.drill)) { const h = rookHintAt(k); return !!(h && h.line.length && h.line[0].uci !== state.game.moves[2 * k].uci); }
+  const m = dr.review && dr.review.moves[k];
+  return !!m && m.kind !== 'best';
+}
+// the best line from the position at `ply`: the table's, or for a rook drill (no table) the engine's from the hint
+async function drillLine(ply) {
+  const g = state.game, tok = dr.token;
+  if (isRookDrill(dr.drill)) { const h = rookHintAt(ply / 2); return h && h.line.length ? h.line : null; }
+  let d;
+  try {
+    d = await (await fetch('api/drills/line', { method: 'POST', body: JSON.stringify({ ending: dr.drill.ending, fen: ply ? g.moves[ply - 1].fen : g.start_fen }) })).json();
+  } catch (e) { d = { error: String(e.message || e) }; }
+  if (tok !== dr.token || state.game !== g || !dr.over) return null;
+  if (d.moves && d.moves.length) return d.moves;
+  toast(d.error || "There's no line from here: the position was already a draw.");
+  return null;
+}
+async function drillBetter(k) {
+  const moves = await drillLine(2 * k);
+  if (!moves) return;
+  dr.best = { ply: 2 * k, moves };
+  drillShow(2 * k, 'better', k);
+}
+// the line from `ply` played out on the board as a variation, a move at a time; any step of yours takes over
+async function drillPlayLine(ply) {
+  const g = state.game, tok = dr.token;
+  const moves = dr.best && dr.best.ply === ply ? dr.best.moves : await drillLine(ply);
+  if (!moves) return;
+  drillShow(ply, dr.view && dr.view.ply === ply ? dr.view.kind : null);
+  const mark = !isRookDrill(dr.drill);
+  const v = state.variation = { basePly: ply, back: ply, moves: moves.map((m, j) => {
+    const mine = (ply + j) % 2 === 0;
+    return Object.assign(drillPly(m, ply + j, mine), mine && mark ? { label: 'best' } : {});
+  }) };
+  renderMoveList(); update(false);
+  let at = ply;
+  const step = () => {
+    if (tok !== dr.token || state.variation !== v || state.ply !== at) return;
+    go(++at, true);
+    if (at < ply + moves.length) setTimeout(step, animMs(DR_LINE_MS));
+  };
+  setTimeout(step, 250);
+}
+// the same position from its start: practice, not counted (you've seen it), so nothing goes on the record
+function drillAgain() { if (dr.over) startDrill(dr.drill, dr.status, dr.hash, true); }
+// on from where it ended, not counted: after giving up, the clock running out, or a mate's moves running out
+const drillCanKeep = () => ['abandoned', 'time'].includes(dr.result) || (dr.result === 'budget' && dr.drill.mode === 'mate');
+function drillKeep() {
+  if (!dr.over || !drillCanKeep()) return;
+  const g = state.game;
+  // out of moves: the drill ended on your move, so it's sent again for the reply it never got
+  const last = dr.result === 'budget' ? g.moves[g.moves.length - 1] : null;
+  Object.assign(dr, { over: false, result: null, review: null, worst: null, view: null, best: null, chosen: null, hint: null, free: true, unlimited: true });
+  clockReset(null);
+  g.result = null; g.moves.forEach(m => { m.label = null; });
+  if (last) { g.moves.pop(); dr.fens.pop(); dr.answers.pop(); }
+  dropVariation(); renderMoveList();
+  if (last) { state.ply = g.moves.length; drillMove(last.uci); } else drillShow(g.moves.length);
+}
+// the piece of yours the reply just took, and whether it was the one you moved: null when the end wasn't that
+function drillTaken() {
+  const g = state.game, n = g.moves.length;
+  if (n < 2 || n % 2) return null;
+  const mine = g.moves[n - 2], reply = g.moves[n - 1], sq = reply.uci.slice(2, 4), ch = parseFen(mine.fen)[sq];
+  return ch ? { name: { q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' }[ch.toLowerCase()], moved: mine.uci.slice(2, 4) === sq } : null;
+}
+// what your move k did, once the drill is over (nothing for a rook drill: no table grades its moves)
+function drillNote(k) {
+  const d = dr.drill, m = dr.review && dr.review.moves[k], san = state.game.moves[2 * k].san;
+  if (!m || !m.kind) return '';
+  if (m.kind === 'threw') {
+    if (d.mode === 'hold') return `${san} let the pawn through.`;
+    const last = k === dr.answers.length - 1, t = last && dr.result === 'piece_lost' ? drillTaken() : null;
+    if (t) return t.moved ? `${san} put the ${t.name} where the king could take it.` : `${san} left the ${t.name} unguarded.`;
+    if (last && dr.result === 'stalemate') return `${san} left the king no move, and it wasn't in check: stalemate.`;
+    return `${san} turned the win into a draw.`;
   }
-  return `<p class="dworst">${esc(worst)}</p>${tm ? `<p class="dtime">${esc(tm.line)}</p>` : ''}<div class="dlist">${rows}</div>` +
-    `<p>Pick a move to see it on the board; Best from here plays the table's line from there instead.</p>`;
+  if (d.mode === 'hold') return `${san} kept the draw.`;
+  if (d.mode === 'attack') return m.loss > 0 ? `${san} still wins, but takes ${drillMoves(m.loss)} longer.` : `${san} was the best move.`;
+  if (m.dtm === 0) return `${san} is checkmate.`;
+  if (m.loss > 0) return `After the best move, mate was ${drillMoves(m.dtm - m.loss)} away. After ${san} it was ${m.dtm}.`;
+  return `${san} was the best move: mate in ${m.dtm} from here.`;
 }
-// a rook drill under way: the count that replaces the mate counter (long for the coach, short for the box)
-function rookCount(d) {
-  const { left, promoted, piece } = rookLeft(d), moves = drillMoves(left);
-  if (d.mode === 'philidor') return { long: `Hold the draw: ${left} more move${left === 1 ? '' : 's'}`, short: `Hold ${left} more` };
-  return promoted ? { long: `Keep the new ${piece}: ${moves} left`, short: `${moves} left` } : { long: `Promote the pawn: ${moves} left`, short: `${moves} left` };
+// the count beside the goal, and the bar's {used, total} (null where there's no fixed number of moves)
+function drillCount(d) {
+  const n = dr.answers.length;
+  if (dr.unlimited) return { text: `${drillMoves(n)} played`, bar: null };
+  if (d.mode === 'mate') return { text: `${drillMoves(d.budget - n)} left`, bar: { used: n, total: d.budget } };
+  if (d.mode === 'attack') return { text: n ? drillMoves(n) : '', bar: null };
+  if (d.mode === 'lucena') return { text: `${drillMoves(rookLeft(d).left)} left`, bar: null };     // the promotion starts a new count
+  return { text: `${drillMoves(Math.max(0, d.hold_moves - n))} to go`, bar: { used: n, total: d.hold_moves } };
+}
+// The standing, at the end only: the attempts at this level that count towards the next (three of the last four up,
+// js/server/drills.js) and what it still takes. Until the attempt's answer is in, this one is added here
+function drillStanding() {
+  const s = dr.status, lv = dr.drill.level;
+  if (!s) return '';
+  const ok = drillSolved(dr.drill.mode, dr.result);
+  if (dr.free) return `<div class="dstand"><span><b>${drillLevelName(lv, s)}.</b> This one wasn't counted.</span></div>`;
+  const run = (dr.acked ? (s.level === lv ? s.run || [] : null) : [...(s.run || []), ok]);
+  const slots = run ? `<span class="drun" aria-hidden="true">${Array.from({ length: 4 }, (_, i) => { const r = run.slice(-4);
+    return i < r.length ? `<i class="${r[i] ? 'ok' : 'no'}">${r[i] ? '✓' : '✗'}</i>` : '<i></i>'; }).join('')}</span>` : '';
+  let text = dr.levelMsg;
+  if (!text) {
+    const need = [1, 2, 3].find(x => [...(run || []), ...Array(x).fill(true)].slice(-4).filter(Boolean).length >= 3);
+    const last = s.top + (s.tiers || 0), to = lv < s.top ? `to reach level ${lv + 1}` : lv === s.top ? 'to go on the clock' : 'for a faster clock';
+    text = lv >= last ? (s.clock_star ? 'The fastest clock, and its star.' : 'Solve one here for the clock star.')
+      : need === 1 ? `Solve the next one ${to}.` : `Solve the next ${need === 2 ? 'two' : 'three'} ${to}.`;
+  }
+  return `<div class="dstand">${slots}<span><b>${drillLevelName(lv, s)}${drillStars(s)}.</b> ${esc(text)}</span></div>`;
+}
+// the panel's title, its line, its tone ('bad', 'good' or none) and its buttons [action, text, look]
+function drillSays(view) {
+  const d = dr.drill, g = state.game, rook = isRookDrill(d), n = dr.answers.length, k = Math.ceil(state.ply / 2) - 1;
+  const NEXT = ['next', 'Next position'], RESULT = ['end', 'Back to the result'], est = rook ? DR_ESTIMATE : '';
+  if (view === 'play') {
+    const dist = n ? dr.answers[n - 1].dtm : d.dtm;
+    const start = d.clock && !n && dr.clock ? `On the clock: ${fmtDrillClock(d.clock.base_ms)} and ${d.clock.inc_ms / 1000} s a move.` : '';
+    return { title: dr.thinking ? 'Stockfish is thinking' : 'Your move', text: DRILL_ENDINGS[d.ending].desc,
+             note: start || (d.mode === 'mate' && d.counter && dist != null ? `Mate in ${dist}` : ''), btns: [] };
+  }
+  if (view === 'back') {
+    const title = k < 0 ? 'Looking back at the start' : `Looking back at move ${k + 1}`;
+    if (!dr.over) return { title, text: 'Your game is waiting where you left it.', btns: [['end', 'Back to your move', 'primary']] };
+    return { title, text: k >= 0 ? drillNote(k) : '', btns: [['end', 'Back to the result', 'primary'], ...(drillHasBetter(k) ? [['better', 'Show the better move']] : [])] };
+  }
+  if (view === 'mistake') {
+    const c = dr.chosen, san = g.moves[2 * c].san, kind = rook ? null : dr.review.moves[c].kind;
+    return { title: rook ? `Probably move ${c + 1}` : kind === 'threw' ? `Move ${c + 1} was the mistake` : `Move ${c + 1} cost time`, tone: 'bad',
+             text: rook ? `${san}: ${DRILL_HINTS[dr.hint.hint] || "after it the engine's score fell the most"}.` : drillNote(c), note2: est,
+             btns: drillHasBetter(c) ? [['better', 'Show the better move', 'primary'], NEXT, RESULT] : [[...NEXT, 'primary'], RESULT] };
+  }
+  if (view === 'better') {
+    const L = dr.best.moves, mine = Math.ceil(L.length / 2);
+    return { title: `${L[0].san} was the move`, tone: 'good', note2: est,
+             text: rook ? 'This is what Stockfish would play here.' : d.mode === 'hold' ? 'It keeps the draw.' : d.mode === 'attack' ? 'It keeps the win.'
+               : mine === 1 ? 'It was checkmate at once.' : `It was mate in ${mine}, counting this move.`,
+             btns: [['line', 'Play it out', 'primary'], NEXT, RESULT] };
+  }
+  if (view === 'line') {
+    const v = state.variation, done = state.ply === v.basePly + v.moves.length, mate = done && /#$/.test(v.moves[v.moves.length - 1].san || '');
+    return { title: mate ? 'Checkmate' : done ? "That's the line" : 'Playing it out', tone: 'good', text: 'The arrows step through it.', note2: est, btns: [NEXT, RESULT] };
+  }
+  const ok = drillSolved(d.mode, dr.result), worst = drillWorst(), btns = [[...NEXT, 'primary'], ['again', 'Try this one again']];
+  if (rook && !ok && dr.hint && dr.hint.loading) btns.push(['', 'Looking for the mistake', 'off']);
+  else if (worst >= 0) btns.push(['mistake', ok ? 'See the slower move' : 'See where it went wrong']);
+  else if (!ok && !rook) btns.push(['how', d.mode === 'hold' ? 'Show how to hold it' : 'Show how to win it']);
+  else if (n) btns.push(['first', 'Look through your moves']);
+  if (drillCanKeep()) btns.push(['keep', 'Keep playing, not counted', 'link']);
+  const tm = drillTimes();
+  return { title: drillHeadline(), text: drillSummary(), tone: ok ? 'good' : dr.result === 'abandoned' ? '' : 'bad', btns, standing: true,
+           note2: [rook && !ok && dr.hint && dr.hint.moves && worst < 0 ? 'No single move stands out as the mistake.' : '', tm ? tm.line : ''].filter(Boolean).join(' ') };
+}
+// a part of the screen redrawn only when it changed, the button under the keyboard's focus keeping it
+function drillPaint(el, html) {
+  if (el.dataset.drill && el._html === html) return;
+  const at = el.contains(document.activeElement) ? document.activeElement.dataset.d : null, list = el.querySelector('.dmoves'), top = list ? list.scrollTop : 0;
+  el.innerHTML = html; el._html = html; el.dataset.drill = '1';
+  if (at) { const b = el.querySelector(`[data-d="${at}"]:not(:disabled)`); if (b) b.focus({ preventScroll: true }); }
+  const now = el.querySelector('.dmoves'); if (now) now.scrollTop = top;
 }
 function renderDrillNow() {
-  const el = $('now'), d = dr.drill;
-  if (!d) { el.innerHTML = ''; return; }
-  const top = (ic, text, colour) => `<div class="top">${ic ? icon(ic) : ''}<span class="verdict"${colour ? ` style="color:${colour}"` : ''}>${text}</span></div>`;
-  if (inVariation()) {
-    const end = state.ply === line().length;
-    el.innerHTML = isRookDrill(d)
-      ? top(null, "The engine's line from here") + `<p>Stockfish's line from your move ${dr.line + 1}${end ? '' : ', played out on the board'}. ` +
-        `${esc(DR_ESTIMATE)} <a class="dlink" data-act="dback">Back to your moves</a></p>`
-      : top('best', 'Best from here', COLOR.best) + `<p>The table's line from your move ${dr.line + 1}${end ? '' : ', played out on the board'}. ` +
-        `<a class="dlink" data-act="dback">Back to your moves</a></p>`;
-  } else if (!dr.over) {
-    const n = dr.answers.length;
-    // the coaching only: the counts are in the box under it (and the box is all a short phone shows)
-    const coach = esc(DRILL_ENDINGS[d.ending].desc) + (d.clock && !n ? ` <b>On the clock: ${fmtDrillClock(d.clock.base_ms)} and ${d.clock.inc_ms / 1000} s a move.</b>` : '');
-    if (isRookDrill(d)) {
-      el.innerHTML = top(null, dr.thinking ? 'Stockfish is thinking' : n ? 'Your move' : d.mode === 'lucena' ? 'Win it' : 'Hold it') + `<p>${coach}</p>`;
-    } else if (d.mode === 'mate') {
-      el.innerHTML = top(null, n ? 'Your move' : 'Mate the king') + `<p>${coach}${n ? '' : ' The defender always finds the most stubborn reply.'}</p>`;
-    } else if (d.mode === 'attack') {
-      el.innerHTML = top(null, n ? 'Your move' : 'Promote the pawn') + '<p>Get a new queen without letting the win slip. One careless king move can be enough.</p>';
-    } else {
-      el.innerHTML = top(null, n ? 'Your move' : 'Hold the draw') + `<p>Take the pawn, reach a stalemate, or last ${d.hold_moves} moves.</p>`;
-    }
-  } else {
-    const ok = drillSolved(d.mode, dr.result);
-    let html = top(ok ? 'best' : 'miss', esc(drillHeadline()), ok ? COLOR.best : COLOR.miss) + `<p>${esc(drillSummary())}</p>`;
-    if (dr.levelMsg) html += `<p class="dlevel">${esc(dr.levelMsg)}</p>`;
-    html += dr.reviewOpen ? drillReviewHtml() : '<p><a class="dlink" data-act="dreview">Review your moves</a></p>';
-    el.innerHTML = html;
+  const d = dr.drill, g = state.game;
+  if (!d || !g || !g.drill) return;
+  if (dr.view && dr.view.ply !== state.ply && !state.variation) dr.view = null;
+  const view = drillView(), says = drillSays(view), n = g.moves.length;
+  $('now').innerHTML = '';
+  $('boardbox').classList.toggle('lookback', view === 'back');
+  if (view === 'back') {     // the tag in the first corner whose three squares are empty, so it covers no piece
+    const on = Object.keys(parseFen(currentFen())).map(sqXY).map(([x, y]) => [x / 12.5, y / 12.5]);
+    const [right, low] = [[0, 0], [1, 0], [0, 1], [1, 1]].find(([r, l]) => !on.some(([f, k]) => (r ? f > 4.5 : f < 2.5) && (l ? k > 6.5 : k < .5))) || [0, 0];
+    $('dlook').className = `dlook${right ? ' right' : ''}${low ? ' low' : ''}`;
   }
-  el.querySelectorAll('[data-act="dreview"]').forEach(a => a.onclick = openDrillReview);
-  el.querySelectorAll('[data-act="dback"]').forEach(a => a.onclick = () => { leaveVariation(); renderNow(); });
-  el.querySelectorAll('.drow').forEach(row => row.onclick = () => chooseDrillMove(+row.dataset.k));
-}
-function renderDrillBox() {
-  const d = dr.drill; if (!d || !state.game || !state.game.drill) return;
-  const s = dr.status, n = dr.answers.length, rook = isRookDrill(d);
+  const cnt = drillCount(d);
+  const bar = cnt.bar ? `<div class="bud" role="img" aria-label="${cnt.bar.used} of ${cnt.bar.total} moves played">${Array.from({ length: cnt.bar.total }, (_, i) => `<i${i < cnt.bar.used ? ' class="used"' : ''}></i>`).join('')}</div>` : '';
+  const menu = !dr.menu ? '' : `<div class="dmenu"><button data-d="flip">Turn the board</button>` +
+    (dr.over ? '' : dr.answers.length ? `<button data-d="give"${dr.busy ? ' disabled' : ''}>Give up</button>` : `<button data-d="next"${dr.busy ? ' disabled' : ''}>Skip this one</button>`) + '</div>';
+  drillPaint($('dgoal'), `<div class="dgrow"><h2>${esc(DRILL_GOALS[d.ending])}</h2>${dr.free ? '<span class="dfree">Not counted</span>' : ''}` +
+    `${dr.clock ? '<span class="dclock" title="Your clock"></span>' : ''}<span class="dcnt">${cnt.text}</span>` +
+    `<button class="dmore" data-d="menu" aria-label="More" aria-expanded="${dr.menu}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button>${menu}</div>${bar}`);
   clockTick();
-  let cnt, extra = '';
-  if (rook) {
-    cnt = dr.over ? drillMoves(n) : rookCount(d).short;
-    if (dr.thinking && !dr.over) extra = '<br>Stockfish is thinking';
-  } else if (d.mode === 'mate') {
-    cnt = `${drillMoves(d.budget - n)} left`;
-    const dist = n ? dr.answers[n - 1].dtm : d.dtm;
-    if (d.counter && !dr.over && dist != null) extra = `<br>Mate in ${dist}`;
-  } else if (d.mode === 'hold') cnt = `Held ${n} of ${d.hold_moves}`;
-  else cnt = drillMoves(n);
-  const head = `<div class="pzhead">${clockHtml()}<span class="cnt">${cnt}</span><span class="meta"><span class="mlv">${drillLevelName(d.level, s)}${drillStars(s)}</span>${extra}</span></div>`;
-  let btns;
-  if (!dr.over) btns = `<button id="dr-a"${dr.busy ? ' disabled' : ''} title="${n ? 'End this one here: it counts as a miss' : 'Another position: this one is not counted'}">${n ? 'Give up' : 'Skip'}</button>`;
-  else btns = (dr.reviewOpen ? (rook ? `<button id="dr-a" title="Play Stockfish's line from the chosen move">The engine's line from here</button>`
-    : `<button id="dr-a" title="Play the table's line from the chosen move">Best from here</button>`)
-    : `<button id="dr-a" title="Go through your moves">Review</button>`) +
-    `<button class="primary" id="pz-next" title="Next position (n)">Next position →</button>`;
-  // the move budget as a bar where there is one; the goal in words where there isn't. The ending's name is the title
-  // above, and Back is the header's
-  const bar = drillBar(d, n);
-  const info = bar || `<div class="pzinfo">${d.mode === 'attack' ? 'Promote and keep the win' : 'Win rook and pawn against rook'}</div>`;
-  // the order a wide screen shows (a phone places each by its grid area): the count and its bar together, the
-  // ending's standing, then the buttons; Skip / Give up as a quiet one, the review's two as the row they are
-  $('pzbox').innerHTML = head + info + drillSide(d, s) + `<div class="pzbtns${dr.over ? '' : ' quiet'}">${btns}</div>`;
-  const a = $('dr-a');
-  a.onclick = !dr.over ? () => { if (dr.answers.length) giveUpDrill(); else drillNext(); } : dr.reviewOpen ? drillBest : openDrillReview;
-  if ($('pz-next')) $('pz-next').onclick = drillNext;
+  const btns = says.btns.map(([act, text, look]) => `<button${act ? ` data-d="${act}"` : ''}${look && look !== 'off' ? ` class="${look}"` : ''}${look === 'off' ? ' disabled' : ''}>${esc(text)}</button>`).join('');
+  // your moves: the one on the board marked; once it's over, those that weren't the best in their colour, a timed drill's with their times
+  const tm = dr.over ? drillTimes() : null, bad = drillWorst(), cur = state.variation ? -1 : Math.ceil(state.ply / 2) - 1;
+  const chips = g.moves.filter((m, i) => i % 2 === 0).map((m, k) => {
+    const rv = dr.over && dr.review && dr.review.moves[k], kind = !dr.over ? '' : isRookDrill(d) ? (k === bad ? 'threw' : '') : rv && rv.kind !== 'best' ? rv.kind : '';
+    return `<button class="${[kind && 'k-' + kind, k === cur && 'cur'].filter(Boolean).join(' ')}" data-d="move" data-k="${k}"${k === cur ? ' aria-current="true"' : ''}${dr.over && rv && rv.kind ? ` title="${esc(drillNote(k))}"` : ''}>` +
+      `${k + 1}. ${esc(m.san)}${tm && tm.t[k] != null ? `<small${tm.long[k] ? ' class="long"' : ''}>${(tm.t[k] / 1000).toFixed(1)}s</small>` : ''}</button>`;
+  }).join('');
+  const len = line().length, nav = (act, label, off, path) => `<button data-d="${act}" aria-label="${label}"${off ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  drillPaint($('pzbox'), `<div class="dsay${says.tone ? ' ' + says.tone : ''}"><h3>${esc(says.title)}</h3>${says.text ? `<p>${esc(says.text)}</p>` : ''}` +
+    `${says.note ? `<p class="dmate">${esc(says.note)}</p>` : ''}${says.note2 ? `<p class="dsmall">${esc(says.note2)}</p>` : ''}</div>` +
+    (btns ? `<div class="dbtns">${btns}</div>` : '') + (says.standing ? drillStanding() : '') +
+    `<div class="dfootrow"><div class="dmoves">${chips}</div><div class="dnav">${nav('prev', 'Back one move', state.ply === 0, 'M15 5l-7 7 7 7')}${nav('fwd', 'Forward one move', state.ply >= len, 'M9 5l7 7-7 7')}</div></div>`);
+  const on = $('pzbox').querySelector('.dmoves .cur'), box = on && on.parentElement;
+  if (on) { if (on.offsetTop < box.scrollTop) box.scrollTop = on.offsetTop; else if (on.offsetTop + on.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = on.offsetTop + on.offsetHeight - box.clientHeight; }
+  if (view !== 'play' && $('otlive').textContent !== says.title) $('otlive').textContent = says.title;     // read out
 }
-// One block per move allowed. A mate with the counter shown (levels 1 and 2), or one that's over: the moves played
-// split into those that brought the mate closer and those that didn't, what's left into the moves the mate still
-// needs and the spare ones. Otherwise only played and left. Null for an ending without a budget (KPK, Lucena).
-function drillBar(d, n) {
-  let total, segs, key;
-  const seg = (k, c) => ({ k, c });
-  if (d.mode === 'mate') {
-    total = d.budget;
-    const dist = n ? dr.answers[n - 1].dtm : d.dtm;
-    if ((d.counter || dr.over) && dist != null) {
-      const good = Math.max(0, Math.min(n, d.dtm - dist)), need = Math.min(dist, total - n);
-      segs = [seg('used', good), seg('lost', n - good), seg(dist > total - n ? 'short' : 'need', need), seg('spare', total - n - need)];
-      key = [n ? `${good} brought the mate closer` : '', n - good ? `${n - good} didn't` : '', `${total - n - need} spare`];
-    } else {
-      segs = [seg('used', n), seg('', total - n)];
-      key = [];     // the count above says it
-    }
-  } else if (d.mode === 'hold' || d.mode === 'philidor') {
-    const left = d.mode === 'hold' ? d.hold_moves - n : rookLeft(d).left;
-    total = n + left;
-    segs = [seg('used', n), seg('', left)];
-    key = [];
-  } else return null;
-  const blocks = segs.flatMap(s => Array.from({ length: Math.max(0, s.c) }, () => `<i${s.k ? ` class="${s.k}"` : ''}></i>`)).join('');
-  const text = key.filter(Boolean).join(' · ');
-  const label = `${total} moves: ${n} played, ${total - n} left${text ? `; ${text}` : ''}`;
-  return `<div class="pzinfo dbud" title="${esc(label)}"><div class="bud${total > 30 ? ' dense' : ''}" role="img" aria-label="${esc(label)}">${blocks}</div>` +
-    (text ? `<div class="bkey">${esc(text)}</div>` : '') + `</div>`;
+function drillAct(e) {
+  const b = e.target.closest('[data-d]');
+  if (!b || !dr.drill || !state.game || !state.game.drill) return;
+  const act = b.dataset.d, end = state.game.moves.length;
+  if (act === 'menu') { dr.menu = !dr.menu; renderDrillNow(); return; }
+  if (dr.menu) { dr.menu = false; renderDrillNow(); }
+  if (act === 'flip') $('b-flip').onclick();
+  else if (act === 'give') giveUpDrill();
+  else if (act === 'next') drillNext();
+  else if (act === 'again') drillAgain();
+  else if (act === 'keep') drillKeep();
+  else if (act === 'end') drillShow(end);
+  else if (act === 'first') drillShow(0);
+  else if (act === 'mistake') { const k = drillWorst(); if (k >= 0) drillShow(2 * k + 1, 'mistake', k); }
+  else if (act === 'better') drillBetter(drillView() === 'mistake' ? dr.chosen : Math.ceil(state.ply / 2) - 1);
+  else if (act === 'line') drillPlayLine(dr.best.ply);
+  else if (act === 'how') drillPlayLine(end);
+  else if (act === 'move') drillShow(2 * +b.dataset.k + 1);
+  else if (act === 'prev') go(state.ply - 1);
+  else if (act === 'fwd') go(state.ply + 1);
 }
-// The ending's standing, under the bar on a wide screen (a phone has no room for it: hidden there): the level as
-// pips, the attempts at this level that count towards the next (three of the last four up, js/server/drills.js), the
-// totals. After an attempt that changed the level the run is the new level's, so it starts empty
-function drillSide(d, s) {
-  if (!s) return '';
-  const top = s.top, lv = d.level, last = top + (s.tiers || 0);
-  const pips = drillPips(lv, s);
-  const run = s.level === lv ? (s.run || []).slice(-4) : [];
-  const slots = Array.from({ length: 4 }, (_, i) => i < run.length ? `<i class="${run[i] ? 'ok' : 'no'}">${run[i] ? '✓' : '✗'}</i>` : '<i></i>').join('');
-  const goal = lv < top ? 'Three of four solved: up a level' : lv === top ? 'Three of four solved: on to the clock'
-    : lv < last ? 'Three of four solved: a faster clock'
-    : s.clock_star ? 'The fastest clock, and its clock star' : 'The fastest clock: solve one for the clock star';
-  const word = d.ending === 'KPK-hold' || d.ending === 'Philidor' ? 'held' : 'solved';
-  return `<div class="dside"><div class="dsrow"><span class="dpips">${pips}</span><span>${drillLevelName(lv, s)}${drillStars(s)}</span></div>` +
-    `<div class="dsrow"><span class="drun" title="Your last attempts at this level">${slots}</span><span>${goal}</span></div>` +
-    (s.played ? `<div class="dstot">${s.played} played · ${s.solved} ${word}</div>` : '') + `</div>`;
-}
+$('pzbox').addEventListener('click', drillAct);
+$('dgoal').addEventListener('click', drillAct);
+// a press anywhere else closes the ⋯ menu
+document.addEventListener('pointerdown', e => { if (dr.menu && !(e.target.closest && e.target.closest('.dmenu, .dmore'))) { dr.menu = false; renderDrillNow(); } });
 
 // ---------- puzzle packs and the puzzle of the day (packs.py) ----------
 // The shelf (#/packs) shows every pack by family with its progress; a pack (#/packs/<id>) is its ladder of stages,
@@ -7329,6 +7374,7 @@ function renderArrows() {
   const list = [];
   // Best on: the engine's move for the side to move, alone -- the last move's arrows (its better move, in the
   // same green) belong to the other side and would read as a second answer
+  if (state.game && state.game.drill && drillView() === 'better') { drawArrows([[dr.best.moves[0].uci, 'best', 1]]); return; }
   if (state.showBest && bestMoveHere()) { drawArrows([[bestMoveHere(), 'best', 1]]); return; }
   const live = state.game && state.game.sandbox && !state.showBest;
   const leaf = !!mv && !live && inVariation() && state.ply === line().length;
@@ -7515,6 +7561,10 @@ $('boardbox').addEventListener('pointerdown', async e => {
   const sq = squareAt(e); if (!sq) return;
   e.preventDefault();
   const fen = currentFen(), pieces = parseFen(fen), turn = fen.split(' ')[1] === 'w';
+  // stepped back in a drill: a piece pressed goes back to your move (an empty square may be a swipe: pointerEnd)
+  if (state.game.drill && !dr.over && pieces[sq] && state.ply < state.game.moves.length) { drillShow(state.game.moves.length); return; }
+  // a drill that's over takes no more moves (drillMove): say so, rather than pick the piece up and drop the move
+  if (state.game.drill && dr.over && pieces[sq]) { toast('This one is over. Press Next position to play another.'); return; }
   // second click of click-to-move (or a click on a capturable piece): commit
   if (state.sel && sq !== state.sel) {
     const uci = legalTo(state.sel, sq);
@@ -7562,6 +7612,7 @@ async function pointerEnd(e, cancelled) {
   if (d.swipe) {
     const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
     if (!cancelled && Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) go(dx < 0 ? state.ply + 1 : state.ply - 1);
+    else if (!cancelled && Math.hypot(dx, dy) < 10 && state.game && state.game.drill && !dr.over && state.ply < state.game.moves.length) drillShow(state.game.moves.length);
     return;
   }
   $('boardbox').classList.remove('dragging'); setHover(null);
@@ -8269,11 +8320,13 @@ $('b-play').onclick = togglePlay;
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && location.hash === '#/settings') { goBack(); return; }
   if (e.key === 'Escape' && pz.over === 'dpause') { drillResume(); return; }
+  if (e.key === 'Escape' && dr.menu) { dr.menu = false; renderDrillNow(); return; }
   if (e.key === 'Escape' && pz.over) { showPzOver(null); return; }
   if (e.key === 'Escape' && otLive() && ot.started && !(e.target.closest && e.target.closest('input, textarea, select'))) { if (!otMenuShut(true) && !otPremoveClear()) goBack(); return; }
   const t = e.target, typing = t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range)$/.test(t.type));
   if (typing) return;   // a text box keeps its keys (the trainer's opening search: space, f, p, n, the arrows)
   if (!state.game|| state.exploring || t.type === 'range') return;   // the volume slider has the arrows
+  if (e.key === ' ' && state.game.drill && t.closest && t.closest('button')) return;     // the drill's buttons take it
   if (e.key === 'ArrowLeft') { go(state.ply - 1); e.preventDefault(); }
   else if (e.key === 'ArrowRight') { go(state.ply + 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);

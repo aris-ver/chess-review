@@ -1017,6 +1017,182 @@ def test_a_position_is_analysed_and_the_lesson_goes_on_where_it_was(site, browse
         ctx.close()
 
 
+def drill(browser, site, ending: str):
+    """The page on a fresh drill of `ending`."""
+    page = browser.new_context(user_agent=DESKTOP, viewport={"width": 1400, "height": 950}).new_page()
+    page.goto(f"{site}#/drills/{ending}")
+    page.wait_for_function("document.documentElement.classList.contains('booted') && dr.drill && state.game && state.game.drill", timeout=60_000)
+    return page
+
+
+def drill_best(page) -> str:
+    """The table's best move in the position on the board."""
+    return page.evaluate("""async () => (await (await fetch('api/drills/line', { method: 'POST',
+        body: JSON.stringify({ ending: dr.drill.ending, fen: currentFen() }) })).json()).moves[0].uci""")
+
+
+def drill_play(page) -> None:
+    """The best move from the board, and the defender's reply."""
+    n = page.evaluate("state.game.moves.length")
+    click_move(page, drill_best(page))
+    page.wait_for_function("n => !dr.busy && state.game.moves.length === n + 2", arg=n, timeout=20_000)
+
+
+def drill_give_up(page) -> None:
+    page.click("[data-d=menu]")
+    page.click("[data-d=give]")
+
+
+def drill_title(page) -> str:
+    return page.inner_text(".dsay h3")
+
+
+def drill_move(page, test: str) -> str:
+    """The first legal move whose answer from the page's own server passes `test` (JS, d the answer)."""
+    return page.evaluate(f"""async () => {{ for (const u of await legalFor(currentFen())) {{
+        const d = await (await fetch('api/drills/move', {{ method: 'POST', body: JSON.stringify({{ ending: dr.drill.ending,
+            level: dr.drill.level, fens: [...dr.fens, applyMove(currentFen(), u).fen] }}) }})).json();
+        if ({test}) return u; }} return null; }}""")
+
+
+def test_stepping_back_in_a_drill_leaves_it_playable(site, browser):
+    """Back through the moves and forward to the last position: your next move is played."""
+    page = drill(browser, site, "KRK")
+    drill_play(page)
+    for _ in range(2):
+        page.keyboard.press("ArrowLeft")
+    assert page.evaluate("state.ply") == 0
+    for _ in range(2):
+        page.keyboard.press("ArrowRight")
+    drill_play(page)
+    assert page.evaluate("[state.ply, dr.over]") == [4, False]
+    page.context.close()
+
+
+def test_a_drill_thats_over_says_so_instead_of_dropping_your_move(site, browser):
+    """Given up with a piece picked up, then back and forward to the last position: the piece is put down, no piece
+    can be picked up any more, and the page says why."""
+    page = drill(browser, site, "KRK")
+    drill_play(page)
+    uci = drill_best(page)
+    box = page.locator("#boardbox").bounding_box()
+    size = box["width"] / 8
+    page.mouse.click(box["x"] + (ord(uci[0]) - 97 + .5) * size, box["y"] + (8 - int(uci[1]) + .5) * size)
+    assert page.evaluate("state.sel") == uci[:2]
+    drill_give_up(page)
+    page.wait_for_function("dr.over")
+    assert page.evaluate("state.sel") is None
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate("[state.ply, state.game.moves.length]") == [2, 2]
+    page.mouse.click(box["x"] + (ord(uci[0]) - 97 + .5) * size, box["y"] + (8 - int(uci[1]) + .5) * size)
+    toast(page, "This one is over")
+    assert page.evaluate("[state.sel, state.game.moves.length]") == [None, 2]
+    page.click("[data-d=next]")
+    page.wait_for_function("!dr.over && !state.game.moves.length", timeout=20_000)
+    drill_play(page)
+    page.context.close()
+
+
+def test_looking_back_in_a_drill_says_so_and_leads_back(site, browser):
+    """Stepped back, the panel and the board say so; the button and a press on the board both return to your move."""
+    page = drill(browser, site, "KRK")
+    drill_play(page)
+    page.click("[data-d=prev]")
+    assert drill_title(page) == "Looking back at move 1"
+    assert page.is_visible("#dlook")
+    page.click("[data-d=end]")
+    assert [drill_title(page), page.evaluate("state.ply"), page.is_visible("#dlook")] == ["Your move", 2, False]
+    page.click("[data-d=prev]")
+    page.click("[data-d=prev]")
+    assert drill_title(page) == "Looking back at the start"
+    page.click("#boardbox")
+    assert page.evaluate("state.ply") == 2
+    drill_play(page)
+    page.context.close()
+
+
+def test_a_missed_drill_shows_the_mistake_then_the_better_move(site, browser):
+    """A queen given away: the result, where it went wrong, the better move as an arrow, played out, and back. Then the
+    same position again, which goes on no record."""
+    page = drill(browser, site, "KQK")
+    uci = drill_move(page, "d.result === 'piece_lost'")
+    if not uci:      # no square beside the king to put it on: one move on
+        drill_play(page)
+        uci = drill_move(page, "d.result === 'piece_lost'")
+    assert uci, "no move gave the queen away"
+    start, moves = page.evaluate("[state.game.start_fen, state.game.moves.length]")
+    click_move(page, uci)
+    page.wait_for_function("dr.over && dr.acked", timeout=20_000)
+    played = page.evaluate("dr.status.played")
+    assert drill_title(page) == "The king took your queen"
+    page.click("[data-d=mistake]")
+    assert drill_title(page) == f"Move {moves // 2 + 1} was the mistake"
+    assert page.evaluate("state.ply") == moves + 1
+    page.click("[data-d=better]")
+    page.wait_for_function("drillView() === 'better'")
+    assert page.evaluate("state.ply") == moves
+    assert page.locator("#arrows *").count() > 0
+    page.click("[data-d=line]")
+    page.wait_for_function("state.variation && state.ply > state.variation.basePly + 1", timeout=10_000)
+    page.click("[data-d=end]")
+    assert drill_title(page) == "The king took your queen"
+    page.click("[data-d=again]")
+    assert page.evaluate("[state.game.start_fen, state.game.moves.length, dr.over]") == [start, 0, False]
+    assert page.inner_text(".dfree") == "Not counted"
+    drill_play(page)
+    drill_give_up(page)
+    page.wait_for_function("dr.over")
+    assert "wasn't counted" in page.inner_text(".dstand")
+    page.wait_for_timeout(300)
+    assert page.evaluate("async () => (await (await fetch('api/drills/status?ending=KQK')).json()).played") == played
+    page.context.close()
+
+
+def test_a_given_up_drill_can_be_played_on_uncounted(site, browser):
+    page = drill(browser, site, "KQK")
+    drill_play(page)
+    drill_give_up(page)
+    page.wait_for_function("dr.over && dr.acked", timeout=20_000)
+    assert drill_title(page) == "You gave up"
+    played = page.evaluate("dr.status.played")
+    page.click("[data-d=keep]")
+    assert [drill_title(page), page.inner_text(".dfree")] == ["Your move", "Not counted"]
+    for _ in range(20):
+        if page.evaluate("dr.over"):
+            break
+        click_move(page, drill_best(page))
+        page.wait_for_function("!dr.busy", timeout=20_000)
+    assert page.evaluate("dr.result") == "solved"
+    page.wait_for_timeout(300)
+    assert page.evaluate("async () => (await (await fetch('api/drills/status?ending=KQK')).json()).played") == played
+    page.context.close()
+
+
+def test_a_drills_board_stays_put_on_a_phone(site, browser):
+    """Upright, the board keeps its place and size as the panel changes under it; on its side it all fits. Neither way
+    does the page scroll sideways."""
+    for w, h in ((390, 844), (844, 390)):
+        page = browser.new_context(user_agent=DESKTOP, viewport={"width": w, "height": h}).new_page()
+        page.goto(f"{site}#/drills/KRK")
+        page.wait_for_function("document.documentElement.classList.contains('booted') && dr.drill && state.game && state.game.drill", timeout=60_000)
+        place = """() => { const r = document.getElementById('boardbox').getBoundingClientRect();
+            return [r.left, r.top + scrollY, r.width, r.height].map(Math.round); }"""
+        at = page.evaluate(place)
+        assert at[2] == at[3] and at[2] >= 300, at
+        if h < w:
+            assert at[1] + at[3] <= h, at
+        drill_play(page)
+        page.click("[data-d=prev]")
+        assert page.evaluate(place) == at
+        page.click("[data-d=end]")
+        drill_give_up(page)
+        page.wait_for_function("dr.over")
+        assert page.evaluate(place) == at
+        assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+        page.context.close()
+
+
 def test_after_a_sign_in_the_page_stays_on_the_site(site, browser):
     """Back from Lichess or Google (?account=...), the account's data comes in and the screen is drawn again: that stepped
     the history back, out of the site to the sign-in page."""

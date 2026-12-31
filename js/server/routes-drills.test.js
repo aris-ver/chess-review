@@ -271,7 +271,7 @@ test('move: the budget runs out', async () => {
       cand.sort((a, b) => a[2] - b[2] || b[1].dtm_after - a[1].dtm_after);
       return cand[0][0];
     };
-    const { answers } = await playDrill(ask, drill, slowest);
+    const { answers, fens } = await playDrill(ask, drill, slowest);
     const last = answers[answers.length - 1];
     assert.equal(last.result, 'budget');
     assert.equal(last.moves_used, drill.budget);
@@ -279,6 +279,15 @@ test('move: the budget runs out', async () => {
     assert.equal(last.review.moves.length, drill.budget);
     assert.ok(last.review.worst >= 0);
     assert.equal(last.review.moves[last.review.worst].loss, last.worst_loss);
+    // played on, not counted: the last move gets its reply (this shuffling may then repeat a position, which still
+    // ends it), and a move after the end is taken only that way
+    const free = { ending: 'KQK', level: 5, fens, free: true };
+    const on = (await ask('POST', '/api/drills/move', free)).body;
+    assert.deepEqual([on.budget, typeof on.fen, on.result === 'budget'], [null, 'string', false]);
+    const u = (await ask('POST', '/api/drills/line', { ending: 'KQK', fen: on.fen })).body.line[0];
+    const body = { ...free, fens: [...fens, on.fen, after(on.fen, u)] };
+    assert.equal((await ask('POST', '/api/drills/move', body)).status, on.result ? 400 : 200);
+    assert.equal((await ask('POST', '/api/drills/move', { ...body, free: undefined })).status, 400);
   });
 });
 
