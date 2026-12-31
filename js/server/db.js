@@ -34,10 +34,10 @@ export const profileDb = id => `profiles/${id}/games.sqlite`;
 // 2: puzzle_solved.clean (SOLVED_CLEAN). 3: a profile's own_puzzles (OWN_PUZZLES_SCHEMA). 4: evals_fast, the
 // positions of the engine cache searched by a fast review (EVALS_FAST_SCHEMA). 5: progress.sqlite's drill_attempts
 // (DRILL_ATTEMPTS_SCHEMA), the endgame drills' record. 6: drill_attempts' clock columns (DRILL_CLOCK_COLUMNS), for
-// the timed levels. A database made at an earlier version is brought up to this one as it is opened (UPGRADES), and a new one is made at 1 and brought up the
+// the timed levels. 7: progress.sqlite's lesson_progress (LESSON_PROGRESS_SCHEMA), the opening lessons'. A database made at an earlier version is brought up to this one as it is opened (UPGRADES), and a new one is made at 1 and brought up the
 // same way, so the two have the same schema to the letter (sqlite_master's text of an altered table isn't what a
 // CREATE TABLE of it would say).
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** (name, SQL type) in order, as normalise.GAMES_SCHEMA */
 export const GAMES_SCHEMA = [
@@ -154,6 +154,9 @@ export const DRILL_CLOCK_COLUMNS = [['clock', 'JSON'], ['move_ms', 'JSON'], ['pa
 /** the columns a drill_attempts row has now */
 export const DRILL_ROW = [...DRILL_ATTEMPTS_SCHEMA, ...DRILL_CLOCK_COLUMNS];
 
+/** What you have learned in the opening trainer (lesson-progress.js), since schema 7: {id, ts, v}, one row per id. */
+export const LESSON_PROGRESS_SCHEMA = [['id', 'TEXT'], ['ts', 'INTEGER'], ['v', 'TEXT']];
+
 /** puzzle_solved.jsonl: {id, ts}, as the Python app wrote it and schema 1 made it; and since schema 2 {id, ts,
  * clean: true} for a puzzle solved without a mistake or a hint on a later go (SOLVED_CLEAN, NULL otherwise). */
 export const SOLVED_SCHEMA = [
@@ -239,6 +242,9 @@ const UPGRADES = [
   [6, db => {
     if (!hasTable(db, 'drill_attempts')) return;
     for (const [c, t] of DRILL_CLOCK_COLUMNS) if (!hasColumn(db, 'drill_attempts', c)) db.exec(`ALTER TABLE drill_attempts ADD COLUMN "${c}" ${t}`);
+  }],
+  [7, db => {
+    if (hasTable(db, 'puzzle_solved')) db.exec(table('lesson_progress', LESSON_PROGRESS_SCHEMA, ['PRIMARY KEY (id)']));
   }],
 ];
 
@@ -408,7 +414,7 @@ export class Store {
   }
 
   /** Puzzle progress across profiles (puzzle_attempts, puzzle_solved, puzzle_daily) and the endgame drills' record
-   * (drill_attempts). */
+   * (drill_attempts), and the opening lessons' (lesson_progress). */
   progress() {
     return this.connect(PROGRESS, PROGRESS_DDL);
   }

@@ -37,7 +37,7 @@ const NDB5 = [
   ['Bg5', 'White pins the knight that guards d5.', ['g5d8'], ['pins Bg5 f6 d8', 'guards Nf6 d5']],
   ['a6', 'Send the knight back.', ['a6b5'], ['attacks a6 b5']],
   ['Na3', 'Back to the edge, where a knight has little to do.', [], ['before: attacks a6 b5']],
-  ['b5', 'Take more space, and keep that knight out of c4. If it moves on to b4, it hits both knights at once.', ['b5c4', 'b4a3', 'b4c3'], ['guards b5 c4', 'if -- b4: fork b4 a3 c3']],
+  ['b5', 'Take more space, and keep that knight out of c4. If it moves on to b4, it hits both knights at once.', ['b5b4', 'b4a3', 'b4c3'], ['guards b5 c4', 'if -- b4: fork b4 a3 c3']],
 ];
 const BC4 = [
   ...OPEN,

@@ -186,7 +186,7 @@ export default {
         ['Qd3', 'The queen attacks the rook. If the knight takes your pawn on g4 now, you take the rook.', ['d3h7'], ['attacks Qd3 h7', 'if Nxg4: hangs Rh7']],
         ['Kf7', 'The king steps up to look after g6: a queen that lands there now is lost.', [], ['if Qg6+: hangs Qg6']],
         ['Nf3', 'Bring the knight. From e5 it would give check, and it would look at g6 too.', ['f3e5', 'e5f7'], ['if -- Ne5+: check Ne5', 'if -- Ne5+: attacks Ne5 g6']],
-        ['Kg8', 'The king goes back home and still guards the rook.', ['g8h7'], ['guards Kg8 h7']],
+        ['Kg8', 'The king steps back and still guards the rook.', ['g8h7'], ['guards Kg8 h7']],
         ['g5', 'Open the game against the king. The pawn attacks the knight, and h6 too.', ['g5f6'], ['attacks g5 f6 h6']],
       ],
       end: 'You are a pawn down, but better: Black\'s king and rook stand badly. If Black takes on g5, take back with the knight and hit the rook. If the knight leaves, push g6.',

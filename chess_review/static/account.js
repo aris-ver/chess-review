@@ -1,5 +1,5 @@
 // The optional Blundr account (docs/accounts.md): a Log in button at the end of the header, the account dialog, and
-// keeping puzzle progress in step with the account. The same file in both apps, loaded before the page's own script
+// keeping puzzle and lesson progress in step with the account. The same file in both apps, loaded before the page's own script
 // (on the website right after web/shim.js). The page itself is untouched: everything here is added from the outside.
 //
 // The account API is account/*: on the website the Worker's (worker/src/index.js), a real network request with the
@@ -8,8 +8,8 @@
 // The merge is /api/sync/* (js/server/sync.js): the app worker's on the website (shim.js routes it there like
 // every other api/ call), the local server's in the desktop app.
 (() => {
-  const CONSENT = '2026-11-04';      // worker/src/consent.js: the terms and privacy policy agreed to
-  const PROGRESS_WRITES = /^api\/(puzzles\/(attempt|solved|daily|reset)|profiles|profiles\/[^/]+\/(delete|pin))$/;
+  const CONSENT = '2026-12-30';      // worker/src/consent.js: the terms and privacy policy agreed to
+  const PROGRESS_WRITES = /^api\/(puzzles\/(attempt|solved|daily|reset)|trainer\/progress|profiles|profiles\/[^/]+\/(delete|pin))$/;
   const OVERVIEW = /^(|#|#\/|#\/packs(\/[a-z0-9-]+)?|#\/puzzles\/mine)$/;     // screens that show progress, safe to redraw
 
   let me = null, providers = [], lastSync = null, syncError = null, minPassword = 10;
@@ -48,15 +48,26 @@
     const st = await (await post('api/sync/state')).json();
     if (st.owner !== me.id) {
       const g = st.owner == null ? st.guest_data : null;
-      if (g && (g.puzzle_records || g.profiles) && !me.progress_lines) {
+      if (g && (g.puzzle_records || g.profiles || g.lessons) && !me.progress_lines) {
         open({ offer: g });
         return;
       }
       await handOver({ user: me.id });
     }
+    // an account from before the current privacy policy is told what it keeps now, before anything of it is sent
+    if (untold()) {
+      open({ told: false });
+      dlg.addEventListener('close', () => {
+        try { localStorage.setItem('policyTold', CONSENT); } catch (e) {}
+        view.told = true;
+        if (me) { attached = true; sync(); }
+      }, { once: true });
+      return;
+    }
     attached = true;
     sync();
   }
+  const untold = () => { try { return !!me.consent_version && me.consent_version < CONSENT && localStorage.getItem('policyTold') !== CONSENT; } catch (e) { return false; } };
   async function answerOffer(keep) {
     await handOver({ user: me.id, keep });
     view.offer = null;
@@ -70,7 +81,7 @@
     let changed = [];
     for (let round = 0; round < 3; round++) {        // again while this browser still has something the account lacks
       const d = await (await post('api/sync/delta', { user: me.id })).json();
-      const r = await post('account/progress', { ...d, own_puzzles: true, drills: true, drill_clock: true });     // the puzzles, the drills and their timed attempts too (worker/src/store.js)
+      const r = await post('account/progress', { ...d, own_puzzles: true, drills: true, drill_clock: true, lessons: true });     // the puzzles, the drills, their timed attempts and the opening lessons too (worker/src/store.js)
       if (r.status === 401) {                          // the session ended elsewhere: back to the guest's data
         me = null;
         attached = false;
@@ -92,7 +103,7 @@
     if (changed.length) {
       synced();
       if (OVERVIEW.test(location.hash)) window.dispatchEvent(new HashChangeEvent('hashchange'));    // redraw it with the merged progress
-      else say('Puzzle progress updated from your account');
+      else say('Progress updated from your account');
     }
   }
   function sync() {
@@ -179,7 +190,7 @@ dialog#account .syncrow button { flex: none; padding: 4px 10px; }
   function render() {
     if (!btn) return;
     btn.innerHTML = ICON + `<span class="t">${me ? esc(shortName()) : 'Log in'}</span>`;
-    btn.title = me ? 'Your account' : 'Log in or sign up to keep your puzzle progress';
+    btn.title = me ? 'Your account' : 'Log in or sign up to keep your progress';
     renderDialog();
   }
   const shortName = () => (me.identities[0] || {}).name || 'Account';
@@ -240,7 +251,7 @@ dialog#account .syncrow button { flex: none; padding: 4px 10px; }
   function guestBody() {
     if (view.step) return note() + stepBody() + legal();
     const or = text => providers.length ? `<div class="or"><span>${text}</span></div>` : '';
-    const what = `An account is optional: it keeps your puzzle progress, profiles and personal puzzles on ${app ? 'blundr.gr and your computers' : 'all your devices'}.`;
+    const what = `An account is optional: it keeps your puzzle and lesson progress, profiles and personal puzzles on ${app ? 'blundr.gr and your computers' : 'all your devices'}.`;
     if (view.tab === 'signup') {
       return note() + `<p class="muted">${what}</p>` +
         `<label class="consent"><input type="checkbox" id="acc-consent"> <span>I am 15 or older and agree to the <a href="${sitePage('terms.html')}" target="_blank">terms of use</a> and the <a href="${sitePage('privacy.html')}" target="_blank">privacy policy</a>.</span></label>` +
@@ -323,9 +334,14 @@ dialog#account .syncrow button { flex: none; padding: 4px 10px; }
   // Signed in, what is wanted most of the time: who, the sync, Log out. Other sign-ins and the rest (download,
   // delete) sit behind the small links at the bottom, so one sign-in method is all anyone is shown.
   function accountBody() {
+    if (view.told === false) {
+      return `<p><b>Your opening lessons now sync too.</b> Your account keeps which lines you have learned and the positions you missed in Practice, so they are the same on every device you log in on.</p>` +
+        `<p class="muted">The <a href="${sitePage('privacy.html')}" target="_blank">privacy policy</a> says so since 30 December 2026.</p>` +
+        '<div class="col"><button class="primary" data-act="close">OK</button></div>';
+    }
     if (view.step) return note() + stepBody() + legal();
     if (view.offer) {
-      const parts = [view.offer.puzzle_records && `${view.offer.puzzle_records} puzzle record${view.offer.puzzle_records > 1 ? 's' : ''}`, view.offer.profiles && `${view.offer.profiles} profile${view.offer.profiles > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+      const parts = [view.offer.puzzle_records && `${view.offer.puzzle_records} puzzle record${view.offer.puzzle_records > 1 ? 's' : ''}`, view.offer.profiles && `${view.offer.profiles} profile${view.offer.profiles > 1 ? 's' : ''}`, view.offer.lessons && `${view.offer.lessons} opening line${view.offer.lessons > 1 ? 's' : ''} learned`].filter(Boolean).join(' and ');
       return note() +
         `<div class="note"><p><b>Add ${here()}'s progress to your new account?</b> You have ${parts} here from before you signed up.</p>` +
         '<div class="col"><button class="primary" data-act="keep">Yes, add it to my account</button>' +
@@ -344,7 +360,7 @@ dialog#account .syncrow button { flex: none; padding: 4px 10px; }
     }
     if (view.more === 'manage') {
       const del = view.confirmDelete
-        ? '<div class="note bad"><p><b>Delete your account?</b> Your account and the puzzle progress and profile list stored with it are deleted from the server straight away. This cannot be undone.</p>' +
+        ? '<div class="note bad"><p><b>Delete your account?</b> Your account and the puzzle and lesson progress and profile list stored with it are deleted from the server straight away. This cannot be undone.</p>' +
           `<label class="consent"><input type="checkbox" id="acc-wipe"> <span>Also remove this account's progress and profiles from ${here()} (otherwise they stay here as a guest's)</span></label>` +
           '<div class="col"><button class="danger" data-act="delete">Delete my account</button><button data-act="nodelete">Cancel</button></div></div>'
         : '<button data-act="askdelete">Delete account…</button>';
@@ -476,11 +492,13 @@ dialog#account .syncrow button { flex: none; padding: 4px 10px; }
     const o = q.get('account');
     if (!o) return;
     q.delete('account');
-    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    // (the entry's state stays: index.html keeps the screens under it there, and without it the next redraw would step
+    // back, out of the site to the sign-in page)
+    history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     showOutcome(o);
   }
   function showOutcome(o) {
-    if (o === 'signed-in') { if (dlg.open) dlg.close(); return say('Logged in. Your puzzle progress will sync.'); }
+    if (o === 'signed-in') { if (dlg.open) dlg.close(); return say('Logged in. Your progress will sync.'); }
     const n = OUTCOMES[o];
     if (n) open({ tab: n.tab || 'login', note: { bad: n.bad, html: n.html } });
   }

@@ -273,7 +273,7 @@ test('drill_attempts: every level is one core/drills.js has, or a clock tier abo
 const master = db => db.all("SELECT type, name, sql FROM main.sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").map(r => ({ ...r }));
 
 test('db: a progress database at schema 4 gets drill_attempts, the same schema as a new one, on both drivers', async () => {
-  assert.equal(SCHEMA_VERSION, 6);
+  assert.equal(SCHEMA_VERSION, 7);
   const dir = mkdtempSync(join(tmpdir(), 'blundr-drills-'));
   const fresh = mkdtempSync(join(tmpdir(), 'blundr-drills-'));
   try {
@@ -287,7 +287,7 @@ test('db: a progress database at schema 4 gets drill_attempts, the same schema a
       const db = await old.progress(), ref = await blank.progress();
       assert.deepEqual(master(db), master(ref));
       assert.ok(master(db).some(r => r.name === 'drill_attempts'));
-      assert.equal(db.value('PRAGMA user_version'), 6);
+      assert.equal(db.value('PRAGMA user_version'), 7);
       assert.equal(db.value("SELECT count(*) FROM puzzle_solved WHERE id = 'a'"), 1);
       // the columns are the schema's, in order
       assert.deepEqual(db.all("SELECT name FROM pragma_table_info('drill_attempts')").map(r => r.name), DRILL_ROW.map(c => c[0]));
@@ -677,7 +677,7 @@ test('db: a schema 5 database with drill rows gets the clock columns, the same s
     const old = new Store(nodeSqlite(dir)), blank = new Store(nodeSqlite(fresh));
     try {
       const db = await old.progress(), ref = await blank.progress();
-      assert.equal(db.value('PRAGMA user_version'), 6);
+      assert.equal(db.value('PRAGMA user_version'), 7);
       assert.deepEqual(master(db), master(ref));
       assert.deepEqual(db.all("SELECT name FROM pragma_table_info('drill_attempts')").map(r => r.name), DRILL_ROW.map(c => c[0]));
       const [row] = D.attempts(db);
@@ -694,7 +694,7 @@ test('db: a schema 5 database with drill rows gets the clock columns, the same s
     try {
       const wdb = await web.progress();
       wraw.close();     // only now: a memdb database goes with its last connection
-      assert.equal(wdb.value('PRAGMA user_version'), 6);
+      assert.equal(wdb.value('PRAGMA user_version'), 7);
       assert.deepEqual(master(wdb), master(await node.progress()));
       assert.deepEqual(D.attempts(wdb).map(r => r.id), ['old']);
       D.record(wdb, D.parseAttempt(KQK10), 9, () => 'w6');

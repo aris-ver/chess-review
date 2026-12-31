@@ -12,6 +12,7 @@
 //     puzzle_solved.jsonl, puzzle_daily.jsonl       progress.sqlite puzzle_solved, puzzle_daily
 //     drill_attempts.jsonl                          progress.sqlite drill_attempts, clock NULL (the endgame drills' record)
 //     drill_timed.jsonl                             progress.sqlite drill_attempts, clock not NULL (the timed attempts)
+//     lesson_progress.jsonl                         progress.sqlite lesson_progress (the opening lessons, lesson-progress.js)
 //     profiles/<id>/puzzle_attempts[.<a>].jsonl     profiles/<id>/games.sqlite puzzle_attempts
 //     profiles/<id>/own_puzzles.jsonl               profiles/<id>/games.sqlite own_puzzles (a line per row as it is)
 //
@@ -34,10 +35,11 @@
 // `onSwitch` (called once the profiles changed hands, or their own puzzles changed: own puzzles' cache), and
 // `ownPuzzles` (profile id -> the own_puzzles table brought up to date with the puzzles its games give here).
 
-import { EVALS, PROFILE_DDL, PROGRESS, PROGRESS_DDL, ATTEMPTS_SCHEMA, DAILY_SCHEMA, DRILL_ROW, OWN_PUZZLES_SCHEMA, SOLVED_ROW, profileDb } from './db.js';
+import { EVALS, PROFILE_DDL, PROGRESS, PROGRESS_DDL, ATTEMPTS_SCHEMA, DAILY_SCHEMA, DRILL_ROW, LESSON_PROGRESS_SCHEMA, OWN_PUZZLES_SCHEMA, SOLVED_ROW, profileDb } from './db.js';
 import { LEVELS } from '../core/drills.js';
 import { untimedTop } from '../core/drill-clock.js';
 import { BadRequest, pyRepr, truthy } from './http.js';
+import { bestLessons } from './lesson-progress.js';
 import { bestOwn } from './own-puzzles.js';
 import { profileId, pyDumps, validId } from './profiles.js';
 
@@ -73,13 +75,15 @@ const KEYS = {
   puzzle_solved: ['id', 'ts', 'clean'],
   puzzle_daily: ['date', 'n', 'id', 'solved', 'clean', 'ms', 'marks'],
   drill_attempts: ['id', 'ts', 'ending', 'level', 'fen', 'dtm', 'budget', 'moves_used', 'result', 'ms', 'worst_loss'],
+  lesson_progress: ['id', 'ts', 'v'],
 };
 KEYS.drill_timed = [...KEYS.drill_attempts, 'clock', 'move_ms', 'paused'];
 const ALWAYS = new Set(['ms']);
 const SCHEMAS = { puzzle_attempts: ATTEMPTS_SCHEMA, puzzle_solved: SOLVED_ROW, puzzle_daily: DAILY_SCHEMA, drill_attempts: DRILL_ROW,
-  own_puzzles: OWN_PUZZLES_SCHEMA };
+  own_puzzles: OWN_PUZZLES_SCHEMA, lesson_progress: LESSON_PROGRESS_SCHEMA };
 export const OWN = 'own_puzzles.jsonl';
 export const DRILLS = 'drill_attempts.jsonl', TIMED = 'drill_timed.jsonl';
+export const LESSONS = 'lesson_progress.jsonl';
 
 /** A row as its file's line. `keys` is the key list (KEYS) of the file: the table's name, or drill_timed. */
 export function rowLine(keys, row) {
@@ -131,6 +135,7 @@ function locateTable(file) {
   if (file === 'puzzle_daily.jsonl') return { db: PROGRESS, table: 'puzzle_daily', archive: null, dir: null };
   if (file === DRILLS) return { db: PROGRESS, table: 'drill_attempts', archive: null, dir: null, where: 'clock IS NULL' };
   if (file === TIMED) return { db: PROGRESS, table: 'drill_attempts', archive: null, dir: null, keys: 'drill_timed', where: 'clock IS NOT NULL' };
+  if (file === LESSONS) return { db: PROGRESS, table: 'lesson_progress', archive: null, dir: null };
   return null;
 }
 
@@ -230,6 +235,7 @@ export function tidy(file, lines) {
   else if (name === 'puzzle_daily.jsonl') out = oncePer('date', out);
   else if (file === DRILLS || file === TIMED) out = oncePer('id', out);
   else if (name === OWN) out = bestOwn(out);
+  else if (file === LESSONS) out = bestLessons(out);
   return out;
 }
 
@@ -283,7 +289,7 @@ export class Sync {
     if (loc.table === 'own_puzzles') return db.column('SELECT line FROM own_puzzles ORDER BY id');
     if (file === DRILLS) dropStripped(db);
     const { sql, params } = rowsOf(loc);
-    const rows = db.all(`SELECT * FROM ${loc.table}${sql} ORDER BY seq`, params);
+    const rows = db.all(`SELECT * FROM ${loc.table}${sql} ORDER BY ${file === LESSONS ? 'id' : 'seq'}`, params);
     return rows.map(r => rowLine(loc.keys, r));
   }
 
@@ -321,8 +327,8 @@ export class Sync {
     return sorted(archives.map(a => attemptsFile(a, dir)));
   }
 
-  /** The library's files under root: puzzle_attempts*.jsonl, then puzzle_solved, puzzle_daily, drill_attempts and
-   * drill_timed if they have lines. */
+  /** The library's files under root: puzzle_attempts*.jsonl, then puzzle_solved, puzzle_daily, drill_attempts,
+   * drill_timed and lesson_progress if they have lines. */
   async libraryFiles(root) {
     const name = at(root, PROGRESS);
     const out = await this.attemptFiles(name);
@@ -333,6 +339,7 @@ export class Sync {
         const { sql, params } = rowsOf(locate(f));
         if (db.value(`SELECT count(*) FROM drill_attempts${sql}`, params)) out.push(f);
       }
+      if (db.value('SELECT count(*) FROM lesson_progress')) out.push(LESSONS);
     }
     return out;
   }
@@ -594,12 +601,13 @@ export class Sync {
     return Object.keys(await this.metas()).some(pid => this.busy(pid));
   }
 
-  /** What a guest has here that a new account could take: puzzle records and profiles. */
+  /** What a guest has here that a new account could take: puzzle records, profiles, and lines learned if any. */
   async guestData() {
     const here = await this.local();
     let records = 0;
-    for (const [f, v] of Object.entries(here)) if (f !== PROFILES && !f.endsWith(`/${OWN}`)) records += v.length;
-    return { puzzle_records: records, profiles: (here[PROFILES] ?? []).length };
+    for (const [f, v] of Object.entries(here)) if (f !== PROFILES && f !== LESSONS && !f.endsWith(`/${OWN}`)) records += v.length;
+    const lessons = (here[LESSONS] ?? []).filter(ln => JSON.parse(ln).id.startsWith('line:')).length;
+    return { puzzle_records: records, profiles: (here[PROFILES] ?? []).length, ...(lessons ? { lessons } : {}) };
   }
 
   async invalidate() {
