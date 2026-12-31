@@ -6,6 +6,7 @@ import { prepare } from '../guided-lines.js';
 
 export const LESSONS = ['w-danish', 'w-evans', 'w-fried-liver', 'w-italian-game', 'w-scotch-gambit', 'w-scotch-game',
   'w-sicilian-defense-2-nf3', 'w-smith-morra', 'w-french-defense-advance-variation', 'w-caro-kann-defense-advance-variation', 'w-scandinavian-defense-3-nc3',
+  'w-kings-gambit', 'w-bdg', 'w-london-system', 'w-queens-gambit', 'w-ruy-lopez',
   'b-italian-game-two-knights-defense', 'b-scandinavian-defense', 'b-stafford', 'b-sicilian-defense', 'b-caro-kann-defense',
   'b-french-defense', 'b-queens-pawn-game-1-d5'];
 
