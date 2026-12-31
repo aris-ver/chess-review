@@ -18,10 +18,12 @@
 //                                                per_move its seconds a move (null untimed); unavailable
 //                                                is null, or for Lucena and Philidor why they can't be played here
 //                                                ('needs_computer' on phones, 'no_engine').
-//   POST /api/drills/move                        {ending, level, fens}: every position from the dealt one to the
+//   POST /api/drills/move                        {ending, level, fens, free?}: every position from the dealt one to the
 //                                                user's last move -> the move judged, the defender's reply and the
 //                                                result once the drill is over, with its review (drills.js
 //                                                playMove). Stateless: the page sends the whole drill each time.
+//                                                free: true (played on after the end, not counted): a mate
+//                                                drill has no move budget.
 //                                                Lucena and Philidor: Stockfish's reply (playRookMove), kind, loss,
 //                                                dtm_after and dtm null, plus promoted and engine_ms.
 //   POST /api/drills/line                        {ending, fen} -> {line: [uci], moves: [{uci, san, fen}]}, the

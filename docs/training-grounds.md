@@ -26,7 +26,8 @@ squares, and run out of clock or stalemate on the way.
 ## Principles
 
 - **The budget and the start position set the difficulty.** The defender is the same at every level.
-- **Every attempt starts from a new position.** A fail never repeats the position you just missed.
+- **Every attempt starts from a new position.** The next one is never the position you just missed;
+  "Try this one again" plays that one once more, as practice that isn't counted.
 - **A short review after every fail**, with the mate distance after each of your moves and the moves where you lost
   ground marked. Feedback is what turns trial and error into instinct.
 - **Exact grading.** Every v1 ending has at most 4 pieces, so each drill is graded from a complete table of every
@@ -77,9 +78,18 @@ player has to feel the progress.
 - lost ground: the distance went up by 2 or more
 - threw it away: the position became a draw
 
-**Review** (after a fail, optional after a solve): the move list with DTM after each move, and the move that lost
-the most marked ("the king got out of the box here, +3"). "Best from here" plays the table's line from that move.
-Then "Next position". After a solve: "Mate in 12, the fastest was 9."
+**The screen.** One goal line over the board (what to do, the moves left, the clock at a timed level, a bar with a
+block for each move, and a menu with Turn the board and Give up, or Skip this one before the first move) and one panel
+beside or under it: a title, a line on it, what you can do now, and your moves with back and forward.
+- Stepped back while playing, the board is tagged "Looking back" and the panel leads with "Back to your move"; a press
+  on the board does the same.
+- At the end: the result and why, "Next position", "Try this one again" (not counted), and after a slip "See where it
+  went wrong". That shows the move that lost the most, on the board; "Show the better move" goes to the position
+  before it with the better move as an arrow, and "Play it out" plays the table's line from there.
+- With no slip to show, a miss offers "Show how to win it" (or "hold it"), a solve "Look through your moves".
+- "Keep playing, not counted" goes on from where it ended after giving up, the clock running out, or a mate's moves
+  running out (the move route's `free: true`: no move budget).
+- The standing (the last attempts, the level, what the next level takes) shows at the end only.
 
 ### Levels
 
@@ -203,19 +213,18 @@ a plain line under it ("win rook and pawn against rook", "hold rook against rook
   when the new piece hasn't won 10 moves after the promotion. Philidor is held after 30 moves, by taking the pawn or
   the rook, by stalemate, repetition or the 50-move rule; it fails when the pawn promotes and isn't taken at once,
   or a table says black wins.
-- **The page** counts down instead of the mate counter: "Promote the pawn: N moves left", after the promotion "Keep
-  the new queen: N moves left", Philidor "Hold the draw: N more moves". A reply out for more than 300 ms shows
+- **The page** counts down beside the goal: Lucena's moves left to promote, after the promotion the moves left to
+  win, Philidor's moves still to hold. A reply out for more than 300 ms shows
   "Stockfish is thinking".
 - **The review** (POST /api/drills/hint) is approximate and always says so ("This is an estimate from a deeper
   engine search, not a tablebase."). Every position where the user was to move (the last 20 moves) is searched again
   at 400,000 nodes on the analysis pool, all at once; the move after which the score fell most (scores held to
-  +-500, so a win kept by a slower move is no mistake) is "Probably here", if it fell 100 or more; otherwise "No
+  +-500, so a win kept by a slower move is no mistake) is "Probably move N", if it fell 100 or more; otherwise "No
   single move stands out". A named hint when the move matches one: Lucena, the rook stopped cutting the black king
   off, the king left its shelter before the rook was on the 4th rank, the pawn was left hanging; Philidor, the rook
   left the 3rd rank before the pawn reached it, the pawn reached the 3rd rank and the rook didn't go to the far end,
-  the king left the pawn's path. "The engine's line from here" plays Stockfish's line (8 plies) from a chosen move.
-  The move list shows at once, without a distance column, and the hint fills in when it lands (about 1 s on a
-  desktop).
+  the king left the pawn's path. "Play it out" plays Stockfish's line (8 plies) from before that move. The result
+  shows at once, and the way to the mistake when the hint lands (about 1 s on a desktop).
 - **Levels**: four per ending, by family (Lucena: bridge, cut first, pawn on the 6th, pawn on the 5th; Philidor:
   third rank, go behind, get there in time, king off the path).
 
@@ -274,7 +283,7 @@ and how often the clock was paused. Untimed attempts are stored and synced exact
 a file of their own, `drill_timed.jsonl`, behind a client flag of its own, so an older app never sees them and
 can't strip or delete them.
 
-**Review.** After a timed attempt the move list shows the seconds each move took, and marks the long ones: at least
+**Review.** After a timed attempt your moves show the seconds each took, and marks the long ones: at least
 twice the attempt's median and 2 s over it (3 moves or more). A line under the result says how the clock went
 ("42 s of 52 used, 2.1 s a move; the longest was move 7, 9.4 s."). A solve says the time left, a 'time' fail the
 move it ran out on.
