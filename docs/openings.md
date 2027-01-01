@@ -384,10 +384,12 @@ the endgame drills).
   the token suggestion once a drill (no token).
 - **Premoves** (the trainer's board only): while their move comes, or your turn's answer is on its way, pick up any
   piece of yours (tap-tap or drag) and put it on any square it could reach on an empty board (`premoveDests`, as
-  chessground does, so 5.Bxb2 can be set while b2 still has your pawn). The two squares are tinted and the piece
-  stays put; the moment it's your turn it's played if legal (a pawn reaching the last rank queens) and judged like
-  any move, else dropped quietly. Another tap, a right-click or Esc (before Esc stops the drill) cancels it, as do
-  Play from here, Restart line, Stop and Next line. Not while a mistake is on the board or being judged.
+  chessground does, so 5.Bxb2 can be set while b2 still has your pawn). As many as you like, in order
+  (`ot.premoves`): the board shows them as played (`otShown`), so a piece can be premoved on from its new square, and
+  their squares are tinted. Each turn plays the next one if it's legal (a pawn reaching the last rank queens), judged
+  like any move. An illegal one, or one that isn't the move, drops the ones after it too. A tap off your pieces (with
+  none picked up), a right-click or Esc (before Esc stops the drill) cancels them all, as do Play from here, Restart
+  line, Stop and Next line. They can be set while a move is being judged, not while a mistake is on the board.
 - **Keep playing**: a line ending `extra` plies past the opening's line (`end_kind: 'extra'`) can go on by another
   10 at a time, the same game and rules, up to `MAX_PLIES` (60, move 30: `end_kind: 'cap'`, said so).
 - **Names**: Test mode is called **Practice** on the page since 2026-12-29 (`ot.mode` is still `test`, and these notes say

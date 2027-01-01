@@ -1120,7 +1120,7 @@ svg.board { background: var(--board-img, var(--dark)) center / 100% 100%; }
 .overlays .hint { position: absolute; }
 .overlays .hint::after { content: ""; position: absolute; inset: 33.33%; border-radius: 50%; background: rgba(0, 0, 0, 0.14); }   /* disc = 1/3 of the square, centred */
 .capture-hint { box-shadow: inset 0 0 0 calc(var(--sq) * 0.0836) rgba(0, 0, 0, 0.14); border-radius: 50%; background: transparent; }
-/* the opening trainer's premove: its squares tinted, the squares a piece could premove to in the same blue */
+/* the opening trainer's premoves: their squares tinted, the squares a piece could premove to in the same blue */
 .ov.premove-sq { background: rgba(40, 70, 160, .45); }
 .overlays .hint.premove::after { background: rgba(40, 70, 160, .45); }
 .capture-hint.premove { box-shadow: inset 0 0 0 calc(var(--sq) * 0.0836) rgba(40, 70, 160, .45); }
@@ -3136,7 +3136,7 @@ const OT_REPLY_MS = 600;         // ...or this long after your move, when the an
 const OG_READ_MS = 1500;         // a found move's arrows stay up this long before their reply
 const OT_EXTRA = 10;             // plies played past the line's end; Keep playing adds as many again
 // wrong: your mistake on the board ({n: the moves before it, d: the judge's answer, shown: plies of its punishment
-// played, san, what: what it costs, known: the move was shown already}) until you take it back; premove: {from, to}, your next move set while theirs comes; btns: the
+// played, san, what: what it costs, known: the move was shown already}) until you take it back; premoves: [{from, to}], your next moves set while theirs come, in order; btns: the
 // message's buttons [id, text, main, onclick]; lineMisses: your wrong moves this line (said at its end). For the player
 // (otView): they, why: what they played, and what your last move did; slips: your wrong moves by where ({n, san});
 // notes: Practice's words on each move; seen: the replies to show, once answered; menu, unfold: the menu, and all the
@@ -3144,7 +3144,7 @@ const OT_EXTRA = 10;             // plies played past the line's end; Keep playi
 const ot = { list: [], gambits: [], loaded: new Set(), query: '', opening: null, side: 'white', band: 1000, mode: 'learn', extra: OT_EXTRA, bandNote: '', walked: new Map(),
              started: false, pos: null, busy: false, reveal: false, missed: false, tries: 0, answered: false, flash: '', replies: null, msg: '', kind: '', head: '', btns: [],
              they: '', why: '', slips: [], notes: [], seen: null, menu: false, unfold: false, at: '', kept: null,
-             lineDone: false, moveAt: 0, aheadAt: null, wrong: null, premove: null, judging: false, lineMisses: [],
+             lineDone: false, moveAt: 0, aheadAt: null, wrong: null, premoves: [], judging: false, lineMisses: [],
              opp: 'line', declines: null, decline: null, declined: null,
              prog: null, progSet: 0, sending: Promise.resolve(), guided: [], g: null, sel: null, tab: 'white', found: [], ready: false, failed: false, listY: 0,
              token: true, gen: 0, stats: { ok: 0, miss: 0, punished: 0, lines: 0 } };
@@ -3443,7 +3443,7 @@ function otStray(uci) {
   if (ot.g) { if (ot.g.phase === 'replay') ot.g.missed.add(n); } else { if (!ot.missed) ot.lineMisses.push(san); otMiss(); }
   if (!ot.slips.some(x => x.n === n && x.san === san)) ot.slips.push({ n, san });
   if (!shown() && ot.tries >= 2) { if (ot.tries >= 3) { if (ot.g) ot.reveal = true; else otReveal(); } else ot.hinted = true; }
-  play('illegal');
+  play('illegal'); otPremoveClear(false);
   otSay('', `<b>${esc(san)}</b> leaves ${esc(otOpenName())}. ${shown() ? `It goes <b>${esc(ot.pos.expected.san)}</b> here: follow the arrow.` : ot.hinted ? 'Move the lit piece.' : 'Try again.'}`, 'Stay with the opening', [], { they: ot.they });
   renderBoard(); renderOtBox(); renderArrows();
 }
@@ -3708,6 +3708,7 @@ async function otMove(uci) {
   if (gen !== ot.gen || !otLive()) return;
   ot.busy = false; ot.judging = false; state.exploring = false;
   if (d && d.ok) { otAccept({ uci: d.uci, san: d.san, book: !!d.book }, true); return; }    // off the line and as good: right
+  otPremoveClear(false);      // not the move: what was to follow it isn't played
   if (d) { if (!ot.missed) ot.lineMisses.push(san); otMiss(hist); }
   if (!d || d.label === 'good') {
     // a fine move, just not this one: straight back, nothing played against it, not a try used up (but a miss: what's
@@ -3784,38 +3785,63 @@ function otArrows() {
 // the trainer's words: in its own player (renderOtPlayer), not the review's bubble
 function renderOtNow() { if (ot.started) renderOtPlayer(); else $('now').innerHTML = ''; }
 
-// ---- premoves: your next move set while theirs comes, played the moment it's your turn (if it's legal then).
-// Any piece of yours, to any square it could reach on an empty board (premoveDests), by tap-tap or drag; the piece
-// stays on its square, the two squares tinted. Another tap, a right-click or Esc cancels it
+// ---- premoves: your next moves set while theirs come, as many as you like, each played the moment it's your turn (if
+// it's legal then; if not, it and the ones after it are dropped). Any piece of yours, to any square it could reach on an
+// empty board (premoveDests), by tap-tap or drag. The board shows them as played (otShown), so a piece can be premoved
+// on from where its last premove puts it; their squares are tinted. A tap off your pieces, a right-click or Esc
+// cancels them all
 function otPremoveOn() {
   const g = state.game, p = ot.pos;
-  if (!otLive() || !ot.started || !p || p.end || ot.wrong || ot.peek || ot.judging || state.ply !== g.moves.length) return false;
+  if (!otLive() || !ot.started || !p || p.end || ot.wrong || ot.peek || state.ply !== g.moves.length) return false;
   const turn = currentFen().split(' ')[1] === 'w' ? 'white' : 'black';
-  return turn !== ot.side || ot.busy;
+  return turn !== ot.side || ot.busy || ot.premoves.length > 0;     // (your turn, its premove about to be played)
+}
+const otOwn = ch => !!ch && (ch === ch.toUpperCase()) === (ot.side === 'white');
+// the pieces as the board shows them: the position's, with the premoves played on it
+function otShown(pieces) {
+  const g = state.game;
+  if (!otLive() || !ot.started || !ot.premoves.length || state.ply !== g.moves.length) return pieces;
+  const out = { ...pieces };
+  for (const { from, to } of ot.premoves) {
+    const ch = out[from], k = ch && ch.toLowerCase();
+    if (!otOwn(ch)) break;       // taken meanwhile: it and the ones after it won't be played
+    delete out[from];
+    out[to] = k === 'p' && /[18]/.test(to[1]) ? (ot.side === 'white' ? 'Q' : 'q') : ch;
+    if (k === 'k' && from[0] === 'e' && /[cg]/.test(to[0]) && from[1] === to[1]) {       // castling: the rook too
+      const long = to[0] === 'c', rook = (long ? 'a' : 'h') + from[1];
+      if (otOwn(out[rook]) && out[rook].toLowerCase() === 'r') { out[(long ? 'd' : 'f') + from[1]] = out[rook]; delete out[rook]; }
+    }
+  }
+  return out;
 }
 // off the drill (another screen, the trainer opened afresh): no mistake, judgment, premove or premove's piece left over
 function otLeave() {
   if (ot.peek) { ot.peek = null; dropVariation(); state.exploring = false; }
   ot.wrong = null; ot.judging = false; ot.menu = false; otPremoveClear(false); $('otlive').textContent = '';
-  if (drag && drag.premove) { drag = null; $('boardbox').classList.remove('dragging'); }
+}
+// the piece picked up for a premove put back; the premoves set stay
+function otPremoveDrop() {
+  if (state.premoveSel) { state.premoveSel = false; state.sel = null; state.legal = null; }
+  if (drag && drag.premove) { drag.piece.classList.remove('dragging'); drag = null; $('boardbox').classList.remove('dragging'); setHover(null); }
 }
 function otPremoveClear(render = true) {
-  const had = !!ot.premove || !!state.premoveSel;
-  ot.premove = null;
-  if (state.premoveSel) { state.premoveSel = false; state.sel = null; state.legal = null; }
-  if (had && render && state.game) renderOverlays(parseFen(currentFen()), currentMove());
+  const had = !!ot.premoves.length || !!state.premoveSel;
+  ot.premoves = [];
+  otPremoveDrop();
+  if (had && render && state.game) renderBoard();
   return had;
 }
 function otPremoveSet(from, to) {
-  state.premoveSel = false; state.sel = null; state.legal = null;
-  ot.premove = { from, to };
-  renderOverlays(parseFen(currentFen()), currentMove());
-  // already your turn (it came while you dragged): played now
-  if (!ot.busy && ot.pos && ot.pos.mine && !ot.wrong) otPremoveRun();
+  otPremoveDrop();
+  ot.premoves.push({ from, to });
+  renderBoard();
+  // already your turn (it came while you dragged): played now. One set before it is being played already
+  if (ot.premoves.length === 1 && !ot.busy && ot.pos && ot.pos.mine && !ot.wrong) otPremoveRun();
 }
-// your turn has come: the premove played if it's legal now (a pawn reaching the last rank queens), else dropped
+// your turn has come: the first premove played if it's legal now (a pawn reaching the last rank queens), the others
+// waiting for your next turns; else they are all dropped
 async function otPremoveRun() {
-  const pm = ot.premove;
+  const pm = ot.premoves[0];
   if (!pm) {
     // a piece picked up while theirs came, not put down yet: picked up for a real move now (its legal squares)
     if (state.premoveSel && !(drag && drag.premove)) {
@@ -3826,21 +3852,23 @@ async function otPremoveRun() {
     }
     return;
   }
-  ot.premove = null;
-  if (state.premoveSel) { state.premoveSel = false; state.sel = null; state.legal = null; }
   const gen = ot.gen, g = state.game;
   if (state.ply !== g.moves.length) go(g.moves.length);
   const legal = await legalFor(currentFen()).catch(() => []);
-  if (gen !== ot.gen || !otLive() || ot.busy || ot.wrong) return;
+  if (gen !== ot.gen || !otLive() || ot.busy || ot.wrong || ot.premoves[0] !== pm) return;     // (cancelled meanwhile)
   const cand = legal.filter(u => u.startsWith(pm.from) && u.slice(2, 4) === pm.to);
   const uci = cand.find(u => u.endsWith('q')) || cand[0];
-  if (uci) commitMove(uci, true);
-  else renderOverlays(parseFen(currentFen()), currentMove());
+  if (!uci) { otPremoveClear(); return; }
+  ot.premoves.shift();
+  // not commitMove: a piece picked up for the next premove stays picked up
+  if (!state.premoveSel) { state.sel = null; state.legal = null; }
+  skipAnim = true;
+  otMove(uci);
 }
 // the squares a piece could premove to: as on an empty board (chessground's rule), so a capture of a piece that isn't
 // there yet (5.Bxb2 while b2 still has White's pawn) can be set
-function premoveDests(fen, sq) {
-  const pieces = parseFen(fen), ch = pieces[sq]; if (!ch) return [];
+function premoveDests(pieces, sq) {
+  const ch = pieces[sq]; if (!ch) return [];
   const white = ch === ch.toUpperCase(), k = ch.toLowerCase(), f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, out = [];
   const at = (df, dr) => { const F = f + df, R = r + dr; return F >= 0 && F < 8 && R >= 0 && R < 8 ? String.fromCharCode(97 + F) + (R + 1) : null; };
   const add = (df, dr) => { const s = at(df, dr); if (s) out.push(s); return !!s; };
@@ -3860,18 +3888,21 @@ function premoveDests(fen, sq) {
   }
   return out;
 }
-// a press on the board while a premove can be set: pick up one of your pieces, or put the one picked up on a square
+// a press on the board while a premove can be set: pick up one of your pieces (where the premoves have put it), or put
+// the one picked up on a square. Anywhere else: the piece picked up is put back, or with none, the premoves are cancelled
 function otPremoveDown(e, sq) {
-  const fen = currentFen(), pieces = parseFen(fen);
+  const pieces = otShown(parseFen(currentFen()));
   if (state.premoveSel && state.sel && sq !== state.sel) {
     const to = (state.legal || []).find(u => u.slice(2, 4) === sq);
     if (to) { otPremoveSet(state.sel, sq); return; }
   }
-  const had = otPremoveClear(false);
-  const ch = pieces[sq], mine = ch && (ch === ch.toUpperCase()) === (ot.side === 'white');
-  if (!mine) { if (had) renderOverlays(pieces, currentMove()); return; }
+  if (!otOwn(pieces[sq])) {
+    if (state.premoveSel) { otPremoveDrop(); renderBoard(); } else otPremoveClear();
+    return;
+  }
+  otPremoveDrop();
   state.sel = sq; state.premoveSel = true;
-  state.legal = premoveDests(fen, sq).map(to => sq + to);
+  state.legal = premoveDests(pieces, sq).map(to => sq + to);
   renderOverlays(pieces, currentMove());
   const piece = $('pieces').querySelector(`.pc[data-sq="${sq}"]`); if (!piece) return;
   const r = $('boardbox').getBoundingClientRect();
@@ -3943,7 +3974,7 @@ async function ogAdvance() {
   ot.busy = true; state.exploring = true; ot.pos = { mine: false, end: null };
   if (ot.kind !== 'ok') otSay('', '', `${otThem()} to move`);
   renderOtBox(); renderArrows();
-  await otSleep(animMs(G.pause && L.moves[n - 1].arrows.length ? OG_READ_MS : OT_REPLY_MS));
+  await otSleep(animMs(G.pause && L.moves[n - 1].arrows.length && !ot.premoves.length ? OG_READ_MS : OT_REPLY_MS));
   if (gen !== ot.gen || !otLive()) return;
   G.pause = false;
   otPush(m.uci, m.san, false);
@@ -4015,6 +4046,7 @@ async function ogMove(uci) {
   clearTimeout(slow);
   if (gen !== ot.gen || !otLive()) return;
   ot.busy = false; ot.judging = false; state.exploring = false;
+  otPremoveClear(false);      // not the move: what was to follow it isn't played
   if (!d || (d.label === 'good' && n >= G.line.show)) {
     // as good, or nearly: no mistake, not even in a replay, but not what this line teaches. Nor is it one when there is
     // no answer (the connection, the engine)
@@ -7219,7 +7251,7 @@ function renderBoard() {
   renderOverlays(pieces, mv);
 
   // --- pieces: reconcile the existing divs with the new position (no rebuild => no flicker on phones)
-  if (!drag || drag.swipe || drag.premove) renderPieces(pieces, turn);
+  if (!drag || drag.swipe || drag.premove) renderPieces(otShown(pieces), turn);
 
   renderArrows(); renderBadges();
   lastPly = state.ply; lastGameId = g.id; lastFlipped = state.flipped;
@@ -7260,7 +7292,8 @@ const pool = { last: [], sel: null, hints: [] };
   const mk = cls => { const d = document.createElement('div'); d.className = 'ov ' + cls; layer.appendChild(d); return d; };
   pool.last = [mk('highlight'), mk('highlight')];
   pool.sel = mk('highlight');
-  pool.pre = [mk('premove-sq'), mk('premove-sq')];      // the opening trainer's premove: its two squares
+  pool.pre = [];      // the opening trainer's premoves: their squares, made as they're needed
+  pool.more = () => pool.pre.push(mk('premove-sq'));
   for (let i = 0; i < 64; i++) pool.hints.push(mk('hint'));
 })();
 function setHover(sq) {
@@ -7279,8 +7312,10 @@ function renderOverlays(pieces, mv) {
   const col = mv && mv.label && COLOR[mv.label] ? COLOR[mv.label] : 'rgb(110, 200, 255)';
   pool.last.forEach((el, i) => { el.style.background = col; place(el, mv ? mv.uci.slice(2 * i, 2 * i + 2) : null, !!mv); });
   place(pool.sel, state.sel, !!state.sel);
-  const pm = state.game && state.game.otrain && ot.started ? ot.premove : null;
-  pool.pre.forEach((el, i) => place(el, pm ? [pm.from, pm.to][i] : null, !!pm));
+  const pre = otLive() && ot.started ? [...new Set(ot.premoves.flatMap(m => [m.from, m.to]))] : [];
+  while (pool.pre.length < pre.length) pool.more();
+  pool.pre.forEach((el, i) => place(el, pre[i], !!pre[i]));
+  pieces = otShown(pieces);
   const dests = state.sel && state.legal ? [...new Set(state.legal.filter(u => u.startsWith(state.sel)).map(u => u.slice(2, 4)))] : [];
   pool.hints.forEach((el, i) => {
     const sq = dests[i];
@@ -7567,7 +7602,7 @@ $('boardbox').addEventListener('pointerdown', () => stopPlay(), true);   // a ha
 $('boardbox').addEventListener('pointerdown', async e => {
   if (!state.game) return;
   if (e.button === 2) {
-    if (state.game.otrain && otPremoveClear()) { e.preventDefault(); return; }      // a right-click cancels a premove
+    if (state.game.otrain && otPremoveClear()) { e.preventDefault(); return; }      // a right-click cancels the premoves
     const sq = squareAt(e); if (!sq) return;
     e.preventDefault();
     rdraw = { from: sq, id: e.pointerId };
@@ -7652,10 +7687,13 @@ async function pointerEnd(e, cancelled) {
   $('boardbox').classList.remove('dragging'); setHover(null);
   try { $('boardbox').releasePointerCapture(d.id); } catch (err) {}
   const dest = cancelled ? null : squareAt(e);
-  if (d.premove) {       // the piece goes back to its square; dropped on one it could go to, that's the premove
-    d.piece.classList.remove('dragging'); d.piece.style.transform = pieceTf(d.sq);
+  if (d.premove) {       // dropped on a square it could go to, that's a premove; else the piece goes back to its own
+    d.piece.classList.remove('dragging');
     if (dest && dest !== d.sq && d.moved && state.premoveSel && (state.legal || []).includes(d.sq + dest)) otPremoveSet(d.sq, dest);
-    else if (d.moved && dest !== d.sq) otPremoveClear();
+    else {
+      d.piece.style.transform = pieceTf(d.sq);
+      if (d.moved && dest !== d.sq) { otPremoveDrop(); renderBoard(); }
+    }
     return;
   }
   const uci = dest && dest !== d.sq && d.moved ? legalTo(d.sq, dest) : null;
