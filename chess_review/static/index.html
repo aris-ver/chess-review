@@ -367,10 +367,11 @@ table.games tr.unseen td:first-child { box-shadow: inset 3px 0 0 var(--accent); 
 #pnav a.on { color: var(--text); border-bottom-color: var(--accent); }
 @media (hover: hover) { #pnav a:not(.on):hover { color: var(--text); } }
 #pnav a.pressed { transform: none; }
-/* fetch new games: at the right end of the Games tab's bar, as plain as the home card's */
-#pnav .ref { position: absolute; right: 0; top: 2px; min-width: 34px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
-#pnav .ref:disabled { opacity: .35; cursor: default; }
-@media (hover: hover) { #pnav .ref:not(:disabled):hover { background: var(--panel2); color: var(--text); } }
+/* fetch new games: a button like the header's, at the right end of the Games tab's bar */
+#pnav .ref { position: absolute; right: 0; top: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+#pnav .ref svg { width: 18px; height: 18px; }
+.refi { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#pnav .ref:disabled { opacity: .45; cursor: default; }
 #pnav .pbadge { margin: 0; padding: 2px 7px; font-size: 11px; }
 #pzpick .home { margin-top: 8px; }
 #pzprofiles { grid-template-columns: minmax(0, 1fr); }
@@ -387,7 +388,7 @@ table.games tr.unseen td:first-child { box-shadow: inset 3px 0 0 var(--accent); 
 .card.profile .av { grid-area: av; width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
   background: var(--panel2); color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; }
 .card.profile :is(.ref, .pin, .x) { color: var(--muted); padding: 4px 7px; border-radius: 4px; font-size: 14px; line-height: 1.4; }
-.card.profile .ref { grid-area: ref; } .card.profile:is(.refreshing, .loading) .ref { opacity: .35; cursor: default; }
+.card.profile .ref { grid-area: ref; } .card.profile .ref svg { width: 1.15em; height: 1.15em; display: block; } .card.profile:is(.refreshing, .loading) .ref { opacity: .35; cursor: default; }
 .card.profile .pin { grid-area: pin; } .card.profile .x { grid-area: x; }
 @media (hover: hover) { .card.profile :is(.ref, .pin):hover { background: var(--bg); color: var(--text); } .card.profile .x:hover { background: var(--bg); color: var(--c-blunder); } }
 .card.profile.pinned .pin { color: var(--accent); }
@@ -916,7 +917,7 @@ table.games button.an { padding: 3px 9px; font-size: 12px; font-weight: 600; whi
     grid-template-areas: "av who who ref pin x" "av rat rat rat rat rat" "av src meta meta meta meta" "av prog prog prog prog prog"; }
   .card.profile .ratings { justify-content: flex-start; margin: 1px 0; }
   #pnav a { flex: 1 1 0; justify-content: center; padding: 0 6px; }     /* the three across the screen */
-  #pnav .ref { position: static; flex: none; width: 44px; height: 38px; }
+  #pnav .ref { position: static; flex: none; width: 44px; height: 34px; margin-left: 4px; }
   /* the tiles: one under the other on a phone, a little shorter */
   #home .pztiles { grid-template-columns: 1fr; }
   #home .pztiles .card { padding: 12px 14px; height: 80px; }
@@ -2341,6 +2342,7 @@ async function siteJSON(url, tries = 4) {
 }
 
 // ---------- home ----------
+const REFRESH_ICON = '<svg class="refi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.933 13.041a8 8 0 1 1-9.925-8.788c3.899-1 7.935 1.007 9.425 4.747M20 4v5h-5"/></svg>';
 const SOURCE_NAME = { chesscom: 'chess.com', lichess: 'lichess', pgn: 'PGN' };
 // where a profile's games come from, on its card, next to the site's name: lichess's knight; chess.com has its name alone
 const SOURCE_LOGO = {
@@ -2758,7 +2760,7 @@ async function renderProfiles(srcs = null) {
       ${ratingsHTML(p.ratings)}
       <div class="progress hidden"><div></div></div>
       <span class="meta" title="${p.played ? `${p.games.toLocaleString()} of them loaded here` : ''}">${(p.played || p.games) ? `${(p.played || p.games).toLocaleString()} games · ${p.analysed} analysed` : 'No games yet'}${p.unseen && p.unseen.length ? ` · <b style="color:var(--accent)">${p.unseen.length} not opened yet</b>` : ''}</span>
-      ${p.source === 'pgn' ? '' : '<span class="ref" title="Fetch new games">⟳</span>'}
+      ${p.source === 'pgn' ? '' : `<span class="ref" title="Fetch new games">${REFRESH_ICON}</span>`}
       <span class="pin" title="${p.pinned ? 'Unpin' : 'Pin to the top'}">${p.pinned ? '★' : '☆'}</span>
       <span class="x" title="Remove this profile (the engine cache is kept)">✕</span>
     </div>`).join('') || `<div class="empty intro"><b>Free, unlimited reviews of your chess.com and Lichess games.</b>Enter a username above to start. No sign-up, and the analysis runs on your own device.<button id="b-sample" type="button">Try a sample game</button></div>`;
@@ -6222,7 +6224,7 @@ function showPnav(pid, tab, ask = true) {
   if (pid.split('-')[0] !== 'pgn' || tab === 'openings') tabs.push(['openings', 'Openings', opHref(pid)]);
   const html = tabs.map(([t, label, h]) => `<a href="${esc(h)}" data-tab="${t}"${t === tab ? ' class="on" aria-current="page"' : ''}>${label}` +
     (t === 'puzzles' ? '<span class="pbadge hidden"></span>' : '') + '</a>').join('') +
-    (tab === 'games' && pid.split('-')[0] !== 'pgn' ? '<button id="b-refresh" class="ref" title="Fetch new games" aria-label="Fetch new games">⟳</button>' : '');
+    (tab === 'games' && pid.split('-')[0] !== 'pgn' ? '<button id="b-refresh" class="ref" title="Fetch new games" aria-label="Fetch new games">' + REFRESH_ICON + '</button>' : '');
   if (nav.dataset.html !== html) { nav.innerHTML = html; nav.dataset.html = html; }     // a redraw of the same tabs keeps the focus
   nav.classList.remove('hidden'); nav.dataset.pid = pid;
   pnavDue(pz.sources);
