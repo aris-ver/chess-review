@@ -35,9 +35,9 @@ lines and best-move arrows update live as it searches. A profile has three tabs:
 personal puzzles, below) and **Openings** (the opening explorer over its games; not for pasted games). The explorer's **Train ▸** opens the **opening trainer** (`#/openings/train`, docs/openings.md): learn an opening's line, then drill it against the replies players at your level make on Lichess (built-in openings and gambits need no token; a free Lichess API token, pasted once, is only needed to go past the built-in data or train other openings), and punish the ones that are mistakes. Its games: any game
 not fully analysed has an **Analyse** button right in the list; open a game → **Analyse game**
 (≈1-2 min for a rapid game on the desktop: MultiPV=3, 1M nodes/position, one engine per core). The board, graph,
-move list and key moments fill in while it runs. **⟳ Refresh games** re-fetches the newest games; nothing is
+move list and key moments fill in while it runs. **⟳** (over the games, or on the profile's card on the home screen) re-fetches the newest games; nothing is
 analysed unless you ask. On launch the app also asks chess.com and lichess, in the background, whether each
-saved profile has newer games than it holds, and fetches them as **⟳ Refresh games** would, one profile at a time
+saved profile has newer games than it holds, and fetches them as **⟳** would, one profile at a time
 (a light sweeps along the bottom of its home-screen card meanwhile); new games are flagged in the list until opened.
 
 Data layout (`js/server/db.js`): each player's games, positions and classified moves are in
