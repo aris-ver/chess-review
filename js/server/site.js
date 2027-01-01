@@ -184,6 +184,16 @@ export function gameReview(db, p, game) {
   return review(game, positions, loadMultipv(db, game.game_id), p.username, isFastGame(db, game.game_id));
 }
 
+/** The text of the review file as it should be now: text itself, or, when other code or other evals made it (an update
+ * since: a refresh leaves old games alone), the review made again from the database. Nothing is written. */
+export function currentReview(db, p, text) {
+  const old = JSON.parse(text);
+  const game = db.get('SELECT * FROM games WHERE game_id = ?', [old.url]);
+  if (game === undefined) return text;
+  const r = gameReview(db, p, game);
+  return r.fp === old.fp ? text : JSON.stringify(r);
+}
+
 /** Rebuild one game's JSON (the server does, during on-demand analysis). Returns the index entry. */
 export async function writeGame(db, files, p, gameId) {
   const game = db.get('SELECT * FROM games WHERE game_id = ?', [gameId]);
@@ -235,4 +245,43 @@ export async function build(db, files, p) {
   }
   await files.writeText(`${p.siteDir}/games.json`, JSON.stringify({ username, games: index }));
   return { games: index.length, rebuilt, dir: p.siteDir };
+}
+
+/** build for some of the games (ids) only, those in `removed` (ids) out of the index: the other games' reviews and
+ * entries stay as they are. Null, with nothing written, when the index on disk isn't the one of the profile's other games: build
+ * the whole site then. */
+export async function buildGames(db, files, p, ids, removed = []) {
+  let index;
+  try {
+    index = new Map(JSON.parse(await files.readText(`${p.siteDir}/games.json`)).games.map(g => [g.id, g]));
+  } catch {
+    return null;
+  }
+  const names = new Set((await files.list(`${p.siteDir}/games`)).map(f => f.name));
+  const redo = new Set(ids);
+  const games = db.all('SELECT * FROM games ORDER BY played_at DESC');
+  const plies = new Map(db.all('SELECT game_id, count(*) n FROM positions GROUP BY game_id').map(r => [r.game_id, r.n]));
+  const wanted = games.filter(g => plies.get(g.game_id) >= 2);     // as build: a game without moves has no review
+  if (wanted.some(g => !redo.has(g.game_id) && !(index.has(slug(g.game_id)) && names.has(`${slug(g.game_id)}.json`)))) return null;
+
+  let rebuilt = 0;
+  for (const g of wanted) {
+    if (!redo.has(g.game_id)) continue;
+    const positions = db.all(`${POSITIONS_SQL} WHERE p.game_id = ? ORDER BY p.game_id, p.ply`, [g.game_id]);
+    const multipv = loadMultipv(db, g.game_id);
+    const fast = isFastGame(db, g.game_id);
+    const path = reviewPath(p, slug(g.game_id));
+    let r = await cached(files, path, gameFingerprint(g, positions, multipv, ...fpExtra(p.username, fast)));
+    if (r === null) {
+      r = review(g, positions, multipv, p.username, fast);
+      await files.writeText(path, JSON.stringify(r));
+      rebuilt += 1;
+    }
+    index.set(slug(g.game_id), indexEntry(g, r));
+  }
+  if (redo.size || removed.length) {
+    await files.writeText(`${p.siteDir}/games.json`,
+      JSON.stringify({ username: p.username, games: wanted.map(g => index.get(slug(g.game_id))) }));
+  }
+  return { games: wanted.length, rebuilt, dir: p.siteDir };
 }

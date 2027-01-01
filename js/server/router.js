@@ -18,7 +18,7 @@ import * as openingRoutes from './routes-openings.js';
 import * as puzzleRoutes from './routes-puzzles.js';
 import * as restRoutes from './routes-rest.js';
 import * as trainerRoutes from './routes-trainer.js';
-import { slug as gameSlug } from './site.js';
+import { currentReview, slug as gameSlug } from './site.js';
 
 export const PGN_PROFILE_NAME = 'Pasted games';   // every pasted PGN lands in profile pgn-pasted-games
 
@@ -210,8 +210,16 @@ export class Router {
     } catch {
       rel = normRel(rest);
     }
-    const bytes = rel ? await this.env.files.readBytes(`${p.siteDir}/${rel}`) : null;
+    let bytes = rel ? await this.env.files.readBytes(`${p.siteDir}/${rel}`) : null;
     if (bytes === null) return notFound();
+    // a review being analysed is rewritten as it goes: served as it is
+    if (/^games\/[^/]+\.json$/.test(rel) && !(this.runner.busy() && this.runner.job.profile.id === p.id)) {
+      try {
+        bytes = currentReview(await this.env.store.profile(p), p, new TextDecoder().decode(bytes));
+      } catch (e) {
+        this.log?.error?.(`review ${rel} served as it was: ${e?.stack ?? e}`);
+      }
+    }
     const ext = /\.[^./]*$/.exec(rel)?.[0].toLowerCase() ?? '';
     return { status: 200, headers: { 'Content-Type': TYPES[ext] ?? 'application/octet-stream' }, body: bytes };
   }

@@ -42,8 +42,8 @@ export const RULES_VERSION = 5;
 /** What stands in for classify.code_fingerprint: the build's version stamp and the opening book's, set once at
  * startup by whoever knows them (the desktop app, js/desktop/main.js: its version; the web worker, js/web/app.js:
  * its build hash). book: the book's text as loaded (its SHA-1 goes in). Changing either makes every game's
- * fingerprint change, so the next build of a profile (a refresh, an analysis) classifies its games again and
- * rewrites their reviews from the evals it keeps: no engine time. */
+ * fingerprint change, so the next full build of a profile classifies its games again and rewrites their reviews from
+ * the evals it keeps: no engine time. A refresh leaves the games it didn't change as they were (last-build.js). */
 export function setCodeFingerprint(build, book = '') {
   code = book ? `${build} book ${sha1(book)}` : String(build);
 }
@@ -140,4 +140,24 @@ export function build(db) {
     SELECT label, count(*) n, round(100.0 * count(*) / sum(count(*)) OVER (), 1) pct
     FROM moves GROUP BY label ORDER BY n DESC, label`).map(r => [r.label, r.n, r.pct]);
   return { moves: out.length, games: new Set(out.map(m => m.game_id)).size, distribution };
+}
+
+/** build for some of the games (ids) only, those in `removed` taken out: the other games' moves stay as they are. */
+export function buildGames(db, ids, removed = []) {
+  let classified = 0;
+  db.tx(() => {
+    for (const id of removed) for (const t of ['moves', 'move_fingerprints']) db.run(`DELETE FROM ${t} WHERE game_id = ?`, [id]);
+    for (const id of ids) {
+      const game = db.get('SELECT * FROM games WHERE game_id = ?', [id]);
+      const rows = db.all(`${POSITIONS_SQL} WHERE p.game_id = ? ORDER BY p.game_id, p.ply`, [id]);
+      const multipv = loadMultipv(db, id);
+      const fp = gameFingerprint(game, rows, multipv);
+      if (db.value('SELECT fp FROM move_fingerprints WHERE game_id = ?', [id]) === fp) continue;
+      for (const t of ['moves', 'move_fingerprints']) db.run(`DELETE FROM ${t} WHERE game_id = ?`, [id]);
+      db.insert('moves', MOVES_SCHEMA, classifyGame(game, rows, multipv));
+      db.insert('move_fingerprints', ['game_id', 'fp'], [{ game_id: id, fp }]);
+      classified += 1;
+    }
+  });
+  return { classified };
 }

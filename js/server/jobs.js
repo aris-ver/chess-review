@@ -15,10 +15,10 @@ import { build as buildAggregates } from './aggregates.js';
 import { pendingKeys, writeResults } from './eval-cache.js';
 import { build as classify } from './classify.js';
 import { robustMultipv } from './explore.js';
-import { countNew, fetchProfile, gameIds, rebuild } from './games.js';
+import { countNew, fetchChanged, fetchProfile, gameIds, rebuild } from './games.js';
 import { NoSuchPlayer } from './ingest.js';
 import { loadSettings } from './settings.js';
-import { build as buildSite, slug, updateIndex, writeGame } from './site.js';
+import { build as buildSite, buildGames as buildSiteGames, slug, updateIndex, writeGame } from './site.js';
 
 export const BACKGROUND = ['puzzles', 'build'];      // jobs that give way to anything the user asks for
 export const FETCHES = ['ingest', 'refresh', 'older'];
@@ -196,7 +196,8 @@ export class Runner {
    * per position of a fast analysis, null where there is none (the phones'); work: extra job kinds
    * (routes-puzzles.js's build and puzzles); now: seconds, for the job clock. */
   constructor(env, { pool, nodes, fastNodes = null, work = {}, newGames = null, now = seconds } = {}) {
-    this.env = { site: (db, p) => buildSite(db, env.files, p), ...env };
+    this.env = { site: (db, p) => buildSite(db, env.files, p),
+      siteGames: (db, p, ids, removed) => buildSiteGames(db, env.files, p, ids, removed), ...env };
     this.analyser = new Analyser(pool, nodes, fastNodes);
     this.newGames = newGames ?? new NewGames(this.env);
     this.work = work;
@@ -499,11 +500,15 @@ export class Runner {
     const { env } = this, p = job.profile;
     job.total = 4;
     const had = await gameIds(env, p);
-    const stats = await fetchProfile(env, p, { refresh: true, onWait: note => { job.note = note; } });
-    env.log?.info?.(`refresh ${p.id}: ${JSON.stringify(stats)}`);
-    this.newGames.clear(p.id);
-    job.done = 1;
-    await this._rebuild(job);
+    await fetchChanged(env, p, {
+      onWait: note => { job.note = note; },
+      onFetched: stats => {
+        env.log?.info?.(`refresh ${p.id}: ${JSON.stringify(stats)}`);
+        this.newGames.clear(p.id);
+        job.done = 1;
+      },
+      onStep: () => { job.done += 1; },
+    });
     // what the refresh brought in: flagged in the list until opened
     await env.profiles.addUnseen(p.id, [...(await gameIds(env, p))].filter(id => !had.has(id)).sort());
   }

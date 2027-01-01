@@ -578,15 +578,17 @@ const byName = files => [...files].sort((a, b) => (a.name < b.name ? -1 : a.name
  * normalise.build without the writing: a profile's raw files into its rows.
  * files: {chesscom: [{name, text}] (raw/*.json), lichess: [...] (raw/*.ndjson), pgn: [...] (pgn/*.pgn)}, names
  * with their extension. Returns {games, positions, stats}; a game id seen before is skipped, as in Python.
+ * origin: a Map to fill with the name of the file each game came from.
  */
-export function normalise(files, username, onSkip = null) {
+export function normalise(files, username, onSkip = null, origin = null) {
   const games = new Map();
   const positions = [];
   const stats = { raw_games: 0, skipped_variant_or_other: 0, pgn_files: 0 };
-  const take = parsed => {
+  const take = (parsed, file) => {
     const [row, pos] = parsed;
     if (games.has(row.game_id)) return;
     games.set(row.game_id, row);
+    origin?.set(row.game_id, file.name);
     for (const p of pos) positions.push(p);
   };
 
@@ -595,7 +597,7 @@ export function normalise(files, username, onSkip = null) {
       stats.raw_games += 1;
       const parsed = parseChesscom(g, username);
       if (parsed === null) stats.skipped_variant_or_other += 1;
-      else take(parsed);
+      else take(parsed, f);
     }
   }
   for (const f of byName(files.lichess ?? [])) {
@@ -604,12 +606,12 @@ export function normalise(files, username, onSkip = null) {
       stats.raw_games += 1;
       const parsed = parseLichess(JSON.parse(line), username);
       if (parsed === null) stats.skipped_variant_or_other += 1;
-      else take(parsed);
+      else take(parsed, f);
     }
   }
   for (const f of byName(files.pgn ?? [])) {
     stats.pgn_files += 1;
-    for (const parsed of parsePgnText(readText(f.text), username, f.name.replace(/\.pgn$/, ''), onSkip)) take(parsed);
+    for (const parsed of parsePgnText(readText(f.text), username, f.name.replace(/\.pgn$/, ''), onSkip)) take(parsed, f);
   }
   stats.games = games.size;
   stats.positions = positions.length;

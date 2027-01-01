@@ -460,3 +460,16 @@ export function writeGames(db, games, positions) {
     db.insert('positions', POSITIONS_SCHEMA, positions.map(withFenKey));
   });
 }
+
+/** writeGames for some of the games: those in `removed` (ids) out, `games` and their positions put in place of what
+ * the profile has under the same ids. */
+export function updateGames(db, games, positions, removed = []) {
+  db.tx(() => {
+    for (const id of [...removed, ...games.map(g => g.game_id)]) {
+      db.run('DELETE FROM games WHERE game_id = ?', [id]);
+      db.run('DELETE FROM positions WHERE game_id = ?', [id]);
+    }
+    db.insert('games', GAMES_SCHEMA, games);
+    db.insert('positions', POSITIONS_SCHEMA, positions.map(withFenKey));
+  });
+}
