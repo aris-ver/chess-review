@@ -102,6 +102,8 @@ const SECURITY = {
 // what the server fetches from other sites: the chess.com and lichess APIs (js/server/ingest.js), which send CORS,
 // ...and the Lichess opening explorer (js/server/lichess-explorer.js: the opening trainer), which does too
 const API_ORIGINS = [API, LICHESS_USER, EXPLORER_URL].map(u => new URL(u).origin);
+// the chess.com players' pictures on the home screen's cards (js/server/ingest.js keeps their address, the page shows them)
+const AVATAR_ORIGIN = 'https://images.chesscomfiles.com';
 const STOCKFISH_VERSION = '19.0.1';   // the same Stockfish as the desktop's bin/: change both together, or reviews stop matching
 const STOCKFISH_NPM = `https://registry.npmjs.org/stockfish/-/stockfish-${STOCKFISH_VERSION}.tgz`;
 // the full engine (95 MB) as visitors download it: unpkg serves npm files of any size, with CORS and a year's cache
@@ -240,7 +242,7 @@ function csp(html, engineWasm) {
     "default-src 'self'",
     ["script-src 'self' 'wasm-unsafe-eval'", ...hashes, LEGACY_PYODIDE, ...(analytics ? [ANALYTICS_SCRIPT] : [])].join(' '),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${AVATAR_ORIGIN}`,
     ["connect-src 'self' blob:", ...engine, ...API_ORIGINS, LEGACY_PYODIDE, ...(analytics ? [ANALYTICS_REPORTS] : [])].join(' '),
     "worker-src 'self'",
     "object-src 'none'",

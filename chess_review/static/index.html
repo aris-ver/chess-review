@@ -80,11 +80,22 @@ header .crumb { color: var(--muted); }
 /* games being fetched: a thin line along the header's bottom edge, how far it has got or, when that isn't known, a sliding stripe */
 .fetchbar { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; overflow: hidden; pointer-events: none; }
 .fetchbar > div { height: 100%; background: var(--accent); transform-origin: left; transition: transform .3s; }
-.fetchbar.unknown > div { width: 30%; animation: fetchslide 1.3s ease-in-out infinite; }
-@keyframes fetchslide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-@media (prefers-reduced-motion: reduce) { .fetchbar.unknown > div { width: 100%; animation: none; opacity: .6; } }
+/* how long is unknown (a refresh): a light sweeping along, the same under the header and along a home card's edge */
+.fetchbar.unknown { height: 2px; }
+.fetchbar.unknown > div, .card.profile.refreshing::after { background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat;
+  animation: sweep 1.4s linear infinite, pzfade .4s; }
+@keyframes sweep { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+@media (prefers-reduced-motion: reduce) { .fetchbar.unknown > div, .card.profile.refreshing::after { background: var(--accent); animation: none; opacity: .6; } }
 header .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
 header .right a { color: var(--muted); }
+/* the desktop app's window has no title bar (js/desktop/main.js): the header is it. Dragged by it, as tall as Windows'
+   buttons over its right end, which it leaves room for. (A dialog can lie over the header, and a drag area would take
+   its clicks; the splash, before there is a header, drags too) */
+html.wco header { box-sizing: border-box; height: calc(env(titlebar-area-height, 54px) + 1px); padding-block: 0; -webkit-app-region: drag;
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px); }
+html.wco header :is(a, button, input, .vol) { -webkit-app-region: no-drag; }
+html.wco body:has(dialog[open]) header { -webkit-app-region: no-drag; }
+html.wco:not(.booted) #boot { -webkit-app-region: drag; }
 button.snd { color: var(--text); padding: 6px 8px; } button.snd svg { width: 18px; height: 18px; display: block; fill: currentColor; }
 button.snd.off { color: var(--muted); }
 /* the speaker button widens into a volume slider: the wrapper wears the button's chrome, the slider slides out of it */
@@ -319,9 +330,9 @@ body.hasbar #toast { bottom: 72px; }
 .imgpage .st { color: var(--muted); font-size: 12px; }
 .card .desc { color: var(--muted); font-size: 13px; }
 /* profile list: pinned ones first (in the order they were pinned), then the rest newest first. A row each: the picture,
-   the name over where from and the counts, the ratings on the right, then pin and remove */
-.card.profile { cursor: pointer; display: grid; grid-template-columns: 36px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 1px 8px;
-  grid-template-areas: "av who who rat pin x" "av src meta rat pin x" "av prog prog prog prog prog";
+   the name over where from and the counts, the ratings on the right, then refresh, pin and remove */
+.card.profile { cursor: pointer; display: grid; grid-template-columns: 36px auto minmax(0, 1fr) auto auto auto auto; align-items: center; gap: 1px 8px;
+  grid-template-areas: "av who who rat ref pin x" "av src meta rat ref pin x" "av prog prog prog prog prog prog";
   min-height: 0; padding: 8px 6px 8px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
 #profiles > .card.profile:first-child { border-top: 0; }
 @media (hover: hover) { .card.profile:hover { background: var(--panel2); } }
@@ -339,9 +350,7 @@ table.games tr.unseen td:first-child { box-shadow: inset 3px 0 0 var(--accent); 
 .newtag { display: inline-block; margin-left: 6px; background: var(--accent); color: #1b1b1b; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 8px; vertical-align: 1px; }
 /* new games being fetched into a profile (a refresh): a light sweeping along the card's bottom edge, over it, so
    nothing on the card moves; the counts change once they're in */
-.card.profile.refreshing::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat; animation: sweep 1.4s linear infinite, pzfade .4s; }
-@keyframes sweep { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+.card.profile.refreshing::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 1px; }     /* (the light: .fetchbar.unknown's) */
 /* ratings per time class: icon + number (+ 7-day change) */
 .card .ratings { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px; }
 .card .rc { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -373,9 +382,10 @@ table.games tr.unseen td:first-child { box-shadow: inset 3px 0 0 var(--accent); 
 /* the player's picture (chess.com's), or their letter */
 .card.profile .av { grid-area: av; width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
   background: var(--panel2); color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; }
-.card.profile :is(.pin, .x) { color: var(--muted); padding: 4px 7px; border-radius: 4px; font-size: 14px; line-height: 1.4; }
+.card.profile :is(.ref, .pin, .x) { color: var(--muted); padding: 4px 7px; border-radius: 4px; font-size: 14px; line-height: 1.4; }
+.card.profile .ref { grid-area: ref; } .card.profile:is(.refreshing, .loading) .ref { opacity: .35; cursor: default; }
 .card.profile .pin { grid-area: pin; } .card.profile .x { grid-area: x; }
-@media (hover: hover) { .card.profile .pin:hover { background: var(--bg); color: var(--text); } .card.profile .x:hover { background: var(--bg); color: var(--c-blunder); } }
+@media (hover: hover) { .card.profile :is(.ref, .pin):hover { background: var(--bg); color: var(--text); } .card.profile .x:hover { background: var(--bg); color: var(--c-blunder); } }
 .card.profile.pinned .pin { color: var(--accent); }
 .cards .empty { padding: 10px 12px; color: var(--muted); font-size: 13px; grid-column: 1 / -1; text-align: left; }
 .cards .empty.intro { font-size: 14px; line-height: 1.5; } .cards .empty.intro b { color: var(--text); display: block; font-size: 16px; margin-bottom: 2px; }
@@ -896,10 +906,10 @@ table.games button.an { padding: 3px 9px; font-size: 12px; font-weight: 600; whi
   .card { padding: 12px 14px; min-height: 0; }
   html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { font-size: 16px; }
   .card.add button, .card.fen button { align-self: stretch; padding: 10px; }
-  .card.profile :is(.pin, .x) { font-size: 18px; padding: 6px 10px; }
+  .card.profile :is(.ref, .pin, .x) { font-size: 18px; padding: 6px 10px; }
   /* a profile's row: the ratings get a line of their own under the name */
-  .card.profile { grid-template-columns: 36px auto minmax(0, 1fr) auto auto; padding: 8px 2px 8px 12px;
-    grid-template-areas: "av who who pin x" "av rat rat rat rat" "av src meta meta meta" "av prog prog prog prog"; }
+  .card.profile { grid-template-columns: 36px auto minmax(0, 1fr) auto auto auto; padding: 8px 2px 8px 12px;
+    grid-template-areas: "av who who ref pin x" "av rat rat rat rat rat" "av src meta meta meta meta" "av prog prog prog prog prog"; }
   .card.profile .ratings { justify-content: flex-start; margin: 1px 0; }
   #pnav a { flex: 1 1 0; justify-content: center; padding: 0 6px; }     /* the three across the screen */
   /* the tiles: one under the other on a phone, a little shorter */
@@ -1705,7 +1715,7 @@ const NAVIGATES = 'a[href^="#"], [data-go], .card.pztile:not([aria-controls]), .
 document.addEventListener('click', e => {
   if (!e.detail || !e.isTrusted || !e.target.closest) return;
   const pressed = e.target.closest('.pressed');
-  if (!pressed || !e.target.closest(NAVIGATES) || e.target.closest('.card.profile :is(.pin, .x)')) return;   // (a row's pin and remove stay)
+  if (!pressed || !e.target.closest(NAVIGATES) || e.target.closest('.card.profile :is(.ref, .pin, .x)')) return;   // (a row's refresh, pin and remove stay)
   e.preventDefault(); e.stopImmediatePropagation();
   if (pressedEl === pressed) pressedEl = null;
   pressed.classList.remove('pressed');
@@ -1715,6 +1725,10 @@ document.addEventListener('click', e => {
   const go = () => { if (!gone) { gone = true; target.click(); } };
   requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 60);
 }, { capture: true });
+// The desktop app's window, its buttons over the header (html.wco); not while it is fullscreen, without them
+const wco = navigator.windowControlsOverlay;
+const markWco = () => document.documentElement.classList.toggle('wco', !!(wco && wco.visible));
+markWco(); wco?.addEventListener('geometrychange', markWco);
 // The platform, for the ways back (html.pf-ios, pf-android, pf-desktop): the UA's client hints where there are some
 // (Chromium), else the user-agent string; an iPad's Safari says it's a Mac, but one with a touch screen
 const PLATFORM = (() => {
@@ -2743,6 +2757,7 @@ async function renderProfiles(srcs = null) {
       ${ratingsHTML(p.ratings)}
       <div class="progress hidden"><div></div></div>
       <span class="meta" title="${p.played ? `${p.games.toLocaleString()} of them loaded here` : ''}">${(p.played || p.games) ? `${(p.played || p.games).toLocaleString()} games · ${p.analysed} analysed` : 'No games yet'}${p.unseen && p.unseen.length ? ` · <b style="color:var(--accent)">${p.unseen.length} not opened yet</b>` : ''}</span>
+      ${p.source === 'pgn' ? '' : '<span class="ref" title="Fetch new games">⟳</span>'}
       <span class="pin" title="${p.pinned ? 'Unpin' : 'Pin to the top'}">${p.pinned ? '★' : '☆'}</span>
       <span class="x" title="Remove this profile (the engine cache is kept)">✕</span>
     </div>`).join('') || `<div class="empty intro"><b>Free, unlimited reviews of your chess.com and Lichess games.</b>Enter a username above to start. No sign-up, and the analysis runs on your own device.<button id="b-sample" type="button">Try a sample game</button></div>`;
@@ -2757,6 +2772,11 @@ async function renderProfiles(srcs = null) {
     };
     const badge = c.querySelector('.who .pbadge');     // straight to the puzzles due
     if (badge) badge.onclick = e => { e.stopPropagation(); location.hash = `#/p/${c.dataset.id}/puzzles`; };
+    const ref = c.querySelector('.ref');
+    if (ref) ref.onclick = e => {
+      e.stopPropagation();
+      if (!c.matches('.refreshing, .loading')) refreshProfile(c.dataset.id);
+    };
     c.querySelector('.pin').onclick = async e => {
       e.stopPropagation();
       await fetch(`api/profiles/${c.dataset.id}/pin`, { method: 'POST', body: JSON.stringify({ pinned: !c.classList.contains('pinned') }) });
@@ -6960,15 +6980,21 @@ $('b-older').onclick = async () => {
   markOlder();
   pollStatus();
 };
-$('b-refresh').onclick = async () => {
-  const r = await fetch(`api/${P()}/refresh`, { method: 'POST' });
-  const d = await r.json();
+// A profile's new games, asked for: by its card's ⟳ on the home screen, or Refresh games inside it
+const refreshAsked = new Set();     // those jobs: their end is told on the home screen too (an auto-fetch's isn't)
+async function refreshProfile(id) {
+  let r, d;
+  try { r = await fetch(`api/p/${id}/refresh`, { method: 'POST' }); d = await r.json(); }
+  catch (e) { toast(`Couldn't refresh: ${e.message}`); return; }
   if (!r.ok) { toast(d.error === 'busy' ? `Busy: ${jobText(d.job)}` : d.error); return; }
-  fetches.add(d.job.id);
-  const from = sourceName(state.profile);
-  toast(`Fetching new games from ${from}…`);
+  fetches.add(d.job.id); refreshAsked.add(d.job.id);
+  autoFetched.add(id);
+  jobsNow = [d.job, ...jobsNow];
+  markFetching();
+  toast(`Fetching new games from ${sourceName(id)}…`);
   pollStatus();
-};
+}
+$('b-refresh').onclick = () => refreshProfile(state.profile);
 // What the website counts, in totals only (web/shim.js sends it, worker/src/store.js adds it up). The desktop app has
 // nothing listening, so these go nowhere there.
 const usage = name => window.dispatchEvent(new CustomEvent('blundrusage', { detail: name }));
@@ -7061,6 +7087,7 @@ async function pollStatus() {
       const e = jobsNow.find(x => x.id === id);
       if (e && ACTIVE(e.status)) continue;
       fetches.delete(id);
+      const asked = refreshAsked.delete(id);
       if (!e) continue;
       if (e.kind === 'older') {
         if (e.status !== 'done') olderFailed[e.profile] = e.error || e.status;
@@ -7071,7 +7098,10 @@ async function pollStatus() {
       } else if (e.profile === state.profile) {
         toast(e.status === 'done' ? 'Games refreshed' : 'Refresh failed: ' + e.error);
         if (!state.game) showList(); else reloadGame();
-      } else if (!$('home').classList.contains('hidden')) renderProfiles();     // an auto-fetch: its card's counts, the next one's turn
+      } else {
+        if (asked) toast(e.status === 'done' ? `${e.username || 'Games'} refreshed` : 'Refresh failed: ' + e.error);
+        if (!$('home').classList.contains('hidden')) renderProfiles();     // its card's counts, the next auto-fetch's turn
+      }
     }
     if (j && j.kind === 'analyse_all' && mine) {
       if (!active && lastJobStatus && lastJobStatus !== j.status) { toast(j.status === 'done' ? 'All games analysed' : `Batch ${j.status}` + (j.error ? ': ' + j.error : '')); if (!state.game) showList(); }

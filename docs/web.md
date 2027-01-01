@@ -163,7 +163,8 @@ npm `stockfish@19.0.1`, run by the leader as a pool of Web Workers (`web/engines
   devices. The `Content-Security-Policy` is made per build: scripts only from the site, the page's two inline scripts
   by their SHA-256 (no `'unsafe-inline'` for scripts), WebAssembly by `'wasm-unsafe-eval'` (never `'unsafe-eval'`) and
   Pyodide's folder for the one-time move; fetches only to the site, the chess.com and lichess APIs, the engine's unpkg
-  URL and Pyodide's folder. Styles may be inline (the page and the shim set them everywhere). The sign-in's trip to
+  URL and Pyodide's folder; pictures only from the site and chess.com's image host (the players' pictures on the home
+  screen). Styles may be inline (the page and the shim set them everywhere). The sign-in's trip to
   Lichess or Google is a navigation, which the policy doesn't limit. A new place the app fetches from needs adding in
   `csp()`, or the browser blocks it (the console says so). The desktop app serves the same page without these.
 - **The engine is checked**: the build bakes the SHA-256 of npm's own copy of the `.wasm` into `config.js`

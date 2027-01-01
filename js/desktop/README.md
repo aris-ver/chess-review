@@ -3,7 +3,7 @@
 The Electron app for Windows (docs/js-port.md, step 6): js/server on 127.0.0.1 with native Stockfish and the data on
 disk, the page (`chess_review/static`) in one window.
 
-- `main.js`: the main process, in `launcher.py`'s place. One "Blundr" window (1400×900, min 900×600) on a server at
+- `main.js`: the main process, in `launcher.py`'s place. One "Blundr" window (1400×900, min 920×600; no title bar: the page's header is it, with Windows' buttons over its right end) on a server at
   127.0.0.1:8123 (or a free port), a failure page if it can't start, logs to `DATA/app.log`. `DATA` is
   `config.DATA`'s folder (`%LOCALAPPDATA%\chess-review` packaged, `data/` in a checkout, `$CHESS_REVIEW_DATA` first).
   It passes js/server its `env`: store, files, profiles, account, `pack`/`packs` (puzzles.json and packs.json in

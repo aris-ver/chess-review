@@ -32,6 +32,7 @@ import { listen, makeServer, routerApi } from './server.js';
 import { installing, lastInstall, leftAside, makeApply, makeUnpack, readInstalled, releasesFetch, updateFiles } from './update.js';
 
 const HOST = '127.0.0.1', PREFERRED_PORT = 8123;
+const TITLE_BAR = 54;               // px: the header's height in the window, less its bottom line (index.html reads it)
 const ENGINE_IDLE_SECONDS = 600;    // config.ENGINE_IDLE_SECONDS: idle engines quit (they restart in about a second)
 const REAP_EVERY = 30_000;          // serve.main's reaper
 const log = logger('launcher');
@@ -186,7 +187,8 @@ function startServer({ updater }) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function failurePage(win, detail, title = 'The app failed to start.', extra = '') {
-  const html = `<!doctype html><meta charset="utf-8"><title>Blundr</title><body style="font-family:system-ui;margin:2em">
+  const html = `<!doctype html><meta charset="utf-8"><title>Blundr</title><body style="font-family:system-ui;margin:2em;padding-top:${TITLE_BAR}px;background:#232a35;color:#e4e8ee">
+<div style="position:fixed;top:0;left:0;right:0;height:${TITLE_BAR}px;background:#1b212b;-webkit-app-region:drag"></div>
 <h2>${esc(title)}</h2><p>${esc(detail)}</p>${extra}<p>See <code>${esc(logFile)}</code>.</p>`;
   return win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
 }
@@ -202,7 +204,11 @@ async function main() {
   await app.whenReady();
   Menu.setApplicationMenu(null);    // pywebview's window had no menu bar either
 
-  const win = new BrowserWindow({ title: 'Blundr', width: 1400, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#232a35',
+  // no Windows title bar: the page's header is the top of the window (html.wco in index.html: what drags it, the room
+  // it leaves), with Windows' own minimize, maximize and close drawn over its right end. Wider than 900, so the page
+  // never takes its phone layout, which can hide the header
+  const win = new BrowserWindow({ title: 'Blundr', width: 1400, height: 900, minWidth: 920, minHeight: 600, show: false, backgroundColor: '#232a35',
+                                  titleBarStyle: 'hidden', titleBarOverlay: { color: '#1b212b', symbolColor: '#e4e8ee', height: TITLE_BAR },
                                   webPreferences: { contextIsolation: true, sandbox: true } });
   mainWindow = win;
   win.once('ready-to-show', () => win.show());
