@@ -350,7 +350,7 @@ table.games tr.unseen td:first-child { box-shadow: inset 3px 0 0 var(--accent); 
 .newtag { display: inline-block; margin-left: 6px; background: var(--accent); color: #1b1b1b; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 8px; vertical-align: 1px; }
 /* new games being fetched into a profile (a refresh): a light sweeping along the card's bottom edge, over it, so
    nothing on the card moves; the counts change once they're in */
-.card.profile.refreshing::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 1px; }     /* (the light: .fetchbar.unknown's) */
+.card.profile.refreshing::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; }     /* (the light: .fetchbar.unknown's) */
 /* ratings per time class: icon + number (+ 7-day change) */
 .card .ratings { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px; }
 .card .rc { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
